@@ -59,6 +59,7 @@ Time of a picture = `fixed + output · size² + world · (size · scale)²`. `si
 | `frames= live=1 step=60 hz=60` | pictures until ready; goes on afterwards; fixed time per picture; refresh rate of a display that does not exist |
 | `no=ground,props,sun,outside,probes,rain,fx,plants,car,film` | leaves parts out |
 | `car=FOLDER` | other data of the car |
+| `drive=car2` | drives another car than the one chosen in the menu (`src/cars.ts`) |
 
 For tests: `__ready`, `__fail`, `__stats`, `__frames` (times of every picture), `__dump('world' | 'frame')` (linear picture, rgba16float as base64), `__regions(w)`, `__app`, `__R`. Pages with test parameters neither read nor write settings and best times.
 

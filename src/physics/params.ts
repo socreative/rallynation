@@ -90,6 +90,23 @@ export const CAR = {
 };
 export type CarParams = typeof CAR;
 
+/** The second car: a modern four-cylinder rally hatchback. Mass with two people, power of an engine behind a 36 mm restrictor, large wings. It still wears the body of the first car, so everything that can be seen
+ * (axles, track, tyres, outline) is the same; see src/cars.ts. */
+export const CAR2: CarParams = {
+  ...CAR,
+  bodyMass: 1222, Ipitch: 1880, Iroll: 540, Iyaw: 2120, cgY: .07, cgZ: .45,
+  spring: [39e3, 37e3], damperBump: [1750, 1650], damperRebound: [3300, 3150], bar: [900, 500],
+  loadRef: 3300,
+  tarmac: { mu: 1.0, peakX: .10, peakY: .160, shape: 1.36, roll: .014 }, dirt: { mu: .78, peakX: .20, peakY: .26, shape: 1.18, roll: .040 },
+  // 1.6 litres, turbo: 450 N m in the middle, 280 kW from 6000 to 7000 rpm, then the restrictor closes in. The turbo is kept awake off the throttle
+  engineInertia: .14, torque: [0, 90, 190, 350, 450, 450, 442, 378, 300, 200], noBoost: .58,
+  top: [12.2, 17.2, 22.4, 27.8, 34.0, 41.0],
+  frontShare: .46, centre: { preload: 50, ramp: .14, viscous: 11 }, front: { preload: 20, ramp: .18, viscous: 5 }, rear: { preload: 30, ramp: .26, viscous: 8 },
+  brakeFront: 2550, brakeRear: 1950, handbrakeRear: 3100,
+  // positive = pressed onto the road
+  drag: .60, liftFront: .32, liftRear: .50,
+};
+
 /** Hands and feet of the driver, see driver.ts. "help" below is the steering help of the settings, 0 … 1. */
 export const HANDS = {
   // ---- a key becomes a turn of the hands: seconds from nothing to full (slow and fast car), back to nothing, from one side to the other (per half)

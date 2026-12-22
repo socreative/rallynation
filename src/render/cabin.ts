@@ -3,6 +3,7 @@ import { bufferOf, shader, target } from '../core/gpu';
 import { halton, mat4, transformPoint, type Mat4 } from '../core/math';
 import type { Loader } from '../core/loader';
 import { DriverBody } from './body';
+import { CAR } from '../physics/params';
 import { Hurt } from './hurt';
 import { Car, SETS, type CarView, type DrawKind } from './car';
 import { MotionBlur } from './motion_blur';
@@ -27,6 +28,7 @@ export class CarLayer {
   private taaLayout: GPUBindGroupLayout; private taaPipe: GPURenderPipeline; private taaBuf: GPUBuffer; private taaGroups: (GPUBindGroup | null)[] = [null, null, null, null]; private steerWas = 0; private prevCar = mat4.create(); private prevCam = [0, 0, 0]; private prevProj = mat4.create(); private fresh = true; /** the driver at work */ body: DriverBody | null = null; private armWas = 0; private gripWas = [0, 0, 0, 0]; /** the rim of the steering wheel under the right hand has its shadow baked in: a second piece takes its place while the hand is away */ private rim = ['hands_rim_free'];
   private hullVb: GPUBuffer | null = null; private hullIb!: GPUBuffer; private hullCount = 0; private hullPipe!: GPURenderPipeline; private maskPipe!: GPURenderPipeline; private growPipe!: GPURenderPipeline; private downPipe!: GPURenderPipeline; private maskLayout: GPUBindGroupLayout; private mask: GPUTexture; private maskRaw: GPUTexture; private maskGroups: GPUBindGroup[] = [];
   /** camera in car space, set in prepare() */ readonly eye = [0, 0, 0]; /** the hull is made for looking forward: turned further away than this (rad, to the right) it would hang in the side windows */ private hullFits = false; /** where the view goes, rad to the right of the car's nose */ yaw = 0; private static readonly AHEAD = [-.46, -.03]; /** the player looks around, or through a very wide lens: then the parts are drawn too that the camera of the film never sees (`_rest`), else the cabin would have holes there */ private around = false; private static readonly FILM = { yaw: -.244, up: -.153, side: .33, down: .12, above: .2, open: .45 }; /** wet windscreen and wiper, when they are loaded */ wet: Windscreen | null = null; private cubeView: GPUTextureView; private behindView!: GPUTextureView; private worldView: { t: GPUTexture; v: GPUTextureView } | null = null;
+  /** speeds of the gears, for the hand of the driver; set before load() */ top: readonly number[] = CAR.top;
   readonly options = { hull: true, screenGain: 1.3, shadowLod: 0 };
 
   constructor(private R: Renderer) {
@@ -40,7 +42,7 @@ export class CarLayer {
   }
 
   async load(loader: Loader) {
-    const R = this.R, d = R.gpu.device; await Promise.all(SETS.map(n => this.car.load(loader, R.textures, n).catch(e => console.warn('car part missing:', n, String(e))))); const skeleton = this.car.sets.get('driver')?.meta.body; if (skeleton) this.body = new DriverBody(skeleton); const cabin = await loader.pack(`${this.car.folder}/cabin.pack`).catch(() => null);
+    const R = this.R, d = R.gpu.device; await Promise.all(SETS.map(n => this.car.load(loader, R.textures, n).catch(e => console.warn('car part missing:', n, String(e))))); const skeleton = this.car.sets.get('driver')?.meta.body; if (skeleton) { this.body = new DriverBody(skeleton); this.body.top = this.top; } const cabin = await loader.pack(`${this.car.folder}/cabin.pack`).catch(() => null);
     if (cabin?.has('occ_vb')) {
       const ib = await cabin.get<Uint16Array | Uint32Array>('occ_ib'), h = shader(d, SHARED + hullCode, 'hull'); this.hullVb = bufferOf(d, await cabin.bytes('occ_vb'), GPUBufferUsage.VERTEX, 'hull'); this.hullIb = bufferOf(d, new Uint32Array(ib), GPUBufferUsage.INDEX, 'hull'); this.hullCount = ib.length;
       const buffers: GPUVertexBufferLayout[] = [{ arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] }], l0 = d.createPipelineLayout({ bindGroupLayouts: [R.frameLayout] }), l1 = d.createPipelineLayout({ bindGroupLayouts: [R.frameLayout, this.maskLayout] });

@@ -11,6 +11,7 @@
 | `src/ui/times.ts`, `entry.ts`, `driver.ts` | the page, the entry form with the name, what is stored about the driver |
 | `tools/scores_server.ts` | the same server inside of `npm run dev` and `npm run preview`, table in `.scores/` |
 | `tools/check_runs.mjs` | drives the best runs again and finds the forged ones |
+| `test/cars.test.ts` | `node test/cars.test.ts`: every car has its own table, the server drives a run with the right car |
 | `test/scores.test.ts` | `node test/scores.test.ts`: names, rules, server, with runs that are really driven |
 
 On your own computer there is nothing to do: `npm run dev`, drive, look. Delete `.scores/` and the table is empty. How it goes on the web: [hosting.md](hosting.md).
@@ -32,7 +33,7 @@ Runs of the computer, of tests and films are never sent (`RunResult.driver`, `UI
 * For the first 100 also the record of keys and pedals. It is deleted when the run falls out of the 100.
 * Against spam: a one-way number made of address, hour and the secret `SALT`, with a counter. It means nothing after the hour and is deleted soon after.
 * No addresses, no user agents, no countries, no cookies, no times of day.
-* In the browser (`localStorage`): `trollvei84.driver` (name, random number), `trollvei84.world` (best times that were sent, runs that wait), `trollvei84.times`, `trollvei84.settings`.
+* In the browser (`localStorage`): `trollvei84.driver` (name, random number), `trollvei84.world` (best times that were sent, runs that wait), `trollvei84.times` (further cars `trollvei84.times.car2`), `trollvei84.car`, `trollvei84.settings`.
 
 Everybody can take the own runs back: menu, *Driver*, "Remove my times from the world table". Whoever empties the browser's storage first can no longer do that alone; then the owner of the site removes the line, see below.
 

@@ -1,0 +1,30 @@
+/** The cars that can be driven: numbers for the physics, name for the player, beat of the engine for the sound. No DOM: the server and the tests read this too.
+ *
+ * The leaderboard knows a car by the fingerprint of its physics (game/record.ts). Every number changed in a car that is already on the web begins a new, empty table for it. */
+import { CAR, CAR2, type CarParams } from './physics/params.ts';
+
+export type CarId = 'varg' | 'car2';
+/** How the cylinders follow each other. */
+export interface EngineBeat {
+  /** number of the cylinder (from 0) at each place of the firing order; its length is the number of cylinders */ order: number[];
+  /** how well each cylinder fills, by number */ trim: number[];
+  /** shaking of the block: strength and phase at so many times the speed of the crankshaft */ shake: [times: number, strength: number, phase: number][];
+  /** how readily unburnt mixture goes off in the pipe while the foot is off, 0 … 1 */ overrun: number;
+}
+export interface CarSpec { id: CarId; name: string; /** one line for the menu */ about: string; p: CarParams; beat: EngineBeat }
+
+export const CARS: Record<CarId, CarSpec> = {
+  varg: { id: 'varg', name: 'VARG R4', about: 'Five cylinders, pushes from the rear', p: CAR, beat: { order: [0, 1, 3, 4, 2], trim: [1.00, .94, 1.06, .96, 1.04], shake: [[1, .9, .4], [2, .8, 1.9], [.5, .35, 0], [1.5, .25, 2]], overrun: .13 } },
+  // the name is a stand-in until the car has a body of its own
+  car2: { id: 'car2', name: 'CAR 2', about: 'Four cylinders, more grip and downforce', p: CAR2, beat: { order: [0, 2, 3, 1], trim: [1.00, .97, 1.03, .99], shake: [[2, 1.3, 1.9], [4, .3, .7], [1, .25, .4], [.5, .12, 0]], overrun: .24 } },
+};
+export const CAR_IDS = Object.keys(CARS) as CarId[];
+
+const KEY = 'trollvei84.car';
+export const isCar = (v: unknown): v is CarId => typeof v === 'string' && Object.hasOwn(CARS, v);
+/** The car of the last visit. */
+export function loadCarId(): CarId { try { const v = localStorage.getItem(KEY); return isCar(v) ? v : 'varg'; } catch { return 'varg'; } }
+/** false = this browser keeps nothing */
+export function saveCarId(id: CarId): boolean { try { localStorage.setItem(KEY, id); return true; } catch { return false; } }
+/** Name of an entry of the browser's store that every car has for itself. The first car keeps the names from the time when it was the only one. */
+export const ownKey = (key: string, id: CarId) => id === 'varg' ? key : `${key}.${id}`;

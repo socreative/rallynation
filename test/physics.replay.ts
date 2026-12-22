@@ -5,12 +5,13 @@ import { DEFAULT_SETTINGS } from '../src/types.ts';
 import { Game } from '../src/game/game.ts';
 import { keys, type Style } from './physics.drivers.ts';
 import type { Plan } from '../src/physics/ai.ts';
+import { CARS } from '../src/cars.ts';
 
 const FPS = 60;
 
 /** From the countdown to the time card, with every automatic reset. `seed` changes the reflexes and the courage a little. */
-export function playGame(track: Track, plan: Plan, style: Style, help = .5, seed = 0) {
-  const g: any = new Game(track, null, { ...DEFAULT_SETTINGS, steeringHelp: help }), I = g.input, B = g.body;
+export function playGame(track: Track, plan: Plan, style: Style, help = .5, seed = 0, car = CARS.varg) {
+  const g: any = new Game(track, null, { ...DEFAULT_SETTINGS, steeringHelp: help }, car), I = g.input, B = g.body;
   const look = keys(B, plan, { ...style, delay: style.delay * (1 + .1 * Math.sin(seed * 7)), pace: style.pace * (1 + .02 * Math.sin(seed * 3)), sight: style.sight * (1 + .06 * Math.cos(seed * 5)) });
   let driving = false, back = 0, still = 0, tried = false;
   I.poll = () => {

@@ -6,6 +6,8 @@
  * that are left and the mask 0. Numbers of steps have seven bits per byte, low ones first, the eighth bit says that more follows. */
 import type { DriveInput } from '../types.ts';
 import type { Track } from '../world/track.ts';
+import { CARS, CAR_IDS, type CarSpec } from '../cars.ts';
+import { CAR, type CarParams } from '../physics/params.ts';
 import { Car } from '../physics/car.ts';
 import { Driver, newInput, type DriverMode } from '../physics/driver.ts';
 
@@ -14,13 +16,15 @@ export const FORMAT = 1;
 /** longest record that anybody has to read, characters; longest run, steps (15 minutes) */
 export const LONGEST = 160000, MOST = 480 * 900;
 
-const seen = new WeakMap<Track, number>();
-/** Fingerprint of the physics and of the stage, 0 … 65535: the end of a short wild drive (two pieces of three seconds, on the road and into the trees). A run can only be checked by a game with the same number; every change of the car changes it by itself. */
-export function fingerprint(track: Track): number {
-  let h = seen.get(track); if (h !== undefined) return h; const c = new Car(track), d = new Driver(c), i = newInput(), m: DriverMode = { analogSteer: false, analogPedals: false, help: .5, gearbox: 'auto' }, bits = new Uint32Array(new Float64Array(6).buffer), end = new Float64Array(bits.buffer); h = 0x811c;
+const seen = new WeakMap<Track, Map<CarParams, number>>();
+/** Fingerprint of the physics of a car and of the stage, 0 … 65535: the end of a short wild drive (two pieces of three seconds, on the road and into the trees). A run can only be checked by a game with the same number; every change of the car changes it by itself. */
+export function fingerprint(track: Track, p: CarParams = CAR): number {
+  let all = seen.get(track); if (!all) seen.set(track, all = new Map()); let h = all.get(p); if (h !== undefined) return h; const c = new Car(track, p), d = new Driver(c), i = newInput(), m: DriverMode = { analogSteer: false, analogPedals: false, help: .5, gearbox: 'auto' }, bits = new Uint32Array(new Float64Array(6).buffer), end = new Float64Array(bits.buffer); h = 0x811c;
   for (const [s, off, v] of [[720, 0, 24], [300, .5, 26]]) { c.place(s, 0, off, v); d.reset(); for (let k = 0; k < 1440; k++) { const t = k / 480; i.steer = t < .6 ? 1 : t < 1.2 ? -1 : t < 2 ? .5 : 0; i.throttle = t < .4 || t > 1.5 ? 1 : 0; i.brake = t > .5 && t < .9 ? 1 : 0; i.handbrake = t > 1 && t < 1.3 ? 1 : 0; c.step(d.step(i, m)); } c.events.length = 0; end.set(c.pos); end.set(c.vel, 3); for (const x of bits) h = (Math.imul(h ^ (x & 0xffff), 0x9e35) ^ Math.imul(x >>> 16, 0x6b43) ^ (h >>> 7)) & 0xffff; }
-  seen.set(track, h); return h;
+  all.set(p, h); return h;
 }
+/** The car that a run was driven with, null = none of this version of the game. */
+export function carOf(track: Track, physics: number): CarSpec | null { for (const id of CAR_IDS) if (fingerprint(track, CARS[id].p) === physics) return CARS[id]; return null; }
 
 const STEER = 1, GAS = 2, BRAKE = 4, HAND = 8, UP = 16, DOWN = 32, BACK = 64, MODE = 128;
 

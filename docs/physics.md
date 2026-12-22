@@ -31,6 +31,15 @@ sound(game.car, game.events); ui.update(game.hud, game.playRate);
 | `game/record.ts`, `check.ts`, `physics/num.ts` | a run as inputs of the driver, and driving it again; sine, exponent & co. from + − × ÷ √ only, so that every browser gives the same digits |
 | `game/cameras.ts`, `helmet.ts` | cockpit with the head of the driver, outside cameras |
 
+## Cars
+
+`src/cars.ts` lists the cars: numbers (`CAR`, `CAR2` in `params.ts`), name, cylinders for the sound. `new Game(track, null, settings, CARS.car2)` drives another one; without the last argument it is the VARG R4. Choosing a car in the menu starts the page again, `?drive=car2` does it for one visit.
+
+* Every car has a fingerprint of its own (`fingerprint(track, CARS.car2.p)`), and with it its own table, ghost and list of times. The record of a run needs no name of a car: `carOf()` finds it by that number.
+* **The VARG must stay at 28227** (`test/cars.test.ts`). Any change of its numbers empties its table of the world.
+* The second car still wears the body of the first. Until it has its own, wheelbase, track, tyres and outline must be the same: rain, dust, dents, sound and shaders have these numbers written into them.
+* `liftFront` and `liftRear` are positive when the air presses the car onto the road.
+
 ## Hands and feet
 
 A key is not an angle of the wheels. The front wheels point by themselves where the front axle really goes (as castor does it in a car); the key adds the slip that gives the wanted share of the side force. So the car turns in as hard as the ground allows at any speed, and the tail is free to come round to about 25°.
@@ -75,7 +84,7 @@ The **steering help** (0 … 1) catches a tail that comes round too far, calms t
 * The car stands at s = 10, the clock stops at s = 1500, splits at 401, 802, 1203. Behind the finish the computer takes over and brakes; the car stands by s = 1714, before the wood gets dense.
 * `hud.time` never contains penalties, `result.time` does. A reset costs 5 s. Leaving the road costs nothing, unless more than 8 m were won by it (5 s).
 * The car is put back by itself: after 1.6 s on its roof; when it does not get 2.5 m away in 3.5 s although the player tries; when it rocks within 8 m for 6.5 s; after 15 s beside the road; more than 25 m away at once. It always returns 4 m before the place where it left the road.
-* The best run is kept in `localStorage` (`trollvei84.best`, 40 kB) with place and attitude 15 times a second. `game.ghost` is its car now or null, `game.ghostShow` 0…1 says how clearly it may be seen (0 while it is as near as the own car). Nothing draws it yet: it would cost a second car in every picture.
+* The best run is kept in `localStorage` (`trollvei84.best`, 40 kB, further cars `trollvei84.best.car2`) with place and attitude 15 times a second. `game.ghost` is its car now or null, `game.ghostShow` 0…1 says how clearly it may be seen (0 while it is as near as the own car). Nothing draws it yet: it would cost a second car in every picture.
 
 ## Decisions worth knowing
 
