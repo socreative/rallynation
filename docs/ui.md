@@ -29,9 +29,9 @@ if (dash.draw(car, hud)) upload(dash.canvas);
 
 ## The first start, and phones
 
-* The first "Start stage" opens the entry form: a name for the time card (2 to 16 Latin letters or figures, an empty field takes "Driver 4821") and the step that the author asks for, a link to the own page on X. Nothing is checked: whoever comes back, or waits six seconds, is entered. It is never shown again; the name can be changed under *Driver*.
-* `author.ts` holds name, links and logo. `ask: false` leaves only the name in the form. No script and no picture comes from X.
-* Who made it stands on every screen (`madeBy()`, the last child of `.ui`): in the corner, during the drive above the rev bar, also when H hides the instruments. A new page must leave the corner at the bottom right free, or move `.made`.
+* The first "Start stage" opens the entry form: a name for the time card (2 to 16 Latin letters or figures, an empty field takes "Driver 4821"). It is never shown again; the name can be changed under *Driver*.
+* `author.ts` holds name, links and logo of the author. `ask: true` would add the step of the original game (follow the author on X before the first start), `badge: true` the name in the corner, on the time card and on the page for phones. Both are off here. The credits always name the author: the licence of the art (CC BY 4.0) asks for it.
+* With `badge: true`, who made it stands on every screen (`madeBy()`, the last child of `.ui`): in the corner, during the drive above the rev bar, also when H hides the instruments. A new page must leave the corner at the bottom right free, or move `.made`.
 * On the form all letters go into the name, none reaches the game. A gamepad turns a wheel of letters: up and down, A next, X delete, B done.
 * `index.html` asks `device.ts` first: phones and tablets get `handheld.ts` (30 kB with the letters, 97 kB for the picture) and nothing of the game. Laptops with a touch screen, Chromebooks and Macs get the game; `?pc=1` does it everywhere. Browsers without `navigator.gpu` get `nogpu.ts`: the interface with the page of `ui.unsupported()`, without the game, whose modules cannot even be loaded there.
 

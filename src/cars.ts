@@ -11,12 +11,12 @@ export interface EngineBeat {
   /** shaking of the block: strength and phase at so many times the speed of the crankshaft */ shake: [times: number, strength: number, phase: number][];
   /** how readily unburnt mixture goes off in the pipe while the foot is off, 0 … 1 */ overrun: number;
 }
-export interface CarSpec { id: CarId; name: string; /** one line for the menu */ about: string; p: CarParams; beat: EngineBeat }
+export interface CarSpec { id: CarId; name: string; /** one line for the menu */ about: string; p: CarParams; beat: EngineBeat; /** its own data files, by the name of the file of the first car that they take the place of */ files: Record<string, string> }
 
 export const CARS: Record<CarId, CarSpec> = {
-  varg: { id: 'varg', name: 'VARG R4', about: 'Five cylinders, pushes from the rear', p: CAR, beat: { order: [0, 1, 3, 4, 2], trim: [1.00, .94, 1.06, .96, 1.04], shake: [[1, .9, .4], [2, .8, 1.9], [.5, .35, 0], [1.5, .25, 2]], overrun: .13 } },
-  // the name is a stand-in until the car has a body of its own
-  car2: { id: 'car2', name: 'CAR 2', about: 'Four cylinders, more grip and downforce', p: CAR2, beat: { order: [0, 2, 3, 1], trim: [1.00, .97, 1.03, .99], shake: [[2, 1.3, 1.9], [4, .3, .7], [1, .25, .4], [.5, .12, 0]], overrun: .24 } },
+  varg: { id: 'varg', name: 'VARG R4', about: 'Five cylinders, pushes from the rear', p: CAR, beat: { order: [0, 1, 3, 4, 2], trim: [1.00, .94, 1.06, .96, 1.04], shake: [[1, .9, .4], [2, .8, 1.9], [.5, .35, 0], [1.5, .25, 2]], overrun: .13 }, files: {} },
+  // body, paint and driver: pipeline/car2/build.py
+  car2: { id: 'car2', name: 'GAUPE', about: 'Four cylinders, more grip and downforce', p: CAR2, beat: { order: [0, 2, 3, 1], trim: [1.00, .97, 1.03, .99], shake: [[2, 1.3, 1.9], [4, .3, .7], [1, .25, .4], [.5, .12, 0]], overrun: .24 }, files: Object.fromEntries(['exterior.pack', 'exterior_base.avif', 'hurt.pack', 'driver_base.avif'].map(f => ['car/' + f, 'car2/' + f])) },
 };
 export const CAR_IDS = Object.keys(CARS) as CarId[];
 

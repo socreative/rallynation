@@ -18,6 +18,7 @@ import { EntryForm } from './entry';
 import { clock, distance } from './format';
 import { Hud } from './hud';
 import { StageMap } from './map';
+import { AUTHOR } from './author';
 import { card, controlsPage, creditsPage, fatalPage, loadPage, madeBy, slowGpuNote, type LoadPage } from './pages';
 import { addEntry, type Entry } from './results';
 import { cut } from '../net/rules';
@@ -42,8 +43,8 @@ const PAD: Record<number, Nav> = { 12: 'up', 13: 'down', 14: 'left', 15: 'right'
 const robot = () => navigator.webdriver || /Headless/.test(navigator.userAgent);
 export class UI {
   readonly el = h('div', 'ui');
-  /** Who made it: never leaves the screen, every picture that people take shows the name. */
-  private made = madeBy();
+  /** Who made it, on every page (author.ts: badge). */
+  private made: HTMLAnchorElement | null = AUTHOR.badge ? madeBy() : null;
   private hud = new Hud(); private load: LoadPage = loadPage(); private pages: Page[] = []; private s: Settings; private phase: Phase | '' = ''; private isReady = false; private dead = false; private map: StageMap | null = null; private raf = 0;
   private gpu: string | null = null; private entry: Entry | null = null;                              // name of a slow graphics card; the last run, as it stands in the list of best times
   private mine = new Set<string>(); private held = new Set<Nav>(); private repeatAt = 0; private guard = 0; private moved = 0; private cursor = true; private due = 0; private driver: Driver = loadDriver(); private test: boolean; private car: CarSpec; private scores: Scores; private world: Promise<unknown> | null = null;
@@ -51,7 +52,7 @@ export class UI {
   board: (() => number) | null = null;
 
   constructor(readonly root: HTMLElement, settings: Settings, private on: UIEvents, o: UIOptions = {}) {
-    this.test = o.test ?? robot(); this.car = o.car ?? CARS.varg; this.scores = new Scores(o.table ?? server); this.s = { ...settings }; if (isHandheld()) this.el.dataset.input = 'touch'; this.el.append(this.hud.el, this.load.el, this.made); this.made.addEventListener('mousedown', e => e.preventDefault()); root.append(this.el); this.apply(); this.show('loading');
+    this.test = o.test ?? robot(); this.car = o.car ?? CARS.varg; this.scores = new Scores(o.table ?? server); this.s = { ...settings }; if (isHandheld()) this.el.dataset.input = 'touch'; this.el.append(this.hud.el, this.load.el, ...this.made ? [this.made] : []); this.made?.addEventListener('mousedown', e => e.preventDefault()); root.append(this.el); this.apply(); this.show('loading');
     this.resize(); addEventListener('resize', this.resize); addEventListener('keydown', this.keydown, true); addEventListener('keyup', this.keyup, true); addEventListener('pointermove', this.pointer, true); addEventListener('gamepadconnected', this.plugged);
     const tick = () => { this.raf = this.isReady ? 0 : requestAnimationFrame(tick); this.load.tick(); }; tick();
   }
@@ -82,12 +83,12 @@ export class UI {
   /** The browser has no WebGPU or no usable graphics card. */
   unsupported(reason = '') { this.stop(fatalPage('', [], reason)); }
   deviceLost(reason = '') { this.stop(fatalPage('The graphics\u00a0card has stopped', ['The driver was restarted, or the browser took the card away.', 'Your best times are safe. If it happens again, lower Graphics in the settings.'], reason)); }
-  private stop(el: HTMLElement) { this.dead = this.isReady = true; this.pages = []; this.el.replaceChildren(el, this.made); this.show('fatal'); document.documentElement.style.cursor = ''; el.querySelector('button')?.focus(); }
+  private stop(el: HTMLElement) { this.dead = this.isReady = true; this.pages = []; this.el.replaceChildren(el, ...this.made ? [this.made] : []); this.show('fatal'); document.documentElement.style.cursor = ''; el.querySelector('button')?.focus(); }
 
   dispose() { cancelAnimationFrame(this.raf); this.isReady = true; removeEventListener('resize', this.resize); removeEventListener('keydown', this.keydown, true); removeEventListener('keyup', this.keyup, true); removeEventListener('pointermove', this.pointer, true); removeEventListener('gamepadconnected', this.plugged); this.el.remove(); document.documentElement.style.fontSize = document.documentElement.style.cursor = ''; }
 
   // ------------------------------------------------------------------ pages
-  private show(name: string) { this.el.dataset.page = name; this.made.tabIndex = name === 'drive' ? -1 : 0; }
+  private show(name: string) { this.el.dataset.page = name; if (this.made) this.made.tabIndex = name === 'drive' ? -1 : 0; }
   private enter(p: Phase, s: HudState) {
     this.phase = p; this.due = 0; this.el.dataset.phase = p; const l = this.load.el; if (l.isConnected && !l.classList.contains('gone')) { l.classList.add('gone'); setTimeout(() => l.remove(), 900); }
     for (const q of this.pages) q.el.remove(); this.pages = [];
@@ -104,7 +105,7 @@ export class UI {
       ...(this.on.car ? [{ label: 'Car', note: this.car.name, run: () => this.open(this.carPage()) }] : []),
       { label: 'Best times', note: s.best ? clock(s.best, 2, true) : '', run: () => this.open(this.timesPage()) }, { label: 'Driver', note: ' ', run: () => this.open(this.entryPage(!this.test && !this.driver.entered)) },
       { label: 'Settings', run: () => this.open(this.settingsPage()) }, { label: 'Controls', run: () => this.open(this.plain('controls plate', controlsPage())) }, { label: 'Credits', run: () => this.open(this.plain('credits plate', creditsPage())) }, { label: 'Full screen', run: () => this.on.fullscreen() }]);
-    const page = this.side('menu', h('header', '', h('h1', '', 'Trollvei 84'), h('p', '', 'Special stage 7, wet tarmac'), h('p', 'touch', 'Driving needs a keyboard or a gamepad.')), list, () => {}, [this.gpu ? slowGpuNote(this.gpu) : null], this.made), open = page.open;
+    const page = this.side('menu', h('header', '', h('h1', '', 'Trollvei 84'), h('p', '', 'Special stage 7, wet tarmac'), h('p', 'touch', 'Driving needs a keyboard or a gamepad.')), list, () => {}, [this.gpu ? slowGpuNote(this.gpu) : null], this.made ?? undefined), open = page.open;
     page.open = () => { list.note(list.items.findIndex(q => q.label === 'Driver'), this.driver.entered ? this.driver.name : ''); open(); }; return page;
   }
   /** One line per car. Another car means other files and another table: the page of the game starts again with it. */

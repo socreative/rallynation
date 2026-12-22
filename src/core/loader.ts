@@ -6,6 +6,7 @@ export interface FileInfo { path: string; bytes: number; hash?: string }
 export class Loader {
   private loaded = new Map<string, number>(); private sizes = new Map<string, number>(); private running = new Map<string, Promise<Uint8Array>>(); private cache: Cache | null = null; private hashes = new Map<string, string>();
   onProgress: (part: number, file: string) => void = () => {};
+  /** files that are taken instead of others: those of the chosen car */ swap: Record<string, string> = {};
   constructor(readonly base = 'assets/') {}
 
   /** The list of files is written by tools/manifest.mjs. Without it everything works, only the progress is rough. */
@@ -16,7 +17,7 @@ export class Loader {
   get total() { let t = 0; for (const v of this.sizes.values()) t += v; return t; }
 
   bytes(path: string): Promise<Uint8Array> {
-    let p = this.running.get(path); if (!p) { p = this.fetch(path); this.running.set(path, p); const end = () => { this.running.delete(path); }; p.then(end, end); } return p;
+    path = this.swap[path] ?? path; let p = this.running.get(path); if (!p) { p = this.fetch(path); this.running.set(path, p); const end = () => { this.running.delete(path); }; p.then(end, end); } return p;
   }
   private async fetch(path: string): Promise<Uint8Array> {
     const url = this.base + path, hash = this.hashes.get(path), key = `${url}?h=${hash}`;

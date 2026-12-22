@@ -1,4 +1,4 @@
-/** The page for phones and tablets: says where the game can be played, with the link to the author and a way to take the address over to the PC. It stands alone: nothing of the game is loaded. */
+/** The page for phones and tablets: says where the game can be played, with the link to the author (author.ts: badge) and a way to take the address over to the PC. It stands alone: nothing of the game is loaded. */
 import './typeface.css';
 import './handheld.css';
 import { AUTHOR, LOGO } from './author';
@@ -13,5 +13,5 @@ const say = (t: string) => { const old = share.textContent; clearTimeout(back); 
 const copy = () => { const ok = () => say('Copied'), byHand = () => { const f = h('input'); f.value = address; f.readOnly = true; share.after(f); f.focus(); f.select(); let done = false; try { done = document.execCommand('copy'); } catch { /* not allowed */ } if (done) { f.remove(); ok(); } }; if (navigator.clipboard) navigator.clipboard.writeText(address).then(ok, byHand); else byHand(); };
 share.addEventListener('click', () => { if (back) return; if ('share' in navigator) navigator.share({ title: document.title, url: address }).catch(e => { if (e?.name !== 'AbortError') copy(); }); else copy(); });
 document.getElementById('view')?.remove(); document.documentElement.classList.add('handheld');
-document.body.append(h('main', '', img, title, h('div', 'words', h('h1', '', 'This is only playable on\u00a0PC'), h('p', '', 'While you switch to your PC, you can follow me on\u00a0X.'), follow, share)));
+document.body.append(h('main', '', img, title, h('div', 'words', h('h1', '', 'This is only playable on\u00a0PC'), ...AUTHOR.badge ? [h('p', '', 'While you switch to your PC, you can follow me on\u00a0X.'), follow] : [], share)));
 document.fonts.ready.then(() => { (window as any).__ready = true; });

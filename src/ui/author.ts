@@ -6,7 +6,9 @@ export const AUTHOR = {
   name: '@matthewabides',
   page: 'https://x.com/matthewabides',
   follow: 'https://x.com/intent/follow?screen_name=matthewabides',
-  ask: true,
+  ask: false,
+  /** name and link in the corner of every page, on the time card and on the page for phones; the credits always name the author (the licence of the pictures and models asks for it) */
+  badge: false,
 };
 
 /** Logo of the network that the links lead to. A drawing only: no script and no request goes there before somebody clicks. */
