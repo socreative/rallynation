@@ -95,7 +95,7 @@ export class Effects {
 
   /** Dust and steam of a damaged car: how many parcels there are now. */
   private smoke(i: FrameInput): number {
-    const D = i.damage, s = i.state!; if (!D || !D.state.bursts.length || !Track.last || this.skip & 256) return 0; const C = this.clouds ??= new Clouds(Track.last); C.list(D, i.rain, i.camera, s.yawRate, Math.hypot(s.vx, s.vy), i.cockpit);
+    const D = i.damage, s = i.state!; if (!D || !D.state.bursts.length || !Track.last || this.skip & 256) return 0; if (this.clouds?.track !== Track.last) this.clouds = new Clouds(Track.last); const C = this.clouds; C.list(D, i.rain, i.camera, s.yawRate, Math.hypot(s.vx, s.vy), i.cockpit);
     if (C.length) this.R.gpu.queue.writeBuffer(this.cloudList, 0, C.f, 0, C.length * CLOUD); return C.parcels;
   }
 

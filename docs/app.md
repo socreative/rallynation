@@ -11,6 +11,7 @@
 | `frame.ts` | state of the game → `FrameInput`: lens, sun, haze, wind, shutter, look, plane of the road |
 | `pace.ts` | how often a picture is drawn and how fine |
 | `files.ts` | downloads with real progress, lasting store of the browser |
+| `choice.ts` `changes.ts` | which files a car and a stage need; another car or stage while the page stays |
 | `gate.ts` | pictures are decoded and compressed in turn, at most 67 million pixels at a time |
 | `guard.ts` | tries every part out before it stays |
 | `film.ts` | camera, car and weather of a frame of the film |
@@ -19,9 +20,22 @@
 ## Start
 
 1. WebGPU first, then the download. Without WebGPU, without a graphics card, with a missing file or a lost driver a page of the interface says so in plain words.
-2. All files come side by side (8 at a time, first what is needed first). Every part of the picture is loaded and draws two small test pictures inside of error scopes. A broken part is taken out again with everything that it has hooked in, one line in the console names it (`<name> is broken and stays out`), the game goes on without it.
+2. The files of the chosen car and stage come side by side (8 at a time, first what is needed first). Every part of the picture is loaded and draws two small test pictures inside of error scopes. A broken part is taken out again with everything that it has hooked in, one line in the console names it (`<name> is broken and stays out`), the game goes on without it.
 3. Seven places of the stage are drawn behind the loading screen, so that no shader and no texture arrives while somebody drives. Until the measurement is over the picture has at most 1920 x 1080 pixels: the targets of a full Retina window would come on top of the peak of memory while loading.
 4. `App.calibrate()` measures three sizes of the picture and `Pace` learns the cost of this machine. As long as nobody has chosen graphics or sharpness, the preset follows from that too, anew at every visit.
+
+## Another car, another stage (`changes.ts`)
+
+The page stays; only what differs is loaded. `App.spec` and `App.stage` are what is loaded, `Changes.want` is what the player has chosen.
+
+* **Car**: loaded as soon as it is chosen. The old one stands behind the menu until the new one is complete; road, land and light are not touched.
+* **Stage**: only marked. The menu shows its name, map, length and times (`track.pack` and `run.pack` are enough for that), the picture stays. The rest is loaded behind the loading page when the player starts, and not at all when it is there already.
+* **The same road the other way round**: at once. Only the props are read again, because the boards of the race change ends.
+* Everything happens one after another, and the last choice counts. Whoever starts while a car is still loading gets both behind the loading page.
+* A file that does not come changes nothing: the old car or stage stays, the menu says so, the next try asks for it again. When something breaks in the middle of a change, the page starts again with the choice.
+* A part of the picture that belongs to a road or a car must be able to `load(loader)` a second time and give the old buffers and textures back (`Owned` in `src/core/gpu.ts`). `View` in `src/core/loader.ts` puts the files of a car and a stage in the place of those of the first ones, so the parts always ask for the same names.
+
+`node tools/change.mjs` tries all of it in a browser and counts what is left on the graphics card.
 
 ## The loop
 
@@ -50,7 +64,7 @@ Time of a picture = `fixed + output · size² + world · (size · scale)²`. `si
 | `shot=NAME&f=N` | the other shots: `front side wheel rear hairpin jump drone final` |
 | `mb=1` | motion blur; with `film=` the drive runs up to that frame |
 | `stage=back` | the road from its end to its beginning, `s` counts from there |
-| `stage=skye` | the second road, over the open moor of Skye |
+| `stage=skye` `stage=skyeback` | the second road, over the open moor of Skye, and the same from its end |
 | `s=300` | car standing on the road at 300 m; `cam=cockpit bonnet chase trackside free` |
 | `auto=1` | the computer drives, starts at once (with `s=` from there) |
 | `keys=ArrowUp:0-9,KeyC:4` | scripted keys, seconds after the start |
@@ -72,6 +86,7 @@ Unless it says otherwise, they need the development server (or `BASE=` address o
 * `node tools/bench.mjs [on=local] [hz=60] [s=10] [w= h= dpr=] [quality=] [scale=1]`: the computer drives, prints rate, 1 % low, late and longest pictures with their place, time of every pass. `hz=0` = as fast as possible. Times are only worth something when nobody else uses the graphics card. On Apple the passes overlap, there only `(gpu)` counts.
 * `node test/pace.test.ts` (no server, no browser): the speed control with a pretended graphics card, heavy places and other programs that take their share.
 * `node tools/drive.mjs [stage keys sizes tabs pad pages memory]`: a robot with real key events plays from the menu to the finish and back, tries wild keys, sizes of the window, other tabs, a gamepad that is pulled out, missing WebGPU, missing files, a lost driver, five restarts. Pictures in `shots/app/`, exit code 1 when a check fails. `skip=1250` shortens the stage; `slow=6 "more=&step=40"` for a computer that draws only a few pictures a second.
+* `node tools/change.mjs [lost quick early keys memory]`: other cars and stages while the page stays: lost connection, quick choices, a start while a car is loading, keys only, and whether the number of buffers and textures is the same after a round through everything.
 * `BUILD_DIR=… python tools/compare.py world 150 270`: film | game | difference with the same exposure and numbers per region.
 * `node tools/manifest.mjs dist/assets`: part of the build, see below.
 

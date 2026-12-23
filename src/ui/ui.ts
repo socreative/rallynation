@@ -56,20 +56,34 @@ export class UI {
   constructor(readonly root: HTMLElement, settings: Settings, private on: UIEvents, o: UIOptions = {}) {
     this.test = o.test ?? robot(); this.car = o.car ?? CARS.varg; this.stage = o.stage ?? STAGES.trollvei; this.load = loadPage(this.stage); this.scores = new Scores(o.table ?? server); this.s = { ...settings }; if (isHandheld()) this.el.dataset.input = 'touch'; this.el.append(this.hud.el, this.load.el, ...this.made ? [this.made] : []); this.made?.addEventListener('mousedown', e => e.preventDefault()); root.append(this.el); this.apply(); this.show('loading');
     this.resize(); addEventListener('resize', this.resize); addEventListener('keydown', this.keydown, true); addEventListener('keyup', this.keyup, true); addEventListener('pointermove', this.pointer, true); addEventListener('gamepadconnected', this.plugged);
-    const tick = () => { this.raf = this.isReady ? 0 : requestAnimationFrame(tick); this.load.tick(); }; tick();
+    this.tick();
   }
+  /** The loading page moves by itself. */
+  private tick = () => { this.raf = this.isReady ? 0 : requestAnimationFrame(this.tick); this.load.tick(); };
 
   /** A page is open: the game must not react to keys, buttons and the mouse. */
   get modal() { return !this.isReady || this.pages.length > 0 || this.dead; }
 
   /** Centre line of the stage in world metres (any number of samples), for all maps. */
-  setTrack(x: ArrayLike<number>, y: ArrayLike<number>, z: ArrayLike<number>, length: number) { this.map = new StageMap(x, y, z, length); this.load.setMap(this.map); this.hud.setMap(this.map); }
+  setTrack(x: ArrayLike<number>, y: ArrayLike<number>, z: ArrayLike<number>, length: number) { this.map = new StageMap(x, y, z, length); this.load.setMap(this.map); this.hud.setMap(this.map); this.refresh?.(); }
   /** Settings that were changed somewhere else. */
   setSettings(s: Settings) { this.s = { ...s }; this.apply(); }
   /** The browser seems to draw with the built-in graphics chip: menu and pause say how to change that. May be called at any time, name = adapter.info.description. */
   slowGpu(name: string) { if (this.gpu !== null) return; this.gpu = name; const p = this.pages[0]; if (p && (p.name === 'menu' || p.name === 'pause')) p.el.append(slowGpuNote(name)); }
   /** progress 0…1, step = what is being loaded or built, for example "Trees"; detail = a second line, for example "48 of 190 MB" */
   loading(progress: number, step: string, detail?: string) { this.load.set(progress, step, detail); }
+  /** Another car or stage is chosen; it need not be loaded yet. best = the best time with it, missing = that of the running game (hud.best). For another stage setTrack() and board have to follow. */
+  choose(car: CarSpec, stage: StageSpec, best?: number | null) {
+    const other = car !== this.car || stage !== this.stage; if (stage !== this.stage) this.map = null; this.car = car; this.stage = stage; this.best = best; if (other) { this.scores.leave(); this.board = null; this.world = this.entry = null; } this.refresh?.();
+  }
+  /** What is being done with the car, behind its name in the menu; '' = nothing. */
+  busy(text: string) { if (text === this.work) return; this.work = text; this.refresh?.(); }
+  /** One line in the menu that something did not work. */
+  say(text: string) { this.notice = text; this.refresh?.(); }
+  /** Something has to be loaded before the start: the loading page comes back until ready() or back(). */
+  again() { this.shut(); this.phase = ''; this.load.el.remove(); this.load = loadPage(this.stage); if (this.map) this.load.setMap(this.map, true); this.hud.el.after(this.load.el); this.notice = ''; this.show('loading'); if (this.isReady) { this.isReady = false; this.tick(); } }
+  /** It did not come: back to the menu, which says why. */
+  back(why: string) { this.notice = why; this.isReady = true; }
   /** Everything is there: the loading screen goes away with the next update(). */
   ready() { this.load.set(1, ''); this.isReady = true; }
 
@@ -93,32 +107,36 @@ export class UI {
   private show(name: string) { this.el.dataset.page = name; if (this.made) this.made.tabIndex = name === 'drive' ? -1 : 0; }
   private enter(p: Phase, s: HudState) {
     this.phase = p; this.due = 0; this.el.dataset.phase = p; const l = this.load.el; if (l.isConnected && !l.classList.contains('gone')) { l.classList.add('gone'); setTimeout(() => l.remove(), 900); }
-    for (const q of this.pages) q.el.remove(); this.pages = [];
+    this.shut();
     if (p === 'menu') this.open(this.menuPage(s)); else if (p === 'pause') this.open(this.pausePage(s)); else if (p === 'finish' && this.known(s)) this.finish(s); else { this.show('drive'); (document.activeElement as HTMLElement | null)?.blur?.(); this.hud.touch(); if (p === 'finish') { this.due = performance.now() + STAND; this.send(s); } }
   }
+  private shut() { for (const q of this.pages) q.el.remove(); this.pages = []; this.refresh = null; }
   private open(p: Page) { this.pages.at(-1)?.el.classList.add('under'); this.pages.push(p); this.el.append(p.el); this.show(p.name); this.held = this.buttons(); p.open(); }
   private close() { if (this.pages.length < 2) return; this.pages.pop()!.el.remove(); const top = this.pages.at(-1)!; top.el.classList.remove('under'); this.show(top.name); top.open(); }
   private apply() { this.hud.units = this.s.units; this.hud.el.classList.toggle('off', !this.s.hud); this.el.classList.toggle('bare', !this.s.hud); }
   private change(s: Settings) { saveSettings(s, this.s); this.s = s; this.apply(); this.on.settings({ ...s }); }
 
+  /** writes the names, times and notes of the menu again */ private refresh: (() => void) | null = null; private best: number | null | undefined; private work = ''; private notice = '';
   private menuPage(s: HudState): Page {
     const list: List = new List([
-      { label: 'Start stage', note: this.way, run: () => { if (this.test || this.driver.entered) this.on.start(); else this.open(this.entryPage(true)); } },
-      ...(this.on.stage ? [{ label: 'Stage', note: this.stage.name, run: () => this.open(this.stagePage()) }] : []),
-      ...(this.on.car ? [{ label: 'Car', note: this.car.name, run: () => this.open(this.carPage()) }] : []),
-      { label: 'Best times', note: s.best ? clock(s.best, 2, true) : '', run: () => this.open(this.timesPage()) }, { label: 'Driver', note: ' ', run: () => this.open(this.entryPage(!this.test && !this.driver.entered)) },
+      { label: 'Start stage', note: ' ', run: () => { if (this.test || this.driver.entered) this.on.start(); else this.open(this.entryPage(true)); } },
+      ...(this.on.stage ? [{ label: 'Stage', note: ' ', run: () => this.open(this.stagePage()) }] : []),
+      ...(this.on.car ? [{ label: 'Car', note: ' ', run: () => this.open(this.carPage()) }] : []),
+      { label: 'Best times', note: ' ', run: () => this.open(this.timesPage()) }, { label: 'Driver', note: ' ', run: () => this.open(this.entryPage(!this.test && !this.driver.entered)) },
       { label: 'Settings', run: () => this.open(this.settingsPage()) }, { label: 'Controls', run: () => this.open(this.plain('controls plate', controlsPage())) }, { label: 'Credits', run: () => this.open(this.plain('credits plate', creditsPage())) }, { label: 'Full screen', run: () => this.on.fullscreen() }]);
-    const page = this.side('menu', h('header', '', h('h1', '', GAME), h('p', '', stageLine(this.stage)), h('p', 'touch', 'Driving needs a keyboard or a gamepad.')), list, () => {}, [this.gpu ? slowGpuNote(this.gpu) : null], this.made ?? undefined), open = page.open;
-    page.open = () => { list.note(list.items.findIndex(q => q.label === 'Driver'), this.driver.entered ? this.driver.name : ''); open(); }; return page;
+    const line = h('p'), warn = h('p', 'warn'), page = this.side('menu', h('header', '', h('h1', '', GAME), line, warn, h('p', 'touch', 'Driving needs a keyboard or a gamepad.')), list, () => {}, [this.gpu ? slowGpuNote(this.gpu) : null], this.made ?? undefined), open = page.open;
+    const note = (label: string, text: string) => { const i = list.items.findIndex(q => q.label === label); if (i >= 0) list.note(i, text); };
+    this.refresh = () => { const best = this.best === undefined ? s.best : this.best; line.textContent = stageLine(this.stage); warn.textContent = this.notice; note('Start stage', this.way); note('Stage', this.stage.name); note('Car', this.car.name + (this.work && ', ' + this.work)); note('Best times', best ? clock(best, 2, true) : ''); note('Driver', this.driver.entered ? this.driver.name : ''); };
+    const fresh = this.refresh; page.open = () => { fresh(); open(); }; return page;
   }
-  /** One line per direction of the road; another one starts the page again, like another car. */
+  /** One line per direction of the road. Another one is only marked, it is loaded when somebody starts. */
   private stagePage(): Page {
-    const all = Object.values(STAGES), list = new List(all.map(c => ({ label: c.name, note: c === this.stage ? 'chosen' : '', run: () => { if (c === this.stage) this.close(); else this.on.stage?.(c.id); } })));
+    const all = Object.values(STAGES), list = new List(all.map(c => ({ label: c.name, note: c === this.stage ? 'chosen' : '', run: () => { if (c === this.stage) this.close(); else { this.notice = ''; this.on.stage?.(c.id); this.close(); } } })));
     list.index = Math.max(0, all.indexOf(this.stage)); return this.side('stages', h('header', '', h('h1', '', 'Stage'), ...all.map(c => h('p', '', `${c.name}: ${c.about}`))), list, () => this.close());
   }
-  /** One line per car. Another car means other files and another table: the page of the game starts again with it. */
+  /** One line per car. Another one is loaded at once and has a table of its own; the menu says how far it is. */
   private carPage(): Page {
-    const all = Object.values(CARS), list = new List(all.map(c => ({ label: c.name, note: c === this.car ? 'chosen' : '', run: () => { if (c === this.car) this.close(); else this.on.car?.(c.id); } })));
+    const all = Object.values(CARS), list = new List(all.map(c => ({ label: c.name, note: c === this.car ? 'chosen' : '', run: () => { if (c === this.car) this.close(); else { this.notice = ''; this.on.car?.(c.id); this.close(); } } })));
     list.index = Math.max(0, all.indexOf(this.car)); return this.side('cars', h('header', '', h('h1', '', 'Car'), ...all.map(c => h('p', '', `${c.name}: ${c.about}`))), list, () => this.close());
   }
   private timesPage(mark: Entry | null = null): Page { this.table(); return new TimesPage({ map: this.map, units: this.s.units, mark, car: this.car, stage: this.stage, driver: this.driver, scores: this.scores, back: this.backHint(), close: () => this.close() }); }

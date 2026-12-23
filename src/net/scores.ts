@@ -41,8 +41,10 @@ export class Scores {
   /** The table, not older than a minute. Runs that are still waiting go first. */
   async load(): Promise<Board | null> {
     if (this.board < 0) return null; if (this.table && performance.now() - this.at < FRESH) return this.table;
-    return this.asking ??= (async () => { const b = await this.flush() ?? await this.from.get(this.board); if (b) this.keep(b); return b; })().finally(() => { this.asking = null; });
+    if (this.asking) return this.asking; const board = this.board, asking = this.asking = (async () => { const b = await this.flush() ?? await this.from.get(board); if (b && board === this.board) this.keep(b); return b; })().finally(() => { if (this.asking === asking) this.asking = null; }); return asking;
   }
+  /** Another car or stage: its table is another one, and which one is not known yet. */
+  leave() { this.board = -1; this.table = this.asking = null; }
   /** A run has come to the finish. Only the best one of every name is sent. The table comes back as soon as it is there, null = not reachable. */
   async send(r: RunResult, id: string, name: string, gear: 'auto' | 'manual', help: number): Promise<Board | null> {
     if (!r.record || r.splits.length !== 3) return this.load(); const board = boardOf(r.record); if (board !== this.board) { this.board = board; this.table = null; }

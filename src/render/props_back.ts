@@ -16,7 +16,7 @@ export function turnOct(x: number, y: number, m: { sin: number; cos: number }): 
 export function turnRace(T: Track, nodes: Node[], vb: Uint8Array, wh: Uint8Array, ib: Uint32Array, pieces: Float32Array, row: number): number {
   const V = new DataView(vb.buffer, vb.byteOffset, vb.byteLength), W = new DataView(wh.buffer, wh.byteOffset, wh.byteLength), way = new Map<number, Moved & { x0: number; y0: number }>(); let moved = 0;
   for (let i = 0; i < pieces.length / row; i++) {
-    const o = i * row; if (!ofRace(Math.round(pieces[o + 3]))) continue; const x0 = pieces[o], y0 = pieces[o + 1], m = { ...movedTo(T, x0, y0), x0, y0 }; way.set(i, m); pieces[o] = m.x; pieces[o + 1] = m.y; pieces[o + 2] += m.z;
+    const o = i * row; if (!ofRace(T, Math.round(pieces[o + 3]))) continue; const x0 = pieces[o], y0 = pieces[o + 1], m = { ...movedTo(T, x0, y0), x0, y0 }; way.set(i, m); pieces[o] = m.x; pieces[o + 1] = m.y; pieces[o + 2] += m.z;
     for (const k of [6, 9]) { const a = pieces[o + k], b = pieces[o + k + 1]; pieces[o + k] = a * m.cos + b * m.sin; pieces[o + k + 1] = b * m.cos - a * m.sin; }
   }
   const pieceOf = (v: number) => (V.getUint16(v * 20 + 6, true) >> 6) - 1;

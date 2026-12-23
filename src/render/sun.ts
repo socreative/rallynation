@@ -6,7 +6,7 @@
  * Nothing in the renderer changes before the data are there and all pipelines work. When something fails, load() throws, the sun has no shadows and the haze is that of the film.
  */
 import type { Loader } from '../core/loader';
-import { shader, target } from '../core/gpu';
+import { Owned, shader, target } from '../core/gpu';
 import { mat4, type Mat4 } from '../core/math';
 import { DEPTH, VIEW_BYTES, entry, layoutOf } from './layouts';
 import { SHARED } from './shared';
@@ -37,16 +37,21 @@ export class Sun {
   /** Beams. strength 0 = the even haze of the film, 1 = as deep as the shadows are; steps through the air, reach in metres; most = brightest place against the film; base = softens the contrast where hardly any sun arrives; wide, fine = how much is kept of the large differences (open road, dark wood) and of the beams themselves */
   readonly beams = { strength: 1, steps: 12, far: 240, most: 2.6, sharp: 6, base: .12, wide: .2, fine: 2.8 };
   private layout!: GPUBindGroupLayout; private pipes: Record<'march' | 'small' | 'mean' | 'blur' | 'done', GPURenderPipeline> | null = null; private bufs: GPUBuffer[] = []; private air: GPUTexture[] = []; private steps: { name: 'march' | 'small' | 'mean' | 'blur' | 'done'; out: GPUTextureView; group: GPUBindGroup }[] = []; private bound: GPUTexture | null = null;
-  private carMap!: GPUTexture; private shrink!: GPURenderPipeline; private shrinkGroup!: GPUBindGroup;
+  /** what belongs to the road */ private own = new Owned(); private carMap!: GPUTexture; private shrink!: GPURenderPipeline; private shrinkGroup!: GPUBindGroup;
 
   constructor(private R: Renderer) { this.uniform = R.gpu.device.createBuffer({ size: 256, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST, label: 'sun' }); }
 
+  /** Once more for another road: the baked light of that one takes the place of the old. */
   async load(loader: Loader) {
-    const R = this.R, d = R.gpu.device, p = await loader.pack<SunMeta>('sun/sun.pack'), m = p.meta;
-    const [volume, ground, heights] = await Promise.all([loader.bytes('sun/' + m.volume.file).then(b => this.volume(b, m)), loader.bytes('sun/' + m.ground.file).then(b => this.flat(b, m.ground.size)), p.bytes('height'), this.car(), this.shafts().catch(e => { this.pipes = null; console.error('no beams in the haze:', String(e)); })]);
+    const R = this.R, d = R.gpu.device, first = !this.ready, p = await loader.pack<SunMeta>('sun/sun.pack'), m = p.meta;
+    const [volume, ground, heights] = await Promise.all([loader.bytes('sun/' + m.volume.file).then(b => this.volume(b, m)), loader.bytes('sun/' + m.ground.file).then(b => this.flat(b, m.ground.size)), p.bytes('height'), ...first ? [this.car(), this.shafts().catch(e => { this.pipes = null; console.error('no beams in the haze:', String(e)); })] : []]);
     const height = d.createTexture({ size: m.height, format: 'r16float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST, label: 'sun, height of the ground' }); d.queue.writeTexture({ texture: height }, heights as BufferSource, { bytesPerRow: m.height[0] * 2 }, m.height);
-    this.bytes = m.volume.size.reduce((a, b) => a * b) + m.ground.size[0] * m.ground.size[1] * 4 / 3 + m.height[0] * m.height[1] * 2 + CAR_MAP * CAR_MAP * 4; this.meta = m; this.ready = true;
-    R.setSun(this.carMap, this.uniform, { volume, ground, height }); R.before.unshift((enc, i) => { this.prepare(i); this.encodeCar(enc, i); }); if (this.pipes) R.air.push((enc, i) => this.encode(enc, i));
+    this.bytes = m.volume.size.reduce((a, b) => a * b) + m.ground.size[0] * m.ground.size[1] * 4 / 3 + m.height[0] * m.height[1] * 2 + CAR_MAP * CAR_MAP * 4; this.meta = m; this.ready = true; this.clear = 0; this.own.free(); for (const t of [volume, ground, height]) this.own.add(t);
+    R.setSun(this.carMap, this.uniform, { volume, ground, height }); if (first) this.hook();
+  }
+  /** From now on a part of every picture. */
+  private hook() {
+    const R = this.R; R.before.unshift((enc, i) => { this.prepare(i); this.encodeCar(enc, i); }); if (this.pipes) R.air.push((enc, i) => this.encode(enc, i));
   }
 
   // ---------------------------------------------------------------- once

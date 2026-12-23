@@ -1,6 +1,6 @@
 /** Road, land beside it and the water in the ditches. Data: pipeline/road (docs/road.md), materials: wgsl/road_common, road, land, water. */
 import type { Loader } from '../core/loader';
-import { bufferOf, shader } from '../core/gpu';
+import { Owned, bufferOf, shader } from '../core/gpu';
 import { depthState, entry, layoutOf } from './layouts';
 import type { Renderer } from './renderer';
 import type { WorldPart, WorldView } from './parts';
@@ -47,7 +47,7 @@ const BUFFERS: Record<Kind, GPUVertexBufferLayout> = {
 };
 
 export class Ground implements WorldPart {
-  readonly name = 'ground'; readonly layout: GPUBindGroupLayout; readonly module: GPUShaderModule; group!: GPUBindGroup; ready = false;
+  readonly name = 'ground'; readonly layout: GPUBindGroupLayout; readonly module: GPUShaderModule; group!: GPUBindGroup; ready = false; /** what belongs to the road, and the materials, which do not */ private own = new Owned(); private materials: GPUBindingResource[] | null = null;
   private vb!: Record<Kind, GPUBuffer>; private ib!: Record<Kind, GPUBuffer>; private roadMeta!: RoadMeta; private landMeta!: LandMeta; private landChunks!: Float32Array; private roads: Ball[] = []; private lands: Box[] = []; private waters: Ball[] = [];
   private lists = new Map<WorldView, Lists>(); private pipes = new Map<string, GPURenderPipeline>();
   /** for tests: which parts are drawn */
@@ -61,27 +61,32 @@ export class Ground implements WorldPart {
     this.module = shader(R.gpu.device, SHARED_GROUND + '\n' + (test.text ?? GROUND_CODE) + (test.code ?? ''), 'ground');
   }
 
+  /** Once more with the files of another road: only road, land and ditches are made again. */
   async load(loader: Loader) {
-    const d = this.R.gpu.device, U = GPUBufferUsage, [road, land, tex] = await Promise.all([loader.pack<RoadMeta>('stage/road.pack'), loader.pack<LandMeta>('stage/land.pack'), loader.json<Record<string, TexInfo>>('stage/tex.json')]);
-    const [rv, ri, rc, lv, li, lc, wv, wi] = await Promise.all([road.bytes('vb'), road.bytes('ib'), road.get<Float32Array>('chunks'), land.bytes('vb'), land.bytes('ib'), land.get<Float32Array>('chunks'), land.get<Float32Array>('water_vb'), land.get<Uint32Array>('water_ib')]);
-    this.roadMeta = road.meta; this.landMeta = land.meta; this.landChunks = lc; const vertex = (a: ArrayBufferView, l: string) => bufferOf(d, a, U.VERTEX, l), index = (a: ArrayBufferView, l: string) => bufferOf(d, a, U.INDEX, l);
+    const d = this.R.gpu.device, U = GPUBufferUsage, first = !this.materials, [road, land] = await Promise.all([loader.pack<RoadMeta>('stage/road.pack'), loader.pack<LandMeta>('stage/land.pack')]);
+    const [rv, ri, rc, lv, li, lc, wv, wi] = await Promise.all([road.bytes('vb'), road.bytes('ib'), road.get<Float32Array>('chunks'), land.bytes('vb'), land.bytes('ib'), land.get<Float32Array>('chunks'), land.get<Float32Array>('water_vb'), land.get<Uint32Array>('water_ib')]), own = (b: GPUBuffer) => this.own.add(b);
+    this.own.free(); this.lists.clear(); this.roads = []; this.lands = []; this.waters = []; this.roadMeta = road.meta; this.landMeta = land.meta; this.landChunks = lc; const vertex = (a: ArrayBufferView, l: string) => own(bufferOf(d, a, U.VERTEX, l)), index = (a: ArrayBufferView, l: string) => own(bufferOf(d, a, U.INDEX, l));
     this.vb = { road: vertex(rv, 'road vertices'), land: vertex(lv, 'land vertices'), water: vertex(wv, 'ditch vertices') }; this.ib = { road: index(ri, 'road indices'), land: index(li, 'land indices'), water: index(wi, 'ditch indices') };
     for (let i = 0; i < rc.length / 8; i++) for (const end of copies(rc[i * 8 + 3], rc[i * 8 + 4])) this.roads.push({ i, end, ...reflect(end, { x: rc[i * 8], y: rc[i * 8 + 1] }), z: rc[i * 8 + 2], r: rc[i * 8 + 5] });
     for (let i = 0; i < lc.length / 20; i++) {
       const [x0, y0, z0, x1, y1, z1] = lc.subarray(i * 20 + 4, i * 20 + 10); for (const end of copies(lc[i * 20 + 16], lc[i * 20 + 17])) { const c = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => reflect(end, { x, y })), X = c.map(p => p.x), Y = c.map(p => p.y); this.lands.push({ i, end, lo: [Math.min(...X), Math.min(...Y), z0], hi: [Math.max(...X), Math.max(...Y), z1] }); }
     }
     // a ball around every piece of ditch water
-    const first = land.meta.water.first, cell = land.meta.water.cell;
-    for (let i = 0; i < first.length - 1; i++) {
-      if (first[i + 1] <= first[i]) continue; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, z = 0; for (let k = first[i]; k < first[i + 1]; k++) { const o = wi[k] * 6; x0 = Math.min(x0, wv[o]); x1 = Math.max(x1, wv[o]); y0 = Math.min(y0, wv[o + 1]); y1 = Math.max(y1, wv[o + 1]); z = wv[o + 2]; }
+    const at = land.meta.water.first, cell = land.meta.water.cell;
+    for (let i = 0; i < at.length - 1; i++) {
+      if (at[i + 1] <= at[i]) continue; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, z = 0; for (let k = at[i]; k < at[i + 1]; k++) { const o = wi[k] * 6; x0 = Math.min(x0, wv[o]); x1 = Math.max(x1, wv[o]); y0 = Math.min(y0, wv[o + 1]); y1 = Math.max(y1, wv[o + 1]); z = wv[o + 2]; }
       for (const end of copies(i * cell, (i + 1) * cell)) this.waters.push({ i, end, ...reflect(end, { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }), z, r: Math.hypot(x1 - x0, y1 - y0) / 2 + 1 });
     }
-    const load = async (k: string) => { const t = tex[k]; return this.R.textures.image(await loader.bytes('stage/' + t.file), { kind: t.srgb ? 'color' : 'data', layers: t.layers, compress: t.compress ?? t.srgb, label: k }); };
-    const [ac, an, ck, tc, tn, no] = await Promise.all(['road_agg_c', 'road_agg_n', 'road_crack', 'tile_c', 'tile_n', 'noise'].map(load)), layers = (t: GPUTexture) => t.createView({ dimension: '2d-array' });
-    const sampler = (maxAnisotropy: number) => d.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat', maxAnisotropy }), list: GPUBindingResource[] = [sampler(16), sampler(4), ac.createView(), an.createView(), ck.createView(), layers(tc), layers(tn), layers(no), { buffer: bufferOf(d, rc, U.STORAGE, 'road chunks') }, { buffer: bufferOf(d, lc, U.STORAGE, 'land chunks') }];
-    this.group = d.createBindGroup({ layout: this.layout, label: 'ground', entries: [...list, trackTexture(this.R.gpu).createView()].map((resource, binding) => ({ binding, resource })) });
+    this.materials ??= await this.pictures(loader); const list: GPUBindingResource[] = [...this.materials, { buffer: own(bufferOf(d, rc, U.STORAGE, 'road chunks')) }, { buffer: own(bufferOf(d, lc, U.STORAGE, 'land chunks')) }];
+    this.group = d.createBindGroup({ layout: this.layout, label: 'ground', entries: [...list, trackTexture(this.R.gpu).createView()].map((resource, binding) => ({ binding, resource })) }); if (!first) return;
     // the big shaders are compiled now and not in the first frame; when that fails the world stays without ground instead of without picture
     const v = this.R.main; try { await Promise.all((['road', 'land', 'water'] as Kind[]).map(async k => this.pipes.set(`${k} ${v.format} ${v.frontFace} ${v.target}`, await d.createRenderPipelineAsync(this.descriptor(k, v))))); this.ready = true; } catch (e) { console.error('ground:', String(e)); }
+  }
+  /** Samplers and pictures of the ground, the same on every road: bindings 0 to 7. */
+  private async pictures(loader: Loader): Promise<GPUBindingResource[]> {
+    const d = this.R.gpu.device, tex = await loader.json<Record<string, TexInfo>>('stage/tex.json'), load = async (k: string) => { const t = tex[k]; return this.R.textures.image(await loader.bytes('stage/' + t.file), { kind: t.srgb ? 'color' : 'data', layers: t.layers, compress: t.compress ?? t.srgb, label: k }); };
+    const [ac, an, ck, tc, tn, no] = await Promise.all(['road_agg_c', 'road_agg_n', 'road_crack', 'tile_c', 'tile_n', 'noise'].map(load)), layers = (t: GPUTexture) => t.createView({ dimension: '2d-array' });
+    const sampler = (maxAnisotropy: number) => d.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat', maxAnisotropy }); return [sampler(16), sampler(4), ac.createView(), an.createView(), ck.createView(), layers(tc), layers(tn), layers(no)];
   }
 
   /** flip = pipeline of the mirrored copies, whose triangles turn the other way round; the main view draws both sides, there one pipeline does for all. */

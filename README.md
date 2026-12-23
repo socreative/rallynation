@@ -39,7 +39,7 @@ VARG, KESTREL, NORDLYS and all other brands on the car, the names on its windows
 
 *Pictures of the running game, nothing is retouched.*
 
-Two roads, two cars. Trollvei goes through a wet forest and can be driven in both directions; Skye is an open moor with mountains behind it. No rivals on the road, but a board with the best times of the world, and you can watch your run again from outside. The first visit loads about 220 MB; after that the browser has everything, and Skye adds 37 MB the first time you choose it. Before the first start the entry form asks for a name.
+Two roads, two cars. Trollvei goes through a wet forest, Skye over an open moor with mountains behind it, and both can be driven in both directions. No rivals on the road, but a board with the best times of the world, and you can watch your run again from outside. The first visit loads about 220 MB; after that the browser has everything, and Skye adds 37 MB the first time you choose it. Before the first start the entry form asks for a name.
 
 ## What you need
 

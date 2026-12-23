@@ -15,7 +15,7 @@ import { Ai, PACE, Plan } from '../physics/ai.ts';
 import { lerpCar, newCarState, turn } from '../physics/state.ts';
 import { DT } from '../physics/params.ts';
 import { CARS, type CarSpec } from '../cars.ts';
-import type { StageId } from '../stages.ts';
+import { stageOf, type StageId } from '../stages.ts';
 import { Cameras, reach, lowest, LINE, menuOf, posterOf, STOP, stopFor, type Park, type Shot, type View } from './cameras.ts';
 import { Director } from './director.ts';
 import { Helmet } from './helmet.ts';
@@ -39,7 +39,7 @@ const LOST = 15;
 const CYCLE: CameraMode[] = ['cockpit', 'bonnet', 'chase'], WATCH: CameraMode[] = ['trackside', 'cockpit', 'chase', 'free'];
 
 export class Game {
-  readonly track: Track; /** which way the road is driven */ readonly stage: StageId; /** which car is driven */ readonly spec: CarSpec; settings: Settings; readonly input = new Input();
+  readonly track: Track; /** which way the road is driven */ readonly stage: StageId; /** which car is driven */ readonly spec: CarSpec; settings: Settings; readonly input: Input;
   /** state of the car for this picture */
   readonly car: CarState = newCarState();
   /** what happened since the last picture */
@@ -70,9 +70,9 @@ export class Game {
   private keep = true; private cams: Cameras; private director: Director; /** the slow look at the car before the first start */ private intro = false; /** the camera in front of which the car stops */ private last: Shot = STOP; private anchorX = 0; private anchorY = 0; private rockX = 0; private rockY = 0; private rocking = 0; private rest = 0; private helmet = new Helmet(); private a = newCarState(); private b = newCarState(); private left = 0; /** 60 states of the car a second, from the countdown to the stop behind the finish */ readonly tape = new Tape(); private record = new Recorder(); private tick = 0; private best: Best | null; private ghostCar = newCarState(); private mode: DriverMode = { analogSteer: false, analogPedals: false, help: .5, gearbox: 'auto' }; private inp = newInput();
   private clock = 0; private count = 0; private before: Phase = 'drive'; private counting = false; private t0 = 0; private pen = 0; /** times at the splits with the penalties, to compare with the best run */ private totals: number[] = []; private nextSplit = 0; private top = 0; private lastS = 0; private wrong = 0; /** metres driven and seconds spent beside the road, and where it was left */ private out = 0; private away = 0; private outS = 0; private flip = 0; private stuck = 0; private watch: CameraMode = 'trackside'; private noteAt = 0; private P = centrePoint(); private fps = 60; private evAt = 0; private brAt = 0; private endT = 0;
 
-  /** `run` is not needed any more (the track knows the run of the film) and may be null. */
-  constructor(track: Track, run: unknown = null, settings: Settings = DEFAULT_SETTINGS, spec: CarSpec = CARS.varg) {
-    void run; this.track = track; this.stage = track.back ? 'back' : track.roadId; this.park = menuOf(track); this.poster = posterOf(track); this.spec = spec; this.settings = { ...settings }; this.body = new Car(track, spec.p); this.body.events = this.events; const hurt = this.hurt = new Damage(track); this.damage = { state: hurt, t: 0 }; hurt.onEvent = e => { this.events.push(e); }; this.body.body.onTouch = q => { if (this.phase !== 'menu') hurt.touch(q, this.tick / 480, this.body); }; this.broken = this.body.body.broken; this.driver = new Driver(this.body); this.ai = new Ai(this.body, new Plan(track, PACE, FINISH + 74)); this.cams = new Cameras(track); this.director = new Director(track); this.view = this.cams.view; this.notes = paceNotes(track); this.best = loadBest(spec.id, this.stage);
+  /** `run` is not needed any more (the track knows the run of the film) and may be null. input = that of the game before, when only the car or the stage is another one. */
+  constructor(track: Track, run: unknown = null, settings: Settings = DEFAULT_SETTINGS, spec: CarSpec = CARS.varg, input = new Input()) {
+    void run; this.track = track; this.input = input; this.stage = stageOf(track.roadId, track.back); this.park = menuOf(track); this.poster = posterOf(track); this.spec = spec; this.settings = { ...settings }; this.body = new Car(track, spec.p); this.body.events = this.events; const hurt = this.hurt = new Damage(track); this.damage = { state: hurt, t: 0 }; hurt.onEvent = e => { this.events.push(e); }; this.body.body.onTouch = q => { if (this.phase !== 'menu') hurt.touch(q, this.tick / 480, this.body); }; this.broken = this.body.body.broken; this.driver = new Driver(this.body); this.ai = new Ai(this.body, new Plan(track, PACE, FINISH + 74)); this.cams = new Cameras(track); this.director = new Director(track); this.view = this.cams.view; this.notes = paceNotes(track); this.best = loadBest(spec.id, this.stage);
     this.hud = { phase: 'menu', countdown: COUNT, time: 0, speed: 0, gear: 1, rpm: 0, progress: 0, toGo: FINISH - START, splits: [], best: this.best?.time ?? null, note: null, wrongWay: false, offRoad: false, result: null, fps: 60, penalties: 0 }; this.toMenu(); this.update(0);
   }
 

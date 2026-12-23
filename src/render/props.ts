@@ -1,6 +1,6 @@
 /** Things beside the road: marker posts, snow poles, tape, arrow boards, signs, fences, culverts, timber. Data: pipeline/stage (docs/stage.md), shader: wgsl/props.wgsl. */
 import type { Loader } from '../core/loader';
-import { bufferOf, shader } from '../core/gpu';
+import { Owned, bufferOf, shader } from '../core/gpu';
 import { depthState, entry, layoutOf } from './layouts';
 import type { Renderer } from './renderer';
 import type { FrameInput, WorldPart, WorldView } from './parts';
@@ -98,7 +98,7 @@ const matrix = ([x, y, z, w]: number[]) => [1 - 2 * (y * y + z * z), 2 * (x * y 
 interface Thrown { solid: number; t0: number; flight: Flight; /** place of the car at that moment */ x: number; y: number; moves: boolean }
 
 export class Props implements WorldPart {
-  readonly name = 'props'; ready = false; private module: GPUShaderModule; private layout: GPUBindGroupLayout; private group!: GPUBindGroup; private meta!: PropsMeta; private vb!: GPUBuffer; private at!: GPUBuffer; private ib!: GPUBuffer; private pipes = new Map<string, GPURenderPipeline>(); private lists = new Map<WorldView, Draw[]>(); private sets = new Map<WorldView, { format: WorldView['format']; face: WorldView['frontFace']; of: Partial<Record<Kind, GPURenderPipeline>> }>();
+  readonly name = 'props'; ready = false; /** what belongs to the road, and the materials, which do not */ private own = new Owned(); private materials: GPUBindingResource[] | null = null; private module: GPUShaderModule; private layout: GPUBindGroupLayout; private group!: GPUBindGroup; private meta!: PropsMeta; private vb!: GPUBuffer; private at!: GPUBuffer; private ib!: GPUBuffer; private pipes = new Map<string, GPURenderPipeline>(); private lists = new Map<WorldView, Draw[]>(); private sets = new Map<WorldView, { format: WorldView['format']; face: WorldView['frontFace']; of: Partial<Record<Kind, GPURenderPipeline>> }>();
   private poses = new Float32Array(ROW); private poseBuf!: GPUBuffer; private from = Infinity; private to = -1; private rows = new Map<number, number>();
   /** everything that can fall */
   readonly pieces: Piece[] = [];
@@ -113,18 +113,23 @@ export class Props implements WorldPart {
     const { tex, smp, sto } = entry, F = 2; this.layout = layoutOf(R.gpu, 'props', [{ ...smp(0), visibility: F }, tex(1, 'float', '2d', F), tex(2, 'float', '2d', F), tex(3, 'float', '2d', F), sto(4), sto(5)]); this.module = shader(R.gpu.device, SHARED_GROUND + '\n' + code, 'props');
   }
 
+  /** Once more for another road or the other direction (R.back): the materials and the shaders stay. */
   async load(loader: Loader) {
-    const d = this.R.gpu.device, U = GPUBufferUsage, T = this.R.textures, image = async (n: string, kind: 'color' | 'data' | 'normal') => T.image(await loader.bytes(`stage/props_${n}.avif`), { kind, label: 'props ' + n }), p = await loader.pack<PropsMeta>('stage/props.pack'), m = this.meta = p.meta;
-    const [vb, wh, ib, pc, base, nrm, orm] = await Promise.all([p.bytes('vb'), p.bytes('wh'), p.bytes('ib'), p.get<Float32Array>('pieces'), image('base', 'color'), image('nrm', 'normal'), image('orm', 'data')]);
+    const d = this.R.gpu.device, U = GPUBufferUsage, own = (b: GPUBuffer) => this.own.add(b), p = await loader.pack<PropsMeta>('stage/props.pack'), m = p.meta, [vb, wh, ib, pc, materials] = await Promise.all([p.bytes('vb'), p.bytes('wh'), p.bytes('ib'), p.get<Float32Array>('pieces'), this.materials ?? this.pictures(loader)]);
+    this.materials = materials; this.own.free(); this.meta = m; this.lists.clear(); this.reset(); this.memory.length = 0; this.from = Infinity; this.to = -1;
     if (this.R.back && Track.last) turnRace(Track.last, m.nodes as any, vb, wh, new Uint32Array(ib.buffer, ib.byteOffset, ib.byteLength / 4), pc, PIECE);
-    this.vb = bufferOf(d, vb, U.VERTEX, 'props vertices'); this.at = bufferOf(d, wh, U.VERTEX, 'props places'); this.ib = bufferOf(d, ib, U.INDEX, 'props indices');
+    this.vb = own(bufferOf(d, vb, U.VERTEX, 'props vertices')); this.at = own(bufferOf(d, wh, U.VERTEX, 'props places')); this.ib = own(bufferOf(d, ib, U.INDEX, 'props indices'));
     const nodes = new Float32Array(m.nodes.length * 8); m.nodes.forEach((n, i) => { nodes.set(n.lo, i * 8); nodes.set(n.size, i * 8 + 4); for (const q of n.draws) q.node = i; });
     const n = pc.length / PIECE; this.poses = new Float32Array(Math.max(1, n + 1) * ROW); this.pieces.length = 0; this.rows.clear();                       // one row more than pieces: the last one looks for its neighbour
     for (let i = 0; i < n; i++) { const q = pc.subarray(i * PIECE, (i + 1) * PIECE), solid = Math.round(q[3]), top = Array.from(q.subarray(6, 9)); this.pieces.push({ solid, type: m.pieceTypes[q[4]] ?? '', x: q[0], y: q[1], z: q[2], height: len(top[0], top[1], top[2]), half: q[5], top, side: Array.from(q.subarray(9, 12)) }); this.rows.set(solid, i); this.poses.set([q[0], q[1], q[2], 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], i * ROW); }
-    this.poseBuf = bufferOf(d, this.poses, U.STORAGE, 'props poses');
-    const sampler = d.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 8 }), list: GPUBindingResource[] = [sampler, base.createView(), nrm.createView(), orm.createView(), { buffer: bufferOf(d, nodes, U.STORAGE, 'props nodes') }, { buffer: this.poseBuf }];
-    this.group = d.createBindGroup({ layout: this.layout, label: 'props', entries: list.map((resource, binding) => ({ binding, resource })) });
+    this.poseBuf = own(bufferOf(d, this.poses, U.STORAGE, 'props poses')); const list: GPUBindingResource[] = [...materials, { buffer: own(bufferOf(d, nodes, U.STORAGE, 'props nodes')) }, { buffer: this.poseBuf }];
+    this.group = d.createBindGroup({ layout: this.layout, label: 'props', entries: list.map((resource, binding) => ({ binding, resource })) }); if (this.ready) return;
     try { await Promise.all(KINDS.map(async k => this.pipes.set(this.key(k, this.R.main), await d.createRenderPipelineAsync(this.descriptor(k, this.R.main))))); this.ready = true; } catch (e) { console.error('props:', String(e)); }
+  }
+
+  /** Sampler and pictures of all things beside the road: bindings 0 to 3. */
+  private async pictures(loader: Loader): Promise<GPUBindingResource[]> {
+    const image = async (n: string, kind: 'color' | 'data' | 'normal') => (await this.R.textures.image(await loader.bytes(`stage/props_${n}.avif`), { kind, label: 'props ' + n })).createView(), sampler = this.R.gpu.device.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 8 }); return [sampler, ...await Promise.all([image('base', 'color'), image('nrm', 'normal'), image('orm', 'data')])];
   }
 
   /** Move something that was hit. solid = index in Track.solids. m = matrix (column-major, no scaling) from the space of the thing, origin at its foot and axes of the world while it stands, to the world; null puts it back.

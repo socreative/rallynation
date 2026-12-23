@@ -1,6 +1,6 @@
 /** The country behind the land beside the road, out to 7 km: only the road of Skye has it. One mesh in tiles, coloured by three pictures seen from above. Data: pipeline/skye/hills.py, shader: wgsl/hills.wgsl. */
 import type { Loader } from '../core/loader';
-import { bufferOf, shader } from '../core/gpu';
+import { Owned, bufferOf, shader } from '../core/gpu';
 import { depthState, entry, layoutOf } from './layouts';
 import type { Renderer } from './renderer';
 import type { WorldPart, WorldView } from './parts';
@@ -12,19 +12,21 @@ interface HillsMeta { lo: [number, number]; cell: number; low: number; unit: num
 const PLANES_AT = 92, ROW = 8;
 
 export class Hills implements WorldPart {
-  readonly name = 'hills'; private layout: GPUBindGroupLayout; private module: GPUShaderModule; private group!: GPUBindGroup; private vb!: GPUBuffer; private ib!: GPUBuffer; private tiles: Float32Array = new Float32Array(0); private pipes = new Map<string, GPURenderPipeline>(); private seen = new Map<WorldView, Uint16Array>(); private count = new Map<WorldView, number>(); private ready = false;
+  readonly name = 'hills'; private layout: GPUBindGroupLayout; private module: GPUShaderModule; private group!: GPUBindGroup; private vb!: GPUBuffer; private ib!: GPUBuffer; private tiles: Float32Array = new Float32Array(0); private pipes = new Map<string, GPURenderPipeline>(); private seen = new Map<WorldView, Uint16Array>(); private count = new Map<WorldView, number>(); private ready = false; private own = new Owned();
   /** triangles in the last main view */ triangles = 0;
 
   constructor(private R: Renderer) {
     const { uni, smp, tex } = entry, F = 2; this.layout = layoutOf(R.gpu, 'hills', [uni(0, false, 3), { ...smp(1), visibility: F }, tex(2, 'float', '2d', F), tex(3, 'float', '2d', F), tex(4, 'float', '2d', F)]); this.module = shader(R.gpu.device, SHARED + '\n' + code, 'hills');
   }
 
+  /** Another road is loaded: the hills go, and load() brings them back. The shaders stay. */
+  leave() { this.ready = false; this.own.free(); this.seen.clear(); this.count.clear(); }
   async load(loader: Loader) {
-    const d = this.R.gpu.device, U = GPUBufferUsage, p = await loader.pack<HillsMeta>('stage/hills.pack'), m = p.meta, image = async (f: string, kind: 'color' | 'data') => this.R.textures.image(await loader.bytes(`stage/${f}.avif`), { kind, label: f });
+    const d = this.R.gpu.device, U = GPUBufferUsage, own = <T extends GPUBuffer | GPUTexture>(x: T) => this.own.add(x), p = await loader.pack<HillsMeta>('stage/hills.pack'), m = p.meta, image = async (f: string, kind: 'color' | 'data') => own(await this.R.textures.image(await loader.bytes(`stage/${f}.avif`), { kind, label: f }));
     const [vb, ib, tiles, color, shape, light] = await Promise.all([p.bytes('vb'), p.bytes('ib'), p.get<Float32Array>('chunks'), image('hills_color', 'color'), image('hills_shape', 'data'), image('hills_light', 'data')]);
-    this.vb = bufferOf(d, vb, U.VERTEX, 'hill points'); this.ib = bufferOf(d, ib, U.INDEX, 'hill triangles'); this.tiles = tiles; const numbers = bufferOf(d, new Float32Array([m.lo[0], m.lo[1], m.cell, m.low, m.unit, m.sea, m.size, 0]), U.UNIFORM, 'hills'), sampler = d.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 8 });
+    this.vb = own(bufferOf(d, vb, U.VERTEX, 'hill points')); this.ib = own(bufferOf(d, ib, U.INDEX, 'hill triangles')); this.tiles = tiles; const numbers = own(bufferOf(d, new Float32Array([m.lo[0], m.lo[1], m.cell, m.low, m.unit, m.sea, m.size, 0]), U.UNIFORM, 'hills')), sampler = d.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 8 });
     this.group = d.createBindGroup({ layout: this.layout, label: 'hills', entries: [{ buffer: numbers }, sampler, color.createView(), shape.createView(), light.createView()].map((resource, binding) => ({ binding, resource })) });
-    const v = this.R.main; this.pipes.set(this.key(v), await d.createRenderPipelineAsync(this.descriptor(v))); this.ready = true;
+    const v = this.R.main, key = this.key(v); if (!this.pipes.has(key)) this.pipes.set(key, await d.createRenderPipelineAsync(this.descriptor(v))); this.ready = true;
   }
 
   private key(v: WorldView) { return `${v.format} ${v.frontFace} ${v.target}`; }

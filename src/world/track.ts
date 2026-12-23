@@ -117,6 +117,8 @@ export class Track {
     if (runMeta) { this.hz = runMeta.hz; this.runN = runMeta.n; this.wz = r.wz; for (const k of RUN_KEYS) this.run[k] = r[RUN[k]]; for (const k in r) if (/^(cam|fov|focus)_/.test(k)) this.cams[k] = r[k]; }
     this.indexSolids(a.solids); Track.last = this;
   }
+  /** Two roads are loaded for a moment when the player looks at another stage: this one is the one that is driven and drawn. Everything that asks for the last track or for the mirror behind the finish gets it again. */
+  use() { setFinish(this.meta.finish); Track.last = this; }
 
   /** From packs that are read already (Node: read the files, then parsePack of core/pack.ts). Without the run, runAt and runAtS stay at zero. */
   static async from(track: Pack<TrackMeta>, run?: Pack<RunMeta>): Promise<Track> {
@@ -142,12 +144,14 @@ export class Track {
       profile: (s: number) => T.profile(L - s), toWorld: (s: number, d: number, o?: Vec3) => T.toWorld(L - s, -d, o), project: (x: number, y: number, hint = NaN, o?: StagePoint) => own(T.project(x, y, L - hint, o)), origin: (s: number) => L - s,
       height: (s: number, d: number) => T.height(L - s, -d), normal: (s: number, d: number, o?: Vec3, e?: number) => T.normal(L - s, -d, o, e), surface: (s: number, d: number, o?: SurfacePoint) => T.surface(L - s, -d, o),
     });
-    const a = new Float32Array(this.solids.length * 5); this.solids.forEach((q, i) => { const m = ofRace(i) ? movedTo(T, q.x, q.y) : null; a.set([m?.x ?? q.x, m?.y ?? q.y, q.r, q.top + (m?.z ?? 0), this.meta.solidInfo.findIndex(k => k.name === q.type)], i * 5); }); t.indexSolids(a); return t;
+    const a = new Float32Array(this.solids.length * 5); this.solids.forEach((q, i) => { const m = ofRace(T, i) ? movedTo(T, q.x, q.y) : null; a.set([m?.x ?? q.x, m?.y ?? q.y, q.r, q.top + (m?.z ?? 0), this.meta.solidInfo.findIndex(k => k.name === q.type)], i * 5); }); t.indexSolids(a); return t;
   }
   /** The same place counted from the beginning of the film's stage: light, sun, sound and everything that is drawn is kept there. The other way round it is the same function. */
   origin(s: number): number { return s; }
 
   // ---------------------------------------------------------------- centre line
+  /** The whole centre line, for maps. */
+  get line() { return { x: this.X, y: this.Y, z: this.Z }; }
   /** The centre line at s. */
   sample(s: number, out: CentrePoint = centrePoint()): CentrePoint {
     if (s < 0 || s > this.length) { const end = s < 0 ? 1 : 2; this.sample(clamp(foldS(s), 0, this.length), out); reflect(end, out); out.heading = 2 * this.H[end === 1 ? 0 : this.n - 1] - out.heading; out.slope = -out.slope; out.s = s; return out; }

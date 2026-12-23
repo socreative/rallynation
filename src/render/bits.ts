@@ -47,7 +47,7 @@ export class Bits implements WorldPart {
   /** Which throws belong into this picture. */
   prepare(i: FrameInput) {
     this.old = this.moved; this.glowed = this.old && this.glowing; this.moved = false; this.set = 1 - this.set; this.total = 0; const D = i.damage, step = D ? D.t - this.last : 0; if (!D) return; this.last = D.t; this.back = step; if (!D.state.bursts.length || !Track.last) return;
-    const T = this.throws ??= new Throws(Track.last), q = this.R.gpu.queue, f = T.f, F = this.listF, u = this.listU, x = i.camera[12], y = i.camera[13], slots = this.slots; T.follow(D.state); if (T.life !== this.life) { this.life = T.life; this.sent = 0; slots.fill(-1); this.old = false; }
+    if (this.throws?.track !== Track.last) this.throws = new Throws(Track.last); const T = this.throws, q = this.R.gpu.queue, f = T.f, F = this.listF, u = this.listU, x = i.camera[12], y = i.camera[13], slots = this.slots; T.follow(D.state); if (T.life !== this.life) { this.life = T.life; this.sent = 0; slots.fill(-1); this.old = false; }
     if (T.length > this.sent) { q.writeBuffer(this.thrown, this.sent * THROW * 4, f, this.sent * THROW, (T.length - this.sent) * THROW); this.sent = T.length; } let n = 0, total = 0, room = NEW; const turn = ++this.turn; this.flying = this.glowing = false;
     for (let k = T.length - 1; k >= 0 && n < THROWS && total < MOST; k--) {
       const age = D.t - T.time[k], spark = T.kind[k] === KIND.spark, site = T.site[k]; if (age < 0 || (spark && age > GLOW) || Math.abs(f[k * THROW] - x) > FAR || Math.abs(f[k * THROW + 1] - y) > FAR) continue; let slot = 0;

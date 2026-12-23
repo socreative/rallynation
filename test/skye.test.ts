@@ -9,20 +9,22 @@ import { fingerprint } from '../src/game/record.ts';
 import { FINISH, START, weatherAt, newWeather } from '../src/game/stage.ts';
 import { menuOf, shotsOf } from '../src/game/cameras.ts';
 import { centrePoint, Track } from '../src/world/track.ts';
-import { endAt, foldS, LENGTH, PLANES, reflect, withFinish } from '../src/world/ends.ts';
+import { endAt, finishRow, foldS, LENGTH, PLANES, reflect } from '../src/world/ends.ts';
 import { DEFAULT_SETTINGS } from '../src/types.ts';
 import { loadTrack } from './physics.lib.ts';
 
 let bad = 0; const ok = (what, good, more = '') => { if (!good) bad++; console.log(good ? 'ok   ' : 'WRONG', what, more); }, turn = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI)), A = path.join(import.meta.dirname, '../public/assets'), m = Math.max;
-const pack = async f => { const p = path.join(A, f); return parsePack(new Uint8Array(fs.readFileSync(p)), p); }, code = fs.readFileSync(path.join(import.meta.dirname, '../src/render/wgsl/ends.wgsl'), 'utf8'), numbers = t => [...t.matchAll(/FINISH_(?:AT|DIR) = vec2f\((.*?), (.*?)\)/g)].flatMap(q => [Number(q[1]), Number(q[2])]);
+const pack = async f => { const p = path.join(A, f); return parsePack(new Uint8Array(fs.readFileSync(p)), p); };
 
 // ------------------------------------------------------------------ files and the finish
 { const F = STAGES.skye.files, gone = Object.values(F).filter(f => !fs.existsSync(path.join(A, f))), extra = Object.keys(F).filter(f => !fs.existsSync(path.join(A, f))); ok('every file of the stage is there', !gone.length, gone.join(' ')); ok('all but the hills take the place of one of Trollvei', extra.every(f => /^stage\/hills/.test(f)), extra.join(' ')); ok('no file is forgotten', fs.readdirSync(path.join(A, 'skye')).filter(f => !f.startsWith('.')).every(f => Object.values(F).includes('skye/' + f))); }
-const O = await loadTrack(), old = { ...PLANES[2] }, four = CAR_IDS.flatMap(id => [fingerprint(O, CARS[id].p), fingerprint(O.turned(), CARS[id].p)]); ok('Trollvei: the shaders keep their text', withFinish(code) === code);
+const O = await loadTrack(), old = { ...PLANES[2] }, four = CAR_IDS.flatMap(id => [fingerprint(O, CARS[id].p), fingerprint(O.turned(), CARS[id].p)]);
 const T = await Track.from(await pack('skye/track.pack'), await pack('skye/run.pack')), L = T.length, q2 = PLANES[2], b = T.sample(L), a0 = T.sample(0);
 ok('the road knows its name and has the length of the other', T.roadId === 'skye' && O.roadId === 'trollvei' && L === LENGTH); ok('the finish has moved', Math.hypot(q2.x - old.x, q2.y - old.y) > 50);
 ok('the mirrors stand across the road', m(Math.abs(a0.x), Math.abs(a0.y), Math.abs(a0.heading), Math.abs(b.x - q2.x), Math.abs(b.y - q2.y), Math.abs(Math.sin(b.heading) - q2.tx), Math.abs(Math.cos(b.heading) - q2.ty)) < 5e-5, `${q2.x.toFixed(1)} ${q2.y.toFixed(1)}`);
-{ const w = numbers(withFinish(code)); ok('the shaders get the same numbers', w.length === 4 && m(Math.abs(w[0] - q2.x), Math.abs(w[1] - q2.y)) < 1e-5 && m(Math.abs(w[2] - q2.tx), Math.abs(w[3] - q2.ty)) < 1e-9, w.join(' ')); }
+ok('the shaders get the same numbers', finishRow().join() === [q2.x, q2.y, q2.tx, q2.ty].join());
+// both roads are there for a moment when the player looks at another stage: the finish goes with the one that is in use, and the first road is what it was
+{ const at = { ...PLANES[2] }; O.use(); ok('one road after the other', PLANES[2].x === old.x && PLANES[2].tx === old.tx && Track.last === O && fingerprint(new Proxy(O, {}), CARS.varg.p) === four[0]); T.use(); ok('and back', PLANES[2].x === at.x && Track.last === T); }
 
 // ------------------------------------------------------------------ the road and what stands beside it
 { let round = 0, step = 0, place = 0; const q = { s: 0, d: 0 }, w = { x: 0, y: 0, z: 0 }; for (let s = -280; s < L + 280; s += 1.7) for (const d of [-11, -3, 0, 2.4, 9]) { T.toWorld(s, d, w); T.project(w.x, w.y, NaN, q); round = m(round, Math.abs(q.s - s) + Math.abs(q.d - d)); const o = T.toWorld(foldS(s), d), r = reflect(endAt(w.x, w.y), { x: w.x, y: w.y }); place = m(place, Math.hypot(r.x - o.x, r.y - o.y)); }

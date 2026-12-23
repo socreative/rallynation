@@ -22,6 +22,7 @@ struct AmbientParams {
   late: vec4f,       // evening: u = max(s, x) * y + z in the volume; w = its strip of the ground (number of the row)
   lateGround: vec4f, // number behind the square roots of this strip; w = s where it begins
   lateUp: vec4f,     // irradiance / pi of an open horizontal plate under the evening sky; w = 1 / reach of the picture of the clouds
+  finish: vec4f,     // plane across the road at the finish: x, y, direction away from the stage (ends.wgsl)
 }
 @group(0) @binding(10) var<uniform> A: AmbientParams;
 @group(0) @binding(11) var ambientVolume: texture_3d<f32>;

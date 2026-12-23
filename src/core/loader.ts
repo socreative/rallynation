@@ -6,7 +6,6 @@ export interface FileInfo { path: string; bytes: number; hash?: string }
 export class Loader {
   private loaded = new Map<string, number>(); private sizes = new Map<string, number>(); private running = new Map<string, Promise<Uint8Array>>(); private cache: Cache | null = null; private hashes = new Map<string, string>();
   onProgress: (part: number, file: string) => void = () => {};
-  /** files that are taken instead of others: those of the chosen car */ swap: Record<string, string> = {};
   constructor(readonly base = 'assets/') {}
 
   /** The list of files is written by tools/manifest.mjs. Without it everything works, only the progress is rough. */
@@ -17,7 +16,7 @@ export class Loader {
   get total() { let t = 0; for (const v of this.sizes.values()) t += v; return t; }
 
   bytes(path: string): Promise<Uint8Array> {
-    path = this.swap[path] ?? path; let p = this.running.get(path); if (!p) { p = this.fetch(path); this.running.set(path, p); const end = () => { this.running.delete(path); }; p.then(end, end); } return p;
+    let p = this.running.get(path); if (!p) { p = this.fetch(path); this.running.set(path, p); const end = () => { this.running.delete(path); }; p.then(end, end); } return p;
   }
   private async fetch(path: string): Promise<Uint8Array> {
     const url = this.base + path, hash = this.hashes.get(path), key = `${url}?h=${hash}`;
@@ -33,6 +32,16 @@ export class Loader {
   private async clean(url: string, key: string) { for (const r of await this.cache!.keys()) { const u = new URL(r.url), k = new URL(key, location.href), a = new URL(url, location.href); if (u.pathname === a.pathname && u.search !== k.search) await this.cache!.delete(r); } }
   private report(path: string, n: number) { this.loaded.set(path, n); let a = 0, t = 0; for (const [k, v] of this.sizes) { t += v; a += Math.min(v, this.loaded.get(k) ?? 0); } this.onProgress(t ? a / t : 0, path); }
 
+  /** the file that is behind this name */
+  where(path: string): string { return path; }
   async pack<M = any>(path: string): Promise<Pack<M>> { return parsePack<M>(await this.bytes(path), path); }
   async json<T = any>(path: string): Promise<T> { return JSON.parse(new TextDecoder().decode(await this.bytes(path))); }
+}
+
+/** The files as one car on one stage sees them: some have files of their own in the place of those of the first car and of Trollvei. */
+export class View extends Loader {
+  constructor(private of: Loader, private own: Record<string, string>) { super(of.base); }
+  override async init() { /* the loader behind it has done that */ }
+  override where(path: string) { return this.own[path] ?? path; }
+  override bytes(path: string) { return this.of.bytes(this.where(path)); }
 }

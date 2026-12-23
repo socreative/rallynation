@@ -31,16 +31,21 @@ export function bufferOf(d: GPUDevice, data: ArrayBufferView, usage: number, lab
   new Uint8Array(b.getMappedRange()).set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength)); b.unmap(); return b;
 }
 
+/** Buffers and textures that are given back together: those of a road, those of a car. The graphics card keeps what it is still drawing with. */
+export class Owned {
+  private all: { destroy(): void }[] = [];
+  add<T extends { destroy(): void }>(x: T): T { this.all.push(x); return x; }
+  free() { for (const x of this.all.splice(0)) x.destroy(); }
+}
+
 export interface TargetDesc { w: number; h: number; format: GPUTextureFormat; usage?: number; mips?: number; layers?: number; label?: string }
 export function target(d: GPUDevice, t: TargetDesc): GPUTexture {
   return d.createTexture({ size: [Math.max(1, t.w), Math.max(1, t.h), t.layers ?? 1], format: t.format, mipLevelCount: t.mips ?? 1, usage: t.usage ?? (GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING), label: t.label });
 }
 
 /** Shader module; compile errors are printed with the source lines around them. */
-/** Changes the text of every shader of the world before it is compiled: another road ends at another place (withFinish in world/ends.ts). */
-export const text = { change: (code: string) => code };
 export function shader(d: GPUDevice, code: string, label: string): GPUShaderModule {
-  code = text.change(code); const m = d.createShaderModule({ code, label });
+  const m = d.createShaderModule({ code, label });
   m.getCompilationInfo().then(i => { for (const e of i.messages) if (e.type === 'error') { const l = code.split('\n'); console.error(`WGSL ${label}:${e.lineNum}:${e.linePos} ${e.message}\n${l.slice(Math.max(0, e.lineNum - 3), e.lineNum + 2).map((x, k) => `${Math.max(0, e.lineNum - 3) + k + 1}| ${x}`).join('\n')}`); } });
   return m;
 }

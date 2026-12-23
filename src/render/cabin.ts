@@ -4,8 +4,8 @@ import { halton, mat4, transformPoint, type Mat4 } from '../core/math';
 import type { Loader } from '../core/loader';
 import { DriverBody } from './body';
 import { CAR } from '../physics/params';
-import { Hurt } from './hurt';
-import { Car, SETS, type CarView, type DrawKind } from './car';
+import { Hurt, type Tools } from './hurt';
+import { Car, SETS, type CarView, type DrawKind, type SetName } from './car';
 import { MotionBlur } from './motion_blur';
 import { DEPTH, HDR, MOVE, VIEW_BYTES, depthState, entry, layoutOf } from './layouts';
 import type { FrameInput, WorldPart, WorldView } from './parts';
@@ -55,7 +55,13 @@ export class CarLayer {
   }
 
   /** What is needed to show the car damaged. Comes after everything else; without it the car stays whole. */
-  async loadDamage(loader: Loader) { const h = new Hurt(this.R.gpu, this.car, this.R.frameLayout, this.car.code); await h.load(loader, this.R.textures); this.car.hurt = h; }
+  async loadDamage(loader: Loader) { const h = new Hurt(this.R.gpu, this.car, this.R.frameLayout, this.car.code, this.tools); this.tools = h.tools; await h.load(loader, this.R.textures); this.car.hurt = h; }
+  /** what the damage of every car needs */ private tools: Tools = {};
+  /** Another car: the parts in which it differs are made while the old one is still seen. put() exchanges them between two pictures, loadDamage() has to follow; drop() if nobody wants them any more. The driver, the cabin and its glass are those of the first car. */
+  async another(loader: Loader, names: readonly SetName[], top: readonly number[]): Promise<{ put(): void; drop(): void }> {
+    const c = this.car, done = await Promise.allSettled(names.map(n => c.make(loader, this.R.textures, n))), sets = done.flatMap(q => q.status === 'fulfilled' ? [q.value] : []), drop = () => { for (const s of sets) c.free(s, c.sets.get(s.name)); }, bad = done.find(q => q.status === 'rejected'); if (bad) { drop(); throw (bad as PromiseRejectedResult).reason; }
+    return { drop, put: () => { c.hurt?.free(); c.hurt = null; c.drop('under'); for (const s of sets) c.put(s); this.top = top; if (this.body) this.body.top = top; } };
+  }
   /** Light from outside: cube around the car, its 24 lobes, the cabin in its present light. */
   setLight(cube: GPUTexture, lobes: GPUBuffer, pano: GPUTexture) { this.cube = cube; this.cubeView = cube.createView({ dimension: 'cube' }); this.lobes = lobes; this.pano = pano; this.stale = true; }
   /** New picture for the display on the steering wheel. */

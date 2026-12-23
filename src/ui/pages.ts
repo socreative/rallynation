@@ -30,7 +30,7 @@ export function titleSign(): HTMLElement { const e = h('div', 'titlesign'); e.ap
 function still(): HTMLElement { const e = h('div', 'still'), img = new Image(); img.alt = ''; img.onload = () => { e.append(img); requestAnimationFrame(() => e.classList.add('on')); }; img.src = 'assets/ui/still.avif'; return e; }
 
 // ------------------------------------------------------------------ loading
-export interface LoadPage { el: HTMLElement; set(progress: number, step: string, detail?: string): void; setMap(m: StageMap): void; tick(): void }
+export interface LoadPage { el: HTMLElement; set(progress: number, step: string, detail?: string): void; /** `there` = the road was known before the page came: it has its bends at once */ setMap(m: StageMap, there?: boolean): void; tick(): void }
 
 const MAP_W = 1440, MAP_H = 560, EDGE = 30, PTS = 320;
 
@@ -51,8 +51,8 @@ export function loadPage(stage: StageSpec): LoadPage {
   return {
     el,
     set(f, s, more) { target = Math.max(target, Math.min(1, f)); if (s) step.set(s); if (more !== undefined) detail.set(more); },
-    setMap(m) {
-      map = m; end = Math.round(m.finish / m.length * (PTS - 1)); scale = (MAP_W - 2 * EDGE) / m.w; oy = (MAP_H - m.h * scale) / 2; const n = (v: number) => v.toFixed(1); let t = '';
+    setMap(m, there) {
+      map = m; if (there) curve = 1; end = Math.round(m.finish / m.length * (PTS - 1)); scale = (MAP_W - 2 * EDGE) / m.w; oy = (MAP_H - m.h * scale) / 2; const n = (v: number) => v.toFixed(1); let t = '';
       /** page coordinates beside the road: `off` to the right of the driving direction, `on` ahead */
       const at = (s: number, off: number, on = 0) => { m.at(s, pos); return [EDGE + pos.x * scale - Math.sin(pos.a) * off + Math.cos(pos.a) * on, oy + pos.y * scale + Math.cos(pos.a) * off + Math.sin(pos.a) * on]; };
       const label = (s: number, off: number, text: string) => { const [x, y] = at(s, off), side = Math.sin(pos.a) * -Math.sign(off); t += `<text x="${n(x)}" y="${n(y)}" class="${side > .45 ? 'start' : side < -.45 ? 'end' : ''}">${text}</text>`; };

@@ -99,6 +99,8 @@
 .side > header h1 { font-size: 1.04rem; line-height: 1; }
 .side > header p { margin-top: .14rem; color: var(--dim); }
 .side > header .touch { display: none; color: var(--sign); }
+.side > header .warn { color: var(--sign); }
+.side > header .warn:empty { display: none; }
 .side > .hints { position: absolute; left: 1.36rem; bottom: .66rem; }
 
 /* the browser draws with the slow one of two graphics cards */

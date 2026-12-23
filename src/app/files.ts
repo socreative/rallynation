@@ -2,6 +2,8 @@
  * The data files of the finished game. tools/manifest.mjs writes a list of them (path, size, fingerprint, pieces of the large ones). With that list everything is downloaded side by side from the first moment on,
  * in the order in which it is needed, is counted for the progress, and stays in the browser: the next visit reads it from there, only files whose fingerprint has changed are loaded again.
  *
+ * A car and a stage need only some of the files; when the player chooses others, the missing ones are brought in the same way (bring()).
+ *
  * Without a list (development) this is the plain Loader: a file is fetched when somebody asks for it.
  */
 import { Loader } from '../core/loader';
@@ -20,13 +22,18 @@ export class Files extends Loader {
   get unused() { return this.items.filter(q => !this.asked.has(q.path)).map(q => q.path); }
   /** bytes that came over the network and out of the browser's store */
   network = 0; stored = 0;
-  /** folders and files that this page does not need: they are not loaded, but stay in the store */ skip: (path: string) => boolean = () => false;
-  private items: Item[] = []; private kept: Item[] = []; private byPath = new Map<string, Item>(); private part = 0; private queue: Item[] = []; private here = new Map<string, Promise<Uint8Array>>(); private go = new Map<string, () => void>(); private asked = new Set<string>(); private store: Cache | null = null; private keep = false; private sum = 0; private all = 0; private wire = false;
+  /** files that were asked for in advance; all of the list */ private items: Item[] = []; private kept: Item[] = []; private byPath = new Map<string, Item>(); private part = 0; private queue: Item[] = []; private here = new Map<string, Promise<Uint8Array>>(); private go = new Map<string, () => void>(); private asked = new Set<string>(); private store: Cache | null = null; private keep = false; private sum = 0; private all = 0; private wire = false;
 
-  override async init() {
+  /** need = the files of the car and the stage that the page starts with. */
+  override async init(need: (path: string) => boolean = () => true) {
     let list: List; try { const r = await fetch(this.base + 'manifest.json', { cache: 'no-cache' }); if (!r.ok) return; list = await r.json() as List; } catch { return; }
-    this.part = list.part; this.kept = list.files.filter(q => !OWN.test(q.path)); this.items = this.kept.filter(q => !this.skip(q.path)); for (const q of this.items) { this.byPath.set(q.path, q); this.all += q.bytes; } await this.open();
-    this.queue = [...this.items].sort((a, b) => rank(a.path) - rank(b.path)); for (const q of this.queue) { const p = new Promise<void>(ok => this.go.set(q.path, ok)).then(() => this.load(q)); p.catch(() => { /* whoever asks for the file hears of it */ }); this.here.set(q.path, p); } for (let i = 0; i < LANES; i++) this.next();
+    this.part = list.part; this.kept = list.files.filter(q => !OWN.test(q.path)); for (const q of this.kept) this.byPath.set(q.path, q); try { if ('caches' in self) this.store = await caches.open(STORE); } catch { this.store = null; } await this.ahead(this.kept.filter(q => need(q.path)));
+  }
+  /** Files for another car or stage: downloaded side by side, the progress begins again. Done when all of them are here; whoever asks for them afterwards gets them at once. */
+  async bring(need: (path: string) => boolean) { const list = this.kept.filter(q => need(q.path) && !this.here.has(q.path)); await this.ahead(list); await Promise.all(list.map(q => this.here.get(q.path))); }
+  private async ahead(list: Item[]) {
+    this.items.push(...list); this.sum = 0; this.all = list.reduce((n, q) => n + q.bytes, 0); this.wire = false; await this.room(list); this.queue = [...list].sort((a, b) => rank(a.path) - rank(b.path));
+    for (const q of this.queue) { const p = new Promise<void>(ok => this.go.set(q.path, ok)).then(() => this.load(q)); p.catch(() => { /* whoever asks for the file hears of it */ }); this.here.set(q.path, p); } for (let i = 0; i < LANES; i++) this.next();
   }
   override get total() { return this.all; }
   /** "48 of 190 MB" while something comes over the network */
@@ -37,7 +44,7 @@ export class Files extends Loader {
 
   override bytes(path: string): Promise<Uint8Array> {
     // not in the list: it does not exist. Asking would be wrong, some web hosts answer with the start page
-    path = this.swap[path] ?? path; const q = this.byPath.get(path); if (!q) return this.all && !OWN.test(path) ? Promise.reject(new Error(`404 ${this.base}${path}`)) : super.bytes(path); this.asked.add(path); let p = this.here.get(path);
+    const q = this.byPath.get(path); if (!q) return this.kept.length && !OWN.test(path) ? Promise.reject(new Error(`404 ${this.base}${path}`)) : super.bytes(path); this.asked.add(path); let p = this.here.get(path);
     // whoever has the bytes keeps them, not this list; a second question reads the file from the store again
     if (p) { this.queue = this.queue.filter(x => x !== q); this.start(q); const drop = () => { this.here.delete(path); }; p.then(drop, drop); } else p = this.load(q); return p;
   }
@@ -56,7 +63,7 @@ export class Files extends Loader {
   // ---------------------------------------------------------------- one file
   private key(q: Item) { return new URL(`${this.base}${q.path}?h=${q.hash}`, location.href).href; }
   private async load(q: Item): Promise<Uint8Array> {
-    let last = 0; const tell = (n: number) => { this.sum += n - last; last = n; this.onProgress(this.sum / this.all, q.path); };
+    let last = 0; const tell = (n: number) => { this.sum += n - last; last = n; this.onProgress(Math.min(1, this.sum / (this.all || 1)), q.path); };
     if (this.store) try { const r = await this.store.match(this.key(q)); if (r) { const b = new Uint8Array(await r.arrayBuffer()); if (b.length === q.bytes) { this.stored += b.length; tell(b.length); return b; } } } catch { /* then from the network */ }
     this.wire = true; const out = new Uint8Array(q.bytes), n = q.parts ?? 1, got = new Array(n).fill(0), url = (i: number) => `${this.base}${q.path}${q.parts ? '.' + i : ''}?v=${q.hash}`;
     await Promise.all(got.map((_, i) => this.piece(url(i), out.subarray(i * this.part * +(n > 1), n > 1 ? Math.min((i + 1) * this.part, q.bytes) : q.bytes), k => { got[i] = k; tell(got.reduce((a, b) => a + b)); })));
@@ -72,11 +79,10 @@ export class Files extends Loader {
     throw why;
   }
 
-  /** The store of the browser: large and lasting. When the disk is full, or in a private window, the ordinary cache has to do. */
-  private async open() {
-    try {
-      if (!('caches' in self)) return; const s = await caches.open(STORE), have = new Set((await s.keys()).map(r => r.url)); let missing = 0; for (const q of this.items) if (!have.has(this.key(q))) missing += q.bytes; this.store = s;
-      const e = await navigator.storage?.estimate?.().catch(() => null); this.keep = !e?.quota || e.quota - (e.usage ?? 0) > missing * 1.2;
+  /** Is there room in the store of the browser, which is large and lasting? When the disk is full, or in a private window, the ordinary cache has to do. */
+  private async room(list: Item[]) {
+    const s = this.store; if (!s) return; try {
+      const have = new Set((await s.keys()).map(r => r.url)); let missing = 0; for (const q of list) if (!have.has(this.key(q))) missing += q.bytes; const e = await navigator.storage?.estimate?.().catch(() => null); this.keep = !e?.quota || e.quota - (e.usage ?? 0) > missing * 1.2;
     } catch { this.store = null; this.keep = false; }
   }
 }

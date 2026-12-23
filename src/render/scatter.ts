@@ -1,6 +1,6 @@
 /** Plants, trees and stones: a few hundred shapes, half a million instances, chosen and drawn by the graphics card. */
 import type { Gpu } from '../core/gpu';
-import { bufferOf, shader } from '../core/gpu';
+import { Owned, bufferOf, shader } from '../core/gpu';
 import type { Loader } from '../core/loader';
 import type { Pack } from '../core/pack';
 import { DEPTH, HDR, depthState, entry, layoutOf } from './layouts';
@@ -26,7 +26,7 @@ export class ScatterView {
 }
 
 export class Scatter {
-  private vb!: GPUBuffer; private ib!: GPUBuffer; private inst!: GPUBuffer; private sd!: GPUBuffer; private variantBuf!: GPUBuffer; private partBuf!: GPUBuffer; private buckets: Bucket[] = []; private listSize = 0; private argsInit!: Uint32Array; private zero!: GPUBuffer;
+  private shapes: Record<string, VariantMeta> = {}; /** what belongs to the road */ private own = new Owned(); private vb!: GPUBuffer; private ib!: GPUBuffer; private inst!: GPUBuffer; private sd!: GPUBuffer; private variantBuf!: GPUBuffer; private partBuf!: GPUBuffer; private buckets: Bucket[] = []; private listSize = 0; private argsInit!: Uint32Array; private zero!: GPUBuffer;
   private cullLayout: GPUBindGroupLayout; private drawLayout: GPUBindGroupLayout; private matLayout: GPUBindGroupLayout; private cullPipe!: GPUComputePipeline; private finishPipe!: GPUComputePipeline; private material!: GPUBindGroup; private white: GPUTexture;
   private classes: { name: string; maxDist: number; cells: { first: number; count: number; x: number; y: number; r: number }[] }[] = []; readonly views: ScatterView[] = []; instances = 0; private pipes = new Map<string, GPURenderPipeline>();
   maxDist: Record<string, number> = {}; /** shapes in the order of the variants, for the tools */ names: string[] = [];
@@ -39,14 +39,25 @@ export class Scatter {
     this.white = gpu.device.createTexture({ size: [1, 1], format: 'r8unorm', usage: 6 }); gpu.queue.writeTexture({ texture: this.white }, new Uint8Array([255, 0, 0, 0]), { bytesPerRow: 256 }, [1, 1]);
   }
 
+  /** Shapes and materials, which are the same on every road, then the plants of the road. */
   async load(loader: Loader, textures: Textures) {
-    const d = this.gpu.device, [veg, sc] = await Promise.all([loader.pack<VegMeta>('veg/veg.pack').catch(() => { console.warn('no plants yet'); return null; }), loader.pack<ScatterMeta>('stage/scatter.pack')]); const V = GPUBufferUsage;
-    const litter = await loader.pack<VegMeta>('stage/litter.pack').catch(() => null), shapes: Record<string, VariantMeta> = { ...veg?.meta.variants };
-    let [vb, ib, inst, sd] = await Promise.all([veg?.bytes('vb') ?? new Uint8Array(0), veg?.bytes('ib') ?? new Uint8Array(0), sc.bytes('inst'), sc.has('sd') ? sc.bytes('sd') : Promise.resolve(new Uint8Array(sc.shape('inst')[0] * 4))]);
+    const d = this.gpu.device, V = GPUBufferUsage, [veg, litter] = await Promise.all([loader.pack<VegMeta>('veg/veg.pack').catch(() => { console.warn('no plants yet'); return null; }), loader.pack<VegMeta>('stage/litter.pack').catch(() => null)]), shapes = this.shapes = { ...veg?.meta.variants };
+    let [vb, ib] = await Promise.all([veg?.bytes('vb') ?? new Uint8Array(0), veg?.bytes('ib') ?? new Uint8Array(0)]);
     if (litter) {                                                            // leaves, stones and twigs on the road: a second file of the same kind behind the first
       const [vb2, ib2] = await Promise.all([litter.bytes('vb'), litter.bytes('ib')]), nv = vb.byteLength / 20, ni = ib.byteLength / 4, V2 = new Uint8Array(vb.byteLength + vb2.byteLength), I2 = new Uint32Array(ni + ib2.byteLength / 4); V2.set(vb); V2.set(vb2, vb.byteLength); I2.set(new Uint32Array(ib.buffer, ib.byteOffset, ni)); new Uint32Array(ib2.buffer, ib2.byteOffset, ib2.byteLength / 4).forEach((x, i) => { I2[ni + i] = x + nv; });
       vb = V2; ib = new Uint8Array(I2.buffer); for (const [k, m] of Object.entries(litter.meta.variants)) shapes[k] = { ...m, lods: m.lods.map(l => ({ ...l, parts: l.parts.map(p => ({ ...p, first: p.first + ni })) })) };
     }
+    // the vertices of bark and stone carry the number of their texture where leaves have their translucency
+    const iu = new Uint32Array(ib.buffer, ib.byteOffset, ib.byteLength / 4); for (const m of Object.values(shapes)) for (const l of m.lods) for (const p of l.parts) if (p.mat !== 'leaf' && p.tex2 === undefined) for (let i = p.first; i < p.first + p.count; i++) vb[iu[i] * 20 + 11] = p.tex ?? 255;
+    this.vb = bufferOf(d, vb, V.VERTEX, 'veg vertices'); this.ib = bufferOf(d, ib, V.INDEX, 'veg indices'); await this.materials(loader, textures, veg?.meta);
+    const cm = shader(d, this.shared + cullCode, 'scatter cull'), pl = d.createPipelineLayout({ bindGroupLayouts: [this.frameLayout, this.cullLayout] }); this.cullPipe = d.createComputePipeline({ layout: pl, compute: { module: cm, entryPoint: 'cull' } }); this.finishPipe = d.createComputePipeline({ layout: pl, compute: { module: cm, entryPoint: 'finish' } });
+    await this.place(loader);
+  }
+
+  /** The plants of a road, in the place of those of another one. */
+  async place(loader: Loader) {
+    const d = this.gpu.device, V = GPUBufferUsage, shapes = this.shapes, sc = await loader.pack<ScatterMeta>('stage/scatter.pack'), [inst, sd] = await Promise.all([sc.bytes('inst'), sc.has('sd') ? sc.bytes('sd') : Promise.resolve(new Uint8Array(sc.shape('inst')[0] * 4))]);
+    this.own.free(); const own = (b: GPUBuffer) => this.own.add(b); this.buckets = [];
     const n = this.instances = sc.shape('inst')[0], word = new Uint32Array(inst.buffer, inst.byteOffset, n * 4), pos = new Float32Array(inst.buffer, inst.byteOffset, n * 4);
     // the slowest changing thing first: which shapes exist
     const names = this.names = sc.meta.variants, vf = new Float32Array(names.length * STRIDE), vu = new Uint32Array(vf.buffer), metas = names.map(k => shapes[k] ?? null), cls = new Int32Array(names.length).fill(0);
@@ -64,15 +75,11 @@ export class Scatter {
       if (!tree && last > 3) { vu[o + 34] = this.buckets.length; vu[o + 35] = m.lods[4].parts.length; for (const part of m.lods[4].parts) { const cap = near[v] + 8; this.buckets.push({ variant: v, lods: [4], part, base, cap }); base += cap; } }    // far away a handful of triangles is enough
     });
     if (missing) console.warn(missing, 'plants without a shape'); this.listSize = base; const B = this.buckets.length, pf = new Float32Array(B * 4), pu = new Uint32Array(pf.buffer), a = this.argsInit = new Uint32Array(B * 5); this.buckets.forEach((b, i) => { pf[i * 4] = b.part.zlo; pf[i * 4 + 1] = b.part.zhi; pu[i * 4 + 2] = b.base; pu[i * 4 + 3] = b.cap; a.set(b.part.mat === 'impostor' ? [6, 0, 0, b.base, b.base] : [b.part.count, 0, b.part.first, 0, b.base], i * 5); });
-    // the vertices of bark and stone carry the number of their texture where leaves have their translucency
-    const iu = new Uint32Array(ib.buffer, ib.byteOffset, ib.byteLength / 4); for (const m of Object.values(shapes)) for (const l of m.lods) for (const p of l.parts) if (p.mat !== 'leaf' && p.tex2 === undefined) for (let i = p.first; i < p.first + p.count; i++) vb[iu[i] * 20 + 11] = p.tex ?? 255;
-    this.vb = bufferOf(d, vb, V.VERTEX, 'veg vertices'); this.ib = bufferOf(d, ib, V.INDEX, 'veg indices'); this.inst = bufferOf(d, inst, V.STORAGE, 'instances'); this.sd = bufferOf(d, sd, V.STORAGE, 'instance s, d'); this.variantBuf = bufferOf(d, vf, V.STORAGE); this.partBuf = bufferOf(d, pf, V.STORAGE); this.zero = bufferOf(d, a, V.COPY_SRC);
+    this.inst = own(bufferOf(d, inst, V.STORAGE, 'instances')); this.sd = own(bufferOf(d, sd, V.STORAGE, 'instance s, d')); this.variantBuf = own(bufferOf(d, vf, V.STORAGE)); this.partBuf = own(bufferOf(d, pf, V.STORAGE)); this.zero = own(bufferOf(d, a, V.COPY_SRC));
     // cells of 10 m with a circle around them
     this.classes = sc.meta.classes.map(c => { let md = 0; names.forEach((_, v) => { if (metas[v] && near[v] && sc.meta.classes[cls[v]] === c) md = Math.max(md, vf[v * STRIDE + 21]); }); return { name: c.name, maxDist: md, cells: c.cell.slice(0, -1).map((first, k) => {
       const end = c.cell[k + 1]; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = first; i < end; i++) { const x = pos[i * 4], y = pos[i * 4 + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return { first, count: end - first, x: (x0 + x1) / 2, y: (y0 + y1) / 2, r: end > first ? Math.hypot(x1 - x0, y1 - y0) / 2 + 3 : 0 };
     }) }; });
-    await this.materials(loader, textures, veg?.meta);
-    const cm = shader(d, this.shared + cullCode, 'scatter cull'), pl = d.createPipelineLayout({ bindGroupLayouts: [this.frameLayout, this.cullLayout] }); this.cullPipe = d.createComputePipeline({ layout: pl, compute: { module: cm, entryPoint: 'cull' } }); this.finishPipe = d.createComputePipeline({ layout: pl, compute: { module: cm, entryPoint: 'finish' } });
     for (const v of this.views) this.setup(v);
   }
 
@@ -85,15 +92,15 @@ export class Scatter {
     this.material = d.createBindGroup({ layout: this.matLayout, entries: [{ binding: 0, resource: arr(bb) }, { binding: 1, resource: arr(bn) }, { binding: 2, resource: arr(ib) }, { binding: 3, resource: arr(inr) }, { binding: 4, resource: arr(ia) }, { binding: 5, resource: { buffer: bufferOf(d, f, GPUBufferUsage.STORAGE) } }] });
   }
 
-  addView(o: ViewOptions): ScatterView { const v = new ScatterView(o); this.views.push(v); if (this.vb) this.setup(v); return v; }
+  addView(o: ViewOptions): ScatterView { const v = new ScatterView(o); this.views.push(v); if (this.inst) this.setup(v); return v; }
 
   private setup(v: ScatterView) {
-    const d = this.gpu.device, U = GPUBufferUsage; v.args = d.createBuffer({ size: this.argsInit.byteLength, usage: U.STORAGE | U.INDIRECT | U.COPY_DST | U.COPY_SRC, label: v.o.name + ' args' }); v.list = d.createBuffer({ size: Math.max(16, this.listSize * 4), usage: U.STORAGE, label: v.o.name + ' list' }); v.ranges = d.createBuffer({ size: v.rangeData.byteLength, usage: U.UNIFORM | U.COPY_DST });
+    const d = this.gpu.device, U = GPUBufferUsage; for (const b of [v.args, v.list, v.ranges]) b?.destroy(); v.bundle = null; v.args = d.createBuffer({ size: this.argsInit.byteLength, usage: U.STORAGE | U.INDIRECT | U.COPY_DST | U.COPY_SRC, label: v.o.name + ' args' }); v.list = d.createBuffer({ size: Math.max(16, this.listSize * 4), usage: U.STORAGE, label: v.o.name + ' list' }); v.ranges = d.createBuffer({ size: v.rangeData.byteLength, usage: U.UNIFORM | U.COPY_DST });
     v.draw = d.createBindGroup({ layout: this.drawLayout, entries: [this.inst, v.list, this.variantBuf, this.sd].map((buffer, binding) => ({ binding, resource: { buffer } })) }); this.setMask(v, null);
   }
   /** Picture of the windows for the cockpit: 1 = open. */
   setMask(v: ScatterView, t: GPUTexture | null) {
-    v.maskTexture = t; if (!this.vb) return; v.cull = this.gpu.device.createBindGroup({ layout: this.cullLayout, entries: [this.inst, this.variantBuf, this.partBuf, v.args, v.list].map((buffer, binding) => ({ binding, resource: { buffer } }) as GPUBindGroupEntry).concat([{ binding: 5, resource: { buffer: v.ranges, size: 32 } }, { binding: 6, resource: (t ?? this.white).createView() }]) });
+    v.maskTexture = t; if (!this.inst) return; v.cull = this.gpu.device.createBindGroup({ layout: this.cullLayout, entries: [this.inst, this.variantBuf, this.partBuf, v.args, v.list].map((buffer, binding) => ({ binding, resource: { buffer } }) as GPUBindGroupEntry).concat([{ binding: 5, resource: { buffer: v.ranges, size: 32 } }, { binding: 6, resource: (t ?? this.white).createView() }]) });
   }
 
   /** Copy the empty draw arguments; must run outside of a pass. */

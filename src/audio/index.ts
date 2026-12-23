@@ -39,10 +39,14 @@ export class GameAudio {
   /** base = folder of the assets ("assets/"). `bytes`, `crash` = content of audio/audio.pack and audio/crash.pack when somebody else loads them; `beat` = the engine, missing = that of the first car. */
   async load(base: string, onProgress?: (part: number) => void, bytes?: Uint8Array, crash?: Promise<Uint8Array>, beat?: EngineBeat, /** length of the stage when it is driven from its end */ back = 0, /** another road, over open land: nothing answers from a wood, and the repair patches of the film are not there */ moor = false): Promise<void> {
     this.clips = (crash ?? fetch(base + 'audio/crash.pack').then(async r => new Uint8Array(await r.arrayBuffer()))).then(loadClips).catch(e => { console.warn('crashes stay silent:', String(e)); return null; });
-    const d = this.data = await loadSound(base + 'audio/audio.pack', onProgress, bytes), C = this.controls; C.back = back; d.beat = beat; C.open = moor ? new Float32Array(2).fill(1) : d.arrays.open.data as Float32Array; C.openStep = d.meta.openStep; C.patch = moor ? null : d.arrays.patch.data as Uint8Array;
+    const d = this.data = await loadSound(base + 'audio/audio.pack', onProgress, bytes); d.beat = beat; this.road(back, moor);
     // an audio context may exist before the first click, it only has to wait; the synthesiser is built meanwhile (half a second in the audio thread)
     try { await this.make(); } catch { this.context = null; this.making = null; /* start() tries again */ }
   }
+  /** Another road under the same car: back and moor as in load(). */
+  road(back: number, moor: boolean) { const d = this.data, C = this.controls; if (!d) return; C.back = back; C.open = moor ? new Float32Array(2).fill(1) : d.arrays.open.data as Float32Array; C.openStep = d.meta.openStep; C.patch = moor ? null : d.arrays.patch.data as Uint8Array; C.reset(); C.events.length = 0; }
+  /** Another engine. The audio thread builds it in half a second and is silent for that long. */
+  engine(beat: EngineBeat) { if (!this.data) return; this.data.beat = beat; this.send({ beat }); }
   private make() {
     return this.making ??= (async () => { const c = this.context = new AudioContext({ sampleRate: SR, latencyHint: 'interactive' }), { node, ready } = await addSynth(c, this.data!); this.node = node; ready.catch(e => console.warn('sound:', e.message)); node.connect(c.destination); if (this.paused) this.send({ pause: true }); this.clips?.then(clips => { if (clips) { this.send({ clips }); this.clips = null; } }); })();
   }

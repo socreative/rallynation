@@ -95,16 +95,18 @@ export interface Park { s: number; d: number; steer: number }
 export const MENU: Park = { s: 388, d: .25, steer: -.45 };
 /** On Skye it stands in the open with the sun behind it, and the camera looks past it at the hills in the north. */
 const MENU_SKYE: Park = { s: 200, d: .3, steer: .3 };
-export const menuOf = (T: Track): Park => T.roadId === 'skye' ? MENU_SKYE : MENU;
+/** The other way round the car faces the first sun, on the long straight before the finish, with the same hills behind it. */
+const MENU_SKYE_BACK: Park = { s: 1362, d: .3, steer: .35 };
+export const menuOf = (T: Track): Park => T.roadId === 'skye' ? T.back ? MENU_SKYE_BACK : MENU_SKYE : MENU;
 /** The cameras of the replay for a track. Against the direction of the film the places are passed the other way round: a tripod stands again a little before the end of its stretch, on the same side of the road. */
 export function shotsOf(T: Track): Shot[] {
-  if (T.roadId === 'skye') return SHOTS_SKYE; if (!T.back) return SHOTS; const L = T.length, first = SHOTS[0], ride = SHOTS[1], last = SHOTS[SHOTS.length - 1], list = SHOTS.slice(2, -1).reverse().map((q): Shot => ({ ...q, from: L - q.to, to: Math.min(L - q.from, last.from), s: q.kind !== 'stand' ? undefined : Math.abs(q.d!) > 5 ? L - q.s! : L - q.from - (q.to - q.s!), d: q.kind === 'drone' || q.d === undefined ? q.d : -q.d, x: q.kind === 'track' || q.x === undefined ? q.x : -q.x, aim: q.aim && [-q.aim[0], q.aim[1], q.aim[2]] }));
+  const all = T.roadId === 'skye' ? SHOTS_SKYE : SHOTS; if (!T.back) return all; const L = T.length, first = all[0], ride = all[1], last = all[all.length - 1], list = all.slice(2, -1).reverse().map((q): Shot => ({ ...q, from: L - q.to, to: Math.min(L - q.from, last.from), s: q.kind !== 'stand' ? undefined : Math.abs(q.d!) > 5 ? L - q.s! : L - q.from - (q.to - q.s!), d: q.kind === 'drone' || q.d === undefined ? q.d : -q.d, x: q.kind === 'track' || q.x === undefined ? q.x : -q.x, aim: q.aim && [-q.aim[0], q.aim[1], q.aim[2]] }));
   return [first, { ...ride, to: list[0].from }, ...list, last];
 }
 /** The camera of the menu: x, y, z = middle of its slow way, and aim, in car space. */
 export const POSTER: Shot = { name: 'poster', kind: 'poster', from: 0, to: 0, x: -3.6, y: 8.4, z: .62, fov: 40, aim: [0, .4, .66] };
-const POSTER_SKYE: Shot = { ...POSTER, x: -4.2, y: -7.6, z: .95, fov: 46, aim: [.6, .4, .9] };
-export const posterOf = (T: Track): Shot => T.roadId === 'skye' ? POSTER_SKYE : POSTER;
+const POSTER_SKYE: Shot = { ...POSTER, x: -4.2, y: -7.6, z: .95, fov: 46, aim: [.6, .4, .9] }, POSTER_SKYE_BACK: Shot = { ...POSTER, x: -3.9, z: .8, fov: 44 };
+export const posterOf = (T: Track): Shot => T.roadId === 'skye' ? T.back ? POSTER_SKYE_BACK : POSTER_SKYE : POSTER;
 
 /** Place of the camera of a shot while the car is at s, d. Shots that are fixed to the car are not meant. The director of the replay uses it to look ahead. */
 export function shotPlace(T: Track, q: Shot, s: number, d: number, o: { x: number; y: number; z: number }) {

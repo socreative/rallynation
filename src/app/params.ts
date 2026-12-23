@@ -10,7 +10,7 @@
  *   …&out=215&dist=6&up=1.6         a camera outside: degrees around the car, distance, height
  *   ?s=300&dmg=front:12,left:6:.3   the car that stands there has just been hit (blows: Damage.strike in src/damage/model.ts)
  *   ?stage=back                     the road from its end to its beginning; s counts from there
- *   ?stage=skye                     the second road, over the open moor of Skye
+ *   ?stage=skye                     the second road, over the open moor of Skye; skyeback = from its end
  *   ?drive=car2                     another car than the one chosen in the menu
  */
 import { isCar, type CarId } from '../cars';

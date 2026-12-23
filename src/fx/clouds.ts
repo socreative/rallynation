@@ -16,7 +16,7 @@ const GRAVEL: Three = [1, .94, .82], GREY: Three = [.95, .93, .89], EARTH: Three
 
 export class Clouds {
   readonly f = new Float32Array(CLOUDS * CLOUD); private u = new Uint32Array(this.f.buffer); /** clouds and parcels of this picture */ length = 0; parcels = 0;
-  private time = new Float64Array(MOST); private blows = new Float32Array(MOST * BLOW); private count = 0; private done = 0; private last: Burst | null = null; private track: Track; private at = { s: 0, d: 0 }; private hint = NaN; private ground = surfacePoint();
+  private time = new Float64Array(MOST); private blows = new Float32Array(MOST * BLOW); private count = 0; private done = 0; private last: Burst | null = null; readonly track: Track; private at = { s: 0, d: 0 }; private hint = NaN; private ground = surfacePoint();
 
   constructor(track: Track) { this.track = track; }
 

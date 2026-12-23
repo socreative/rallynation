@@ -1,7 +1,7 @@
 /** The stage has two ends, the world has none: behind the start and behind the finish it goes on as its own mirror image. The mirrors are upright planes across the road, at s = 0 and at s = LENGTH.
  *
  *  A reflection keeps every height, every distance and the side of the road: the place (s, d) with s < 0 is the image of (-s, d), the place with s > LENGTH the image of (2 LENGTH - s, d).
- *  So everything that is known about the stage (ground, water, light, sun, fog) is known behind its ends too: look it up at the folded place. The same functions for shaders: src/render/wgsl/ends.wgsl.
+ *  So everything that is known about the stage (ground, water, light, sun, fog) is known behind its ends too: look it up at the folded place. The same functions for shaders: src/render/wgsl/ends.wgsl; they get the finish of the road as numbers.
  *  Nothing of the stage reaches over the planes. At both of them the road is level and straight, so there is no edge to be seen. */
 export const LENGTH = 1604;
 /** metres of world behind each end */
@@ -13,11 +13,8 @@ const FINISH: Plane = { x: -777.021627, y: 907.321729, tx: -.9495666026, ty: -.3
 export const PLANES: readonly [null, Plane, Plane] = [null, { x: 0, y: 0, tx: 0, ty: -1 }, { ...FINISH }];
 /** The finish of another road: x, y and the direction in which the road leaves it (track.pack). Without numbers that of Trollvei. All roads begin at 0, 0 towards +Y and have the same length. */
 export function setFinish(p?: readonly number[]) { Object.assign(PLANES[2], p ? { x: p[0], y: p[1], tx: p[2], ty: p[3] } : FINISH); }
-/** The numbers in ends.wgsl are those of Trollvei: the same text for the road that is loaded. */
-export function withFinish(code: string): string {
-  const q = PLANES[2]; if (q.x === FINISH.x && q.y === FINISH.y) return code; const v = (a: number, b: number) => `vec2f(${a.toFixed(6)}, ${b.toFixed(6)})`;
-  return code.replace(/(const FINISH_AT = )vec2f\([^)]*\)/, `$1${v(q.x, q.y)}`).replace(/(const FINISH_DIR = )vec2f\([^)]*\)/, (_, k) => k + `vec2f(${q.tx.toFixed(10)}, ${q.ty.toFixed(10)})`);
-}
+/** The same numbers for the shaders (AmbientParams.finish in ambient.wgsl). */
+export const finishRow = (): number[] => { const q = PLANES[2]; return [q.x, q.y, q.tx, q.ty]; };
 
 /** Distance along the stage of the original of s. */
 export const foldS = (s: number) => (s < 0 ? -s : s > LENGTH ? 2 * LENGTH - s : s);

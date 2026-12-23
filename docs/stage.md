@@ -30,12 +30,13 @@ The film ends at s = 0 and s = 1604. The game shows both ends, so the world goes
 The film shows none of them. Boards: start s = 17, yellow warning 1402, finish 1500 (each at d = ±3.3), stop 1603.4 (right); tape on both sides 1479…1501. They are solids 10104–10120, behind everything that the film has.
 
 ## The other direction (`src/stages.ts`, `src/world/back.ts`)
-"Trollvei reversed" is the same road from its end to its beginning; no file is made for it. `?stage=back` or the menu chooses it, and the page starts again.
+"Trollvei reversed" and "Skye reversed" are the same roads from their end to their beginning; no file is made for them. `?stage=back`, `?stage=skyeback` or the menu chooses them; when the road is loaded already, the change takes a moment (docs/app.md).
 * **The game** (physics, clock, notes, computer driver, cameras) gets `track.turned()`: a view of the track with s' = 1604 − s and d' = −d. Start, splits and finish keep their numbers. The fingerprint of the physics differs, so every car has a table of its own there, and `checkRun` finds the direction by itself.
 * **The picture** stays in the coordinates of the film: `App.seen()` hands over the car with its original s and d. Weather and sound tables are looked up with `track.origin(s)`, or `Controls.back`.
-* **Boards and tape of the race** (solids 10104-10120) go to the same s' and d'. `turned()` moves the solids, `src/render/props_back.ts` their triangles while the props are loaded.
-* The baked sun still has the thin shadows of the boards at their old places.
-* `node test/back.test.ts` checks all of it and lets the computer drive both cars to the finish.
+* **Boards and tape of the race** (`RACE` in `back.ts`: solids 10104-10120 on Trollvei, 1106-1122 on Skye) go to the same s' and d'. `turned()` moves the solids, `src/render/props_back.ts` their triangles while the props are loaded.
+* **Cameras** of the replay are turned by `shotsOf()`. Skye reversed has a place of its own behind the menu, `MENU_SKYE_BACK`.
+* On Trollvei the baked sun still has the thin shadows of the boards at their old places.
+* `node test/back.test.ts` checks all of it on both roads and lets the computer drive both cars to the finish.
 
 ## Things beside the road (`src/render/props.ts`, `wgsl/props.wgsl`)
 * One mesh in world space, cut into stretches of 50 m, two levels of detail. 392 `pieces` can fall; each has a row in a table of matrices, so a fallen post costs nothing.
@@ -66,7 +67,7 @@ The scripts do not copy the generators of the film, they call them or repeat the
 
 ## Skye, the second road
 
-A road of its own over open moor: 1604 m like Trollvei, so start, splits, finish and all grids keep their numbers, but other bends, other heights and another finish. `?stage=skye` or the menu chooses it. It uses the sky, the plants, the litter and the materials of Trollvei; everything else is in `public/assets/skye` (37 MB) and takes the place of Trollvei's files by the list `files` in `src/stages.ts`. A page loads only the files of its own stage.
+A road of its own over open moor: 1604 m like Trollvei, so start, splits, finish and all grids keep their numbers, but other bends, other heights and another finish. `?stage=skye` or the menu chooses it. It uses the sky, the plants, the litter and the materials of Trollvei; everything else is in `public/assets/skye` (37 MB) and takes the place of Trollvei's files by the list `files` in `src/stages.ts`. Only the files of the chosen stage are loaded.
 
     FILM_ROAD=<film project> BUILD_DIR=<folder> sh pipeline/skye/all.sh        # everything, about two minutes, no Blender
 
@@ -82,7 +83,7 @@ A road of its own over open moor: 1604 m like Trollvei, so start, splits, finish
 
 What the code knows about it, all by `Track.roadId` (`road_id` in the head of `track.pack`):
 
-- **Finish.** `setFinish()` in `src/world/ends.ts` moves the mirror at the end of the road, and `withFinish()` writes the same numbers into every shader. All roads must begin at 0, 0 towards +Y.
+- **Finish.** `setFinish()` in `src/world/ends.ts` moves the mirror at the end of the road, and `finishRow()` hands the same numbers to the shaders (`A.finish` in `ambient.wgsl`). `Track.use()` does it for the road that is being driven; the menu may look at the other one meanwhile. All roads must begin at 0, 0 towards +Y.
 - **Hills.** `src/render/hills.ts` draws the mesh into the picture and into its mirror in the wet road. It ignores the reach of the view.
 - **Air and grass.** `A.d.z` in `ambient.wgsl` (number 6 of `light.pack`) is 1 here: `moor_fog()` lets the eye reach the mountains, `moor_tone()` turns green turf into straw and rust.
 - **Weather, cameras, menu, sound.** `weatherAt()`, `SHOTS_SKYE`, `MENU_SKYE`; the echo of the wood and the repair patches are off. The first sun stands in the south-west behind the driver, the second one in the west over the sea. `relief.py` keeps that direction free, and both suns are written down in `stage.ts`, `light.py` and `hills.py`: change them together.
