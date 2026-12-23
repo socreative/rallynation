@@ -14,9 +14,9 @@ const BEHIND: Partial<Record<Phase, number>> = { menu: .4, finish: .6 };
 export class Sound {
   private audio: GameAudio | null = null; private started = false; private ears = new Ears(); private stopped = false; private hidden = false; private count = 0; private splits = 0; private phase: Phase | '' = ''; private volumes = [.8, 1, 1];
 
-  /** the engine of the car, set before load() */ beat: EngineBeat | undefined; /** length of the stage when it is driven from its end, else 0 */ back = 0;
+  /** the engine of the car, set before load() */ beat: EngineBeat | undefined; /** length of the stage when it is driven from its end, else 0 */ back = 0; /** open land without a wood beside the road */ moor = false;
 
-  async load(loader: Loader) { const a = new GameAudio(); const crash = loader.bytes('audio/crash.pack'); crash.catch(() => { }); await a.load(loader.base, undefined, await loader.bytes('audio/audio.pack'), crash, this.beat, this.back); this.audio = a; this.volume(); }
+  async load(loader: Loader) { const a = new GameAudio(); const crash = loader.bytes('audio/crash.pack'); crash.catch(() => { }); await a.load(loader.base, undefined, await loader.bytes('audio/audio.pack'), crash, this.beat, this.back, this.moor); this.audio = a; this.volume(); }
   /** Browsers allow sound only after a key or a click. */
   unlock() { if (!this.audio || this.started) return; this.started = true; this.audio.start().catch(e => { this.started = false; console.warn('sound:', String(e)); }); }
   settings(s: Settings) { this.volumes = [s.volume, s.engineVolume, s.effectsVolume]; this.volume(); }

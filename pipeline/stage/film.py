@@ -11,7 +11,7 @@ from unittest.mock import MagicMock
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__)); GAME = os.path.normpath(os.path.join(HERE, "..", ".."))
-FILM = os.environ.get("FILM_DIR", ""); BUILD = os.path.abspath(os.path.join(os.environ.get("BUILD_DIR", "build"), "stage")); OUT = os.path.join(GAME, "public", "assets", "stage")
+FILM = os.environ.get("FILM_DIR", ""); BUILD = os.path.abspath(os.path.join(os.environ.get("BUILD_DIR", "build"), "stage")); OUT = os.environ.get("STAGE_OUT") or os.path.join(GAME, "public", "assets", "stage")
 if not os.path.isdir(os.path.join(FILM, "assets")): raise SystemExit("FILM_DIR must point to the folder of the film project (with assets/ and sim/)")
 SIM = os.path.join(FILM, "sim"); os.makedirs(BUILD, exist_ok=True)
 sys.path[:0] = [os.path.join(FILM, "assets"), os.path.join(GAME, "pipeline", "lib")]

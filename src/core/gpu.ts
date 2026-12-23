@@ -37,8 +37,10 @@ export function target(d: GPUDevice, t: TargetDesc): GPUTexture {
 }
 
 /** Shader module; compile errors are printed with the source lines around them. */
+/** Changes the text of every shader of the world before it is compiled: another road ends at another place (withFinish in world/ends.ts). */
+export const text = { change: (code: string) => code };
 export function shader(d: GPUDevice, code: string, label: string): GPUShaderModule {
-  const m = d.createShaderModule({ code, label });
+  code = text.change(code); const m = d.createShaderModule({ code, label });
   m.getCompilationInfo().then(i => { for (const e of i.messages) if (e.type === 'error') { const l = code.split('\n'); console.error(`WGSL ${label}:${e.lineNum}:${e.linePos} ${e.message}\n${l.slice(Math.max(0, e.lineNum - 3), e.lineNum + 2).map((x, k) => `${Math.max(0, e.lineNum - 3) + k + 1}| ${x}`).join('\n')}`); } });
   return m;
 }

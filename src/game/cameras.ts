@@ -62,6 +62,27 @@ export const SHOTS: Shot[] = [
   { name: 'left five', kind: 'stand', from: 1382, to: 1470, s: 1443, d: 4.1, h: 1.3, fov: 22, fov2: 46, near: 12 },
   { name: 'finish', kind: 'stand', from: 1470, to: 1538, s: 1549, d: -3.3, h: 1.5, fov: 20, fov2: 42, near: 14 },
 ];
+/** The same for Skye: open land, so the cameras stand and fly where the mountains are behind the car (west and north-west). */
+export const SHOTS_SKYE: Shot[] = [
+  { name: 'start', kind: 'stand', from: -99, to: 46, s: 3.4, d: 3.0, h: .62, fov: 24, fov2: 54, near: 9 },
+  { name: 'chase', kind: 'ride', from: 46, to: 112, lead: -7.6, x: -.5, z: .95, fov: 46 },
+  { name: 'right five', kind: 'stand', from: 112, to: 205, s: 176, d: -3.5, h: 1.25, fov: 22, fov2: 46, near: 12 },
+  { name: 'cabin', kind: 'cockpit', from: 205, to: 268, fov: 66 },
+  { name: 'drone', kind: 'drone', from: 268, to: 348, lead: -14, lead2: -40, h: 6, h2: 17, fov: 58 },
+  { name: 'hump', kind: 'stand', from: 348, to: 414, s: 398, d: 3.3, h: .6, fov: 24, fov2: 42, near: 12 },
+  { name: 'right three', kind: 'stand', from: 414, to: 508, s: 474, d: -3.6, h: 1.4, fov: 24, fov2: 48, near: 12 },
+  { name: 'side', kind: 'track', from: 508, to: 566, lead: 1.8, lead2: -1.2, d: 4.9, h: .8, fov: 50, aim: [.5, .4, .62] },
+  { name: 'hairpin', kind: 'stand', from: 566, to: 676, s: 622, d: 8, h: 2.2, fov: 34, fov2: 50, near: 9 },
+  { name: 'rear', kind: 'ride', from: 676, to: 738, lead: -8.2, lead2: -7.3, x: .6, y: 2, z: .8, fov: 44, aim: [.1, -1.5, .8] },
+  { name: 'cabin', kind: 'cockpit', from: 738, to: 846, fov: 66 },
+  { name: 'jump', kind: 'stand', from: 846, to: 948, s: 928, d: 3.4, h: .6, fov: 22, fov2: 42, near: 13 },
+  { name: 'drone', kind: 'drone', from: 948, to: 1088, lead: -12.5, lead2: -48, h: 6.5, h2: 22, fov: 58 },
+  { name: 'right two', kind: 'stand', from: 1088, to: 1166, s: 1124, d: -4.0, h: 1.5, fov: 28, fov2: 48, near: 10 },
+  { name: 'left two', kind: 'stand', from: 1166, to: 1254, s: 1216, d: 4.0, h: 1.4, fov: 26, fov2: 48, near: 10 },
+  { name: 'front', kind: 'ride', from: 1254, to: 1332, lead: 12.6, lead2: 9, x: 1.4, y: -1.6, z: .5, fov: 32, aim: [0, 1.6, .74] },
+  { name: 'right five', kind: 'stand', from: 1332, to: 1436, s: 1402, d: -3.8, h: 1.4, fov: 22, fov2: 46, near: 12 },
+  { name: 'finish', kind: 'stand', from: 1436, to: 1538, s: 1549, d: 3.4, h: 1.5, fov: 22, fov2: 42, near: 14 },
+];
 /** The car comes to rest in front of this one; s = 16 m behind the place where that happens (stopFor). */
 export const STOP: Shot = { name: 'stop', kind: 'stand', from: 1538, to: 9999, s: 1592, d: 2.7, h: .85, fov: 20, fov2: 34, near: 12 };
 /** The last camera for somebody who crosses the finish line at v m/s. */
@@ -70,14 +91,20 @@ export const stopFor = (v: number): Shot => ({ ...STOP, s: clamp(FINISH + 18 + v
 export const CHASE: Shot = { name: 'chase', kind: 'chase', from: 0, to: 0, fov: 60 }, CABIN: Shot = { name: 'cabin', kind: 'cockpit', from: 0, to: 0, fov: 66 }, LINE: Shot = { name: 'line', kind: 'line', from: 0, to: 0, x: 2.5, y: -5.0, z: .58, d2: -.5, h2: .18, lead2: 1.5, fov: 46, aim: [-.15, 1.0, .72] };
 
 /** Behind the menu: the car stands in the dark wood, its lamps shine on the wet road and into the mist. Place of the car (s, d) and how far its front wheels are turned (-1 ... 1). */
-export const MENU = { s: 388, d: .25, steer: -.45 };
+export interface Park { s: number; d: number; steer: number }
+export const MENU: Park = { s: 388, d: .25, steer: -.45 };
+/** On Skye it stands in the open with the sun behind it, and the camera looks past it at the hills in the north. */
+const MENU_SKYE: Park = { s: 200, d: .3, steer: .3 };
+export const menuOf = (T: Track): Park => T.roadId === 'skye' ? MENU_SKYE : MENU;
 /** The cameras of the replay for a track. Against the direction of the film the places are passed the other way round: a tripod stands again a little before the end of its stretch, on the same side of the road. */
 export function shotsOf(T: Track): Shot[] {
-  if (!T.back) return SHOTS; const L = T.length, first = SHOTS[0], ride = SHOTS[1], last = SHOTS[SHOTS.length - 1], list = SHOTS.slice(2, -1).reverse().map((q): Shot => ({ ...q, from: L - q.to, to: Math.min(L - q.from, last.from), s: q.kind !== 'stand' ? undefined : Math.abs(q.d!) > 5 ? L - q.s! : L - q.from - (q.to - q.s!), d: q.kind === 'drone' || q.d === undefined ? q.d : -q.d, x: q.kind === 'track' || q.x === undefined ? q.x : -q.x, aim: q.aim && [-q.aim[0], q.aim[1], q.aim[2]] }));
+  if (T.roadId === 'skye') return SHOTS_SKYE; if (!T.back) return SHOTS; const L = T.length, first = SHOTS[0], ride = SHOTS[1], last = SHOTS[SHOTS.length - 1], list = SHOTS.slice(2, -1).reverse().map((q): Shot => ({ ...q, from: L - q.to, to: Math.min(L - q.from, last.from), s: q.kind !== 'stand' ? undefined : Math.abs(q.d!) > 5 ? L - q.s! : L - q.from - (q.to - q.s!), d: q.kind === 'drone' || q.d === undefined ? q.d : -q.d, x: q.kind === 'track' || q.x === undefined ? q.x : -q.x, aim: q.aim && [-q.aim[0], q.aim[1], q.aim[2]] }));
   return [first, { ...ride, to: list[0].from }, ...list, last];
 }
 /** The camera of the menu: x, y, z = middle of its slow way, and aim, in car space. */
 export const POSTER: Shot = { name: 'poster', kind: 'poster', from: 0, to: 0, x: -3.6, y: 8.4, z: .62, fov: 40, aim: [0, .4, .66] };
+const POSTER_SKYE: Shot = { ...POSTER, x: -4.2, y: -7.6, z: .95, fov: 46, aim: [.6, .4, .9] };
+export const posterOf = (T: Track): Shot => T.roadId === 'skye' ? POSTER_SKYE : POSTER;
 
 /** Place of the camera of a shot while the car is at s, d. Shots that are fixed to the car are not meant. The director of the replay uses it to look ahead. */
 export function shotPlace(T: Track, q: Shot, s: number, d: number, o: { x: number; y: number; z: number }) {

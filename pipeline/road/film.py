@@ -4,7 +4,7 @@ is numpy too, so Blender's modules are replaced by empty ones. Set FILM_DIR to t
     from film import R, RM, SIM, TEX          R = route.py with all pools of the film, RM = road_mat.py"""
 import os, sys, types
 sys.dont_write_bytecode = True
-FILM = os.environ["FILM_DIR"]; BUILD = os.path.join(os.environ.get("BUILD_DIR", "build"), "road"); GAME = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")); STAGE = os.path.join(GAME, "public", "assets", "stage")
+FILM = os.environ["FILM_DIR"]; BUILD = os.path.join(os.environ.get("BUILD_DIR", "build"), "road"); GAME = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")); STAGE = os.environ.get("STAGE_OUT") or os.path.join(GAME, "public", "assets", "stage")
 SIM, TEX = os.path.join(FILM, "sim"), os.path.join(FILM, "assets", "tex"); os.makedirs(BUILD, exist_ok=True); sys.path[:0] = [os.path.join(FILM, "assets"), os.path.join(GAME, "pipeline", "lib")]
 
 

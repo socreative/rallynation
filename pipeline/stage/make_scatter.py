@@ -37,7 +37,7 @@ def thicket(end):
     return out
 
 
-THICK = {end: thicket(end) for end in (1, 2)}
+THICK = {end: {} if os.environ.get("STAGE_OPEN") else thicket(end) for end in (1, 2)}                    # STAGE_OPEN=1: a stage without woods
 
 
 def with_ends(name, p, rot, scale, pick, s, d):
@@ -66,7 +66,7 @@ def add(name, variants, p, rot, scale, pick, s, d, first_unit=None):
     back = np.stack([(tx.astype(float) - 8) * u, (ty.astype(float) - 8) * u], 1); err[name] = (len(s), u, np.abs(back - rot[:, :2]).mean(), np.abs(back - rot[:, :2]).max(), np.abs(sc / 100 - scale).max())
 
 
-for c in sorted({k.split("|")[0] for k in q}, key=lambda c: (c not in BIG, list(PL.CLASSES).index(c))): a = lambda k: q[f"{c}|{k}"]; add(c, PL.CLASSES[c], a("p"), a("rot"), a("scale"), a("pick"), a("s"), a("d"))
+for c in sorted({k.split("|")[0] for k in q if len(q[k.split("|")[0] + "|s"])}, key=lambda c: (c not in BIG, list(PL.CLASSES).index(c))): a = lambda k: q[f"{c}|{k}"]; add(c, PL.CLASSES[c], a("p"), a("rot"), a("scale"), a("pick"), a("s"), a("d"))
 litter = []; f = os.path.join(BUILD, "litter.npz")
 if os.path.exists(f):
     z = np.load(f, allow_pickle=False)

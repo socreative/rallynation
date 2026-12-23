@@ -1,4 +1,5 @@
 /** Plan of the stage: start, finish, weather along the road, pace notes. */
+import type { RoadId } from '../stages.ts';
 import type { Weather } from '../types.ts';
 import { centrePoint, type Track } from '../world/track.ts';
 import { curve } from './mat.ts';
@@ -14,9 +15,16 @@ const SUN = [[395, 0], [471, .75], [540, 1], [600, 1], [670, 0], [1085, 0], [117
 const RAIN = [[0, .80], [60, .92], [230, .86], [300, .62], [420, .70], [470, .60], [560, .34], [690, .45], [760, .85], [1040, .80], [1130, .42], [1200, .14], [1255, 0], [1604, 0]] as const;
 const FOG = [[0, 1], [300, 1.1], [360, 1.35], [420, 1.25], [500, 1], [1604, 1]] as const;
 const SKY = [[0, 1], [1604, 1]] as const;
+/** Skye: a shower that has just gone by, the first sun through the holes in the clouds, a second shower on the high moor, and then the evening over the sea.
+ *  The first sun stands behind the driver, in the south-west, and lights the hills; the second one in the west, beside the end of the ridge. (Azimuths over 180 degrees: what is smaller than -58 is the second sun.) */
+const SKYE_SUN = [[0, .25], [60, .85], [150, 1], [420, 1], [520, .55], [610, 1], [700, .8], [780, 0], [880, 0], [990, 1], [1604, 1]] as const;
+const SKYE_RAIN = [[0, .12], [90, 0], [620, 0], [720, .22], [800, .42], [900, .3], [1000, .05], [1060, 0], [1604, 0]] as const;
 const RAD = Math.PI / 180;
 export const newWeather = (): Weather => ({ rain: .8, sun: 0, sunAzimuth: -41 * RAD, sunElevation: 9 * RAD, fog: 1, sky: 1 });
-export function weatherAt(s: number, o: Weather) { const late = s > 850; o.sun = curve(SUN, s); o.rain = curve(RAIN, s); o.fog = curve(FOG, s); o.sky = curve(SKY, s); o.sunAzimuth = (late ? -76.5 : -41) * RAD; o.sunElevation = (late ? 6.9 : 9) * RAD; }
+/** s along the road as its data has it (Track.origin) */
+export function weatherAt(s: number, o: Weather, road: RoadId = 'trollvei') {
+  const late = s > 850, moor = road === 'skye'; o.sun = curve(moor ? SKYE_SUN : SUN, s); o.rain = curve(moor ? SKYE_RAIN : RAIN, s); o.fog = moor ? 1 : curve(FOG, s); o.sky = curve(SKY, s); o.sunAzimuth = (moor ? late ? -100 : 212 : late ? -76.5 : -41) * RAD; o.sunElevation = (moor ? late ? 8 : 13 : late ? 6.9 : 9) * RAD;
+}
 
 // ---------------------------------------------------------------- pace notes
 export interface Note {
@@ -36,7 +44,7 @@ export function paceNotes(track: Track): Note[] {
     const limit = 1 / 420; if (Math.abs(k[i]) < limit) { i++; continue; } const side = Math.sign(k[i]); let j = i, turn = 0, top = 0; while (j < n && k[j] * side > limit * .7) { turn += Math.abs(k[j]) * ds; top = Math.max(top, Math.abs(k[j])); j++; }
     if (turn > .10) {
       // begin and end where a third of the tightest curvature is reached
-      let a = i, b = j - 1; while (a < b && Math.abs(k[a]) < top / 3) a++; while (b > a && Math.abs(k[b]) < top / 3) b--; const R = 1 / top, grade = gradeOf(R), mean = (p: number, q: number) => { let m = 0, c = 0; for (let e = p; e < q; e++) { m += Math.abs(k[e]); c++; } return m / Math.max(c, 1); };
+      let a = i, b = j - 1; while (a < b && Math.abs(k[a]) < top / 3) a++; while (b > a && Math.abs(k[b]) < top / 3) b--; const R = 1 / top, /* a tight bend that does not turn the car round is no hairpin */ grade = Math.max(gradeOf(R), turn < 1.5 ? 2 : 1), mean = (p: number, q: number) => { let m = 0, c = 0; for (let e = p; e < q; e++) { m += Math.abs(k[e]); c++; } return m / Math.max(c, 1); };
       let text = grade === 1 ? `hairpin ${side < 0 ? 'left' : 'right'}` : `${grade} ${side < 0 ? 'left' : 'right'}`; if (b - a > 82) text += ' long'; if (mean(a + (b - a) * .6 | 0, b) > 1.25 * mean(a, a + (b - a) * .4 | 0)) text += ' tightens'; else if (mean(a + (b - a) * .6 | 0, b) < .72 * mean(a, a + (b - a) * .4 | 0)) text += ' opens';
       out.push({ s0: a * ds, s1: b * ds, grade, side, radius: R, text });
     } i = j;

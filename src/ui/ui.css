@@ -88,7 +88,7 @@
 
 /* ---------------------------------------------------------------- pages */
 .ui::before { content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity .3s; background: linear-gradient(90deg, rgba(8, 11, 10, .88), rgba(8, 11, 10, .62) 26%, rgba(8, 11, 10, 0) 60%); }
-.ui:is([data-page=menu], [data-page=pause], [data-page=settings], [data-page=controls], [data-page=besttimes], [data-page=credits], [data-page=finish], [data-page=entry])::before { opacity: 1; }
+.ui:is([data-page=menu], [data-page=pause], [data-page=stages], [data-page=cars], [data-page=settings], [data-page=controls], [data-page=besttimes], [data-page=credits], [data-page=finish], [data-page=entry])::before { opacity: 1; }
 .page { position: absolute; pointer-events: auto; animation: page .16s ease-out both; }
 .page.under { display: none; }
 @keyframes page { from { opacity: 0; transform: translateX(-.1rem); } }

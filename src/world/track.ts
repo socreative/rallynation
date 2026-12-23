@@ -9,7 +9,8 @@
  *
  *  Behind both ends the world goes on as its own mirror image (ends.ts): s < 0 and s > length are places like all others, for 300 m each. Only the drive of the film knows nothing of them. */
 import type { Pack } from '../core/pack.ts';
-import { endAt, foldS, reflect, reflectDir } from './ends.ts';
+import type { RoadId } from '../stages.ts';
+import { endAt, foldS, reflect, reflectDir, setFinish } from './ends.ts';
 import { cos, sin } from '../physics/num.ts';
 import { movedTo, ofRace } from './back.ts';
 
@@ -63,7 +64,7 @@ export interface RunPoint {
 
 interface GridMeta { ds: number; d0: number; dd: number; unit: number; ns: number; nd: number }
 export interface TrackMeta {
-  length: number; ds: number; n: number; halfWidth: number; jump: number;
+  length: number; ds: number; n: number; halfWidth: number; jump: number; /** missing = Trollvei */ road_id?: RoadId; /** x, y and direction of the road where it ends; missing = Trollvei */ finish?: number[];
   road: GridMeta; land: GridMeta; surf: { ds: number; d0: number; dd: number; ns: number; nd: number; waterUnit: number };
   sdmap: { x0: number; y0: number; step: number; w: number; h: number; sUnit: number; dUnit: number };
   solidTypes: string[]; solidInfo: { name: string; kind: SolidKind; mass: number }[];
@@ -89,6 +90,8 @@ const clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x);
 
 export class Track {
   readonly meta: TrackMeta;
+  /** which road this is */
+  get roadId(): RoadId { return this.meta.road_id ?? 'trollvei'; }
   /** null when only the road was loaded */
   readonly runMeta: RunMeta | null;
   /** length of the stage in metres */
@@ -109,7 +112,7 @@ export class Track {
   private gx = 0; private gy = 0; private gw = 1; private gh = 1; private start = new Int32Array(2); private items = new Int32Array(0); private rMax = 0;
 
   constructor(meta: TrackMeta, a: Record<string, any>, runMeta: RunMeta | null, r: Record<string, any>) {
-    this.meta = meta; this.length = meta.length; this.ds = meta.ds; this.n = a.x.length; this.X = a.x; this.Y = a.y; this.Z = a.z; this.H = a.head; this.K = a.k; this.B = a.bank; this.EL = a.edgeL; this.ER = a.edgeR; this.OP = a.open; this.LD = a.line_d; this.LV = a.line_v;
+    setFinish(meta.finish); this.meta = meta; this.length = meta.length; this.ds = meta.ds; this.n = a.x.length; this.X = a.x; this.Y = a.y; this.Z = a.z; this.H = a.head; this.K = a.k; this.B = a.bank; this.EL = a.edgeL; this.ER = a.edgeR; this.OP = a.open; this.LD = a.line_d; this.LV = a.line_v;
     this.road = a.h_road; this.land = a.h_land; this.surf = a.surf; this.map = a.sdmap; this.runMeta = runMeta; this.runTime = runMeta?.duration ?? 0;
     if (runMeta) { this.hz = runMeta.hz; this.runN = runMeta.n; this.wz = r.wz; for (const k of RUN_KEYS) this.run[k] = r[RUN[k]]; for (const k in r) if (/^(cam|fov|focus)_/.test(k)) this.cams[k] = r[k]; }
     this.indexSolids(a.solids); Track.last = this;

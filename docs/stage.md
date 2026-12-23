@@ -63,3 +63,28 @@ The scripts do not copy the generators of the film, they call them or repeat the
 * `test/stage.html?s=850&zoom=6` – map of everything: ground, plants, solids, driving line. Drag, wheel, keys 1–4, text under the pointer.
 * `test/stage_props.html?view=s:d:h:yaw:pitch:fov` – things beside the road alone, as linear light, to be compared with `props_ref.py` (Cycles); `hit=post:3:25:.4` stages an accident, `calm=1` measures flicker.
 * `look.py -- check` – every instance against the matrices of the film's geometry nodes.
+
+## Skye, the second road
+
+A road of its own over open moor: 1604 m like Trollvei, so start, splits, finish and all grids keep their numbers, but other bends, other heights and another finish. `?stage=skye` or the menu chooses it. It uses the sky, the plants, the litter and the materials of Trollvei; everything else is in `public/assets/skye` (37 MB) and takes the place of Trollvei's files by the list `files` in `src/stages.ts`. A page loads only the files of its own stage.
+
+    FILM_ROAD=<film project> BUILD_DIR=<folder> sh pipeline/skye/all.sh        # everything, about two minutes, no Blender
+
+| File in `pipeline/skye` | What it makes |
+|---|---|
+| `shape.py` | the line: a list of lengths and radii that adds up to 1604 m. `python shape.py map.png` draws it |
+| `relief.py` | the country out to 7 km. Land rises along a few lines while water cuts it down (stream power law); the ridge in the north-west stays jagged, the other hills are rounded |
+| `over_route.py`, `over_side.py` | heights, puddles, the jump at 890 m; what grows where |
+| `setup.py` | copies the film's stage tools and changes the copy; the film project is only read |
+| `move.py` | signs, posts, fences, tape and stones of Trollvei, put up along this road |
+| `light.py` | light under an open sky by formula, no baked shadows (`suns` is empty in `sun.pack`) |
+| `hills.py` | `hills.pack` and its three pictures: everything farther than about 125 m from the road |
+
+What the code knows about it, all by `Track.roadId` (`road_id` in the head of `track.pack`):
+
+- **Finish.** `setFinish()` in `src/world/ends.ts` moves the mirror at the end of the road, and `withFinish()` writes the same numbers into every shader. All roads must begin at 0, 0 towards +Y.
+- **Hills.** `src/render/hills.ts` draws the mesh into the picture and into its mirror in the wet road. It ignores the reach of the view.
+- **Air and grass.** `A.d.z` in `ambient.wgsl` (number 6 of `light.pack`) is 1 here: `moor_fog()` lets the eye reach the mountains, `moor_tone()` turns green turf into straw and rust.
+- **Weather, cameras, menu, sound.** `weatherAt()`, `SHOTS_SKYE`, `MENU_SKYE`; the echo of the wood and the repair patches are off. The first sun stands in the south-west behind the driver, the second one in the west over the sea. `relief.py` keeps that direction free, and both suns are written down in `stage.ts`, `light.py` and `hills.py`: change them together.
+
+`node test/skye.test.ts` checks files, finish, ground, hills, cameras, weather and a drive of both cars.

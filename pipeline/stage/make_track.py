@@ -3,7 +3,7 @@
     FILM_DIR=… BUILD_DIR=… python pipeline/stage/make_track.py
 
 Plain Python with numpy and scipy, about a minute. Formats: docs/ASSETS.md; everything a reader needs (steps, units, names) is in the meta of the file."""
-import time
+import os, time
 import numpy as np
 from film import R, publish, sim, sd
 from ground import Ground, Ditch
@@ -52,7 +52,7 @@ meta = dict(length=R.L, ds=R.DS, n=len(R.S), halfWidth=R.HALF_W, road=ROAD, land
             note="x y z head k bank edgeL edgeR open line_d line_v: one value every ds metres. Heading: 0 = +Y, clockwise positive; k = curvature 1/m, + = right turn; bank: slope, + = falls to the right (already part of h_road); edgeL / edgeR: paved half width, positive on both sides. "
                  "h_road, h_land: height above z(s), times unit. surf: water depth (times waterUnit m), loose dirt, 0 tarmac .. 255 soft, repair patch (> 127 = inside).",
             pools=dict(columns=["s", "d", "halfLength", "halfWidth", "depth"], rows=L3(R.POOL)), wash=dict(columns=["s", "halfLength", "side", "strength"], rows=L3(R.WASH)), patches=dict(columns=["s0", "s1", "d0", "d1", "skew"], rows=L3(R.PATCH)),
-            segments=dict(columns=["s", "length", "radius (0 = straight, + = right)"], rows=L3((a, l, r) for a, (l, r) in zip(s0, R.SEG))), jump=1238.0,
+            segments=dict(columns=["s", "length", "radius (0 = straight, + = right)"], rows=L3((a, l, r) for a, (l, r) in zip(s0, R.SEG))), jump=getattr(R, "JUMP", 1238.0), **({"road_id": os.environ["STAGE_ROAD"]} if "STAGE_ROAD" in os.environ else {}), finish=[float(R.X[-1]), float(R.Y[-1]), float(np.sin(R.HEAD[-1])), float(np.cos(R.HEAD[-1]))],
             zones=dict(columns=["s", "clearLeft", "clearRight", "densityLeft", "densityRight", "deepForest", "birchLeft", "birchRight"], rows=L3(R.ZONE)), rough=dict(amp=.0035, ds=.23, dd=.3, seed=77, note="fine noise that the film's car felt on top of h_road: amp * vnoise(s / ds, d / dd, seed) of route.py"))
 # No "vertex" or "index" hints in track.pack and run.pack, plain gzip only: the server of the leaderboard drives every run again with these files, and it cannot load the WebAssembly decoder of the mesh codecs.
 publish("track.pack", meta, {**line, "h_road": road, "h_land": land, "surf": surf, "solids": so, "sdmap": smap}); log("done")

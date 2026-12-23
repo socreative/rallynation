@@ -1,6 +1,6 @@
 # Rally Nation
 
-**One rally stage, 1.5 km of wet forest road, in your browser. Nothing to install: open it and drive.**
+**Rally stages of 1.5 km in your browser: a wet forest road and an open moor. Nothing to install: open it and drive.**
 
 ![From the seat beside the driver: helmet, hands on the wheel, the wiper on its way, puddles on a road through an autumn forest](docs/pictures/cockpit.jpg)
 
@@ -39,7 +39,7 @@ VARG, KESTREL, NORDLYS and all other brands on the car, the names on its windows
 
 *Pictures of the running game, nothing is retouched.*
 
-One stage, two cars, one weather. No rivals on the road, but a board with the best times of the world, and you can watch your run again from outside. The first visit loads about 220 MB; after that the browser has everything. Before the first start the entry form asks for a name.
+Two roads, two cars. Trollvei goes through a wet forest and can be driven in both directions; Skye is an open moor with mountains behind it. No rivals on the road, but a board with the best times of the world, and you can watch your run again from outside. The first visit loads about 220 MB; after that the browser has everything, and Skye adds 37 MB the first time you choose it. Before the first start the entry form asks for a name.
 
 ## What you need
 

@@ -7,11 +7,12 @@ import type { HudState, Phase, Settings } from '../types';
 import { CARS, loadCarId, saveCarId, type CarId, type CarSpec } from '../cars';
 import { loadStageId, saveStageId, STAGES, type StageId, type StageSpec } from '../stages';
 import { DEFAULT_SETTINGS } from '../types';
-import { initGpu, Unsupported, type Gpu } from '../core/gpu';
+import { initGpu, text, Unsupported, type Gpu } from '../core/gpu';
 import { mat4 } from '../core/math';
 import { Game } from '../game/game';
 import { fingerprint } from '../game/record';
 import { UI, chosen, loadSettings, saveSettings } from '../ui';
+import { withFinish } from '../world/ends';
 import { Track } from '../world/track';
 import { Files } from './files';
 import { FilmMoment } from './film';
@@ -37,7 +38,7 @@ export class App {
   private robot: Robot | null = null; private raf = 0; private last = 0; private lastDraw = 0; private time = 0; private since = 0; private pictures = 0; private settle = SETTLE; private dead = false; private faults = 0; private phase: Phase | '' = ''; private idleMouse = 0; private wake: WakeLockSentinel | null = null; private outside = mat4.create(); /** the look of the damaged car has arrived */ private damaged: Promise<void> = Promise.resolve();
 
   constructor(readonly canvas: HTMLCanvasElement, readonly p: Params) {
-    this.stage = STAGES[p.film !== null ? 'trollvei' : p.stage ?? (p.ui && !p.test ? loadStageId() : 'trollvei')]; this.spec = CARS[p.film !== null ? 'varg' : p.drive ?? (p.ui && !p.test ? loadCarId() : 'varg')]; { const own = this.spec.files, others = new Set(Object.values(CARS).filter(c => c !== this.spec).flatMap(c => Object.values(c.files))); this.files.swap = own; this.files.skip = f => f in own || others.has(f); } this.settings = p.ui && !p.test ? loadSettings() : { ...DEFAULT_SETTINGS }; if (p.quality) this.settings.quality = p.quality; if (p.grain !== null) this.settings.grain = p.grain;
+    this.stage = STAGES[p.film !== null ? 'trollvei' : p.stage ?? (p.ui && !p.test ? loadStageId() : 'trollvei')]; this.spec = CARS[p.film !== null ? 'varg' : p.drive ?? (p.ui && !p.test ? loadCarId() : 'varg')]; { const own = { ...this.spec.files, ...this.stage.files }, mine = new Set(Object.values(own)), others = new Set([...Object.values(CARS), ...Object.values(STAGES)].flatMap(q => Object.values(q.files)).filter(f => !mine.has(f))); this.files.swap = own; this.files.skip = f => f in own || others.has(f); } this.settings = p.ui && !p.test ? loadSettings() : { ...DEFAULT_SETTINGS }; if (p.quality) this.settings.quality = p.quality; if (p.grain !== null) this.settings.grain = p.grain;
     canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none;outline:none';
     if (p.ui) this.ui = new UI(document.body, this.settings, { start: () => this.go(() => this.game?.start()), restart: () => this.go(() => this.game?.restart()), resume: () => this.go(() => this.game?.resume()), menu: () => this.game?.toMenu(), replay: () => this.game?.replay(), settings: s => this.use(s), fullscreen: () => this.fullscreen(), car: id => this.change('drive', id, saveCarId(id)), stage: id => this.change('stage', id, saveStageId(id)) }, { test: p.test || undefined, car: this.spec, stage: this.stage });
   }
@@ -56,7 +57,7 @@ export class App {
   private async load() {
     const p = this.p, loading = new Loading((x, step, detail) => this.ui?.loading(x, step, detail), () => this.files.note, () => this.files.online); this.times = loading.times; if (!navigator.gpu) throw new Unsupported('This browser has no WebGPU.'); const gpu = this.gpu = await initGpu(r => this.lost(r)), loader = this.files; loader.onProgress = loading.arrived; await loader.init();
     const track = this.track = await loading.run('Stage', 2, async () => { const [a, b] = await Promise.all([loader.pack('stage/track.pack'), loader.pack('stage/run.pack')]), [x, y, z] = await Promise.all([a.get('x'), a.get('y'), a.get('z')]); { const way = (q: ArrayLike<number>) => this.stage.back ? Array.from(q).reverse() : q; this.ui?.setTrack(way(x), way(y), way(z), a.meta.length); } return Track.from(a, b); }); const road = this.stage.back ? track.turned() : track; if (this.ui) this.ui.board = () => fingerprint(road, this.spec.p);
-    const S = this.scene = new Scene(gpu, this.canvas, track, p, { w: p.w, h: p.h }); if (p.car) S.R.car.car.folder = p.car; S.R.car.top = this.spec.p.top; S.R.back = this.stage.back; this.sound.back = this.stage.back ? track.length : 0; this.sound.beat = this.spec.beat; this.stats = new Stats(S.R, this.pace); this.hooks();
+    text.change = withFinish; const S = this.scene = new Scene(gpu, this.canvas, track, p, { w: p.w, h: p.h }); if (p.car) S.R.car.car.folder = p.car; S.R.car.top = this.spec.p.top; S.R.back = this.stage.back; this.sound.back = this.stage.back ? track.length : 0; this.sound.moor = track.roadId === 'skye'; this.sound.beat = this.spec.beat; this.stats = new Stats(S.R, this.pace); this.hooks();
     await Promise.all([S.load(loader, loading, p.no), p.audio ? loading.tryRun('Sound', 1, () => this.sound.load(loader)) : null]);
     if (p.film !== null) { this.film = new FilmMoment(track, p.shot); await this.settleSize(); return; }
     this.game = new Game(road, null, this.settings, this.spec); this.shown = this.seen(this.game); this.game.counts = !p.test; if (p.cam) this.game.camera = this.game.menuCamera = p.cam; await loading.run('Shaders', 2, () => this.warmUp(x => loading.part('Shaders', x))); this.use(this.settings); loader.release();

@@ -5,6 +5,7 @@ import type { Gpu } from '../core/gpu';
 import type { Loader } from '../core/loader';
 import { Renderer } from '../render/renderer';
 import type { FrameInput } from '../render/parts';
+import type { RoadId } from '../stages';
 import { DashDisplay } from '../ui';
 import type { Track } from '../world/track';
 import { FilmMoment } from './film';
@@ -15,8 +16,9 @@ import type { Loading } from './loading';
 import type { Preset } from './pace';
 
 /** A part of the picture that hooks itself into the renderer: `new C(renderer)`, `await load(loader)`. */
-interface Part { name: string; title: string; load: () => Promise<any>; cls: string; weight: number; /** the test picture is taken with sun */ sun?: boolean }
+interface Part { name: string; title: string; load: () => Promise<any>; cls: string; weight: number; /** the test picture is taken with sun */ sun?: boolean; /** only this road has it */ road?: RoadId }
 const PARTS: Part[] = [
+  { name: 'hills', title: 'Land', load: () => import('../render/hills'), cls: 'Hills', weight: 1, road: 'skye' },   // the first one is drawn last: most of it is hidden behind the land
   { name: 'ground', title: 'Road', load: () => import('../render/ground'), cls: 'Ground', weight: 3 },
   { name: 'props', title: 'Land', load: () => import('../render/props'), cls: 'Props', weight: 1 },
   { name: 'sun', title: 'Sun', load: () => import('../render/sun'), cls: 'Sun', weight: 2, sun: true },
@@ -51,7 +53,7 @@ export class Scene {
     const R = this.R, d = this.gpu.device, had = (n: string) => R.parts.some(p => p.name === n); if (this.track.runMeta?.shots.hero) this.probe = new FilmMoment(this.track);
     inTurn(R.textures, d.queue, n => loading.part('Light', n / LIGHT)); await loading.run('Light', 4, () => R.load(loader)); this.canvas.width = 320; this.canvas.height = 180; R.resize({ width: 320, height: 180, scale: 1 }); this.width = this.height = this.wantW = this.wantH = 0; await this.checkCore(without);
     for (const q of PARTS) {
-      if (without.includes(q.name) || had(q.name)) continue;
+      if (without.includes(q.name) || had(q.name) || (q.road && q.road !== this.track.roadId)) continue;
       await loading.run(q.title, q.weight, async () => {
         const undo = remember(R, R.main, R.car, R.scatter); let gone = false, why = await tryOut(d, async () => { const C = (await q.load())?.[q.cls]; if (!C) { gone = true; throw new Error('no file'); } const p = new C(R); await p.load(loader).catch((e: unknown) => { gone = /^Error: 404/.test(String(e)); throw e; }); if (typeof p.draw === 'function' && !had(q.name)) R.parts.unshift(p); this.parts.set(q.name, p); });
         why ||= await this.test(q.sun); if (!why) return; undo(); this.parts.delete(q.name); this.missing.push(q.name); if (gone) console.warn(`${q.name}: not there yet: ${brief(why)}`); else console.error(`${q.name} is broken and stays out: ${brief(why)}`);

@@ -43,8 +43,17 @@ def nature():
     return out
 
 
+def culverts():
+    out = []
+    for s, side in PL.CULVERTS:
+        w = props.rng(7, s).uniform(1.35, 1.6); q = np.array([side * 3.15]); t = np.array([float(s)]); z = float((R._i(t, R.Z) + R.surface(t, q)["z"] + R.verge(t, q))[0]) + .078
+        for a in np.linspace(-w / 2 + .12, w / 2 - .12, 7): p = R.xy(np.array([float(s + a)]), np.array([float(side * PL.HEAD)]))[0]; out.append((p[0], p[1], .13, z, T["culvert"]))
+    return out
+
+
 def furniture():
     """Things made by props.py, with the same random draws."""
+    if os.environ.get("STAGE_FURNITURE"): return [*map(tuple, np.load(os.environ["STAGE_FURNITURE"])), *culverts()]                  # a stage whose furniture comes from elsewhere (pipeline/skye/move.py)
     out = []; at = lambda s, d: R.xy(np.array([float(s)]), np.array([float(d)]))[0]; gz = lambda P: props.ground_z(P)
     def add(P, r, h, kind):
         P = np.atleast_2d(P); z = gz(P)
@@ -60,9 +69,7 @@ def furniture():
     for s, d, _ in PL.BOARDS: add(at(s, d), .30, 1.18, "board")
     for kind, s, d in PL.SIGNS: add(at(s, d), .035, 2.34 if kind == "moose" else 2.17, "sign")
     for s, d in PL.STACKS: add(np.array([at(s + a, d + b) for a in np.linspace(-1.55, 1.55, 5) for b in np.linspace(-1.25, 1.25, 4)]), .55, 1.22, "stack")
-    for s, side in PL.CULVERTS:
-        w = props.rng(7, s).uniform(1.35, 1.6); q = np.array([side * 3.15]); t = np.array([float(s)]); z = float((R._i(t, R.Z) + R.surface(t, q)["z"] + R.verge(t, q))[0]) + .078
-        for a in np.linspace(-w / 2 + .12, w / 2 - .12, 7): p = at(s + a, side * PL.HEAD); out.append((p[0], p[1], .13, z, T["culvert"]))
+    out += culverts()
     other = [(a, np.sign(b)) for a, b, _ in PL.BOARDS] + [(a, np.sign(b)) for _, a, b in PL.SIGNS] + [(a, np.sign(b)) for a, b in PL.STACKS] + PL.CULVERTS
     for side in (-1, 1):                                                                     # snow poles
         for i, s in enumerate(np.arange(9 if side > 0 else 22, R.L, PL.POLES["step"])):
@@ -82,7 +89,7 @@ def stage():
 def images(a, s, d):
     """What stands behind the start and behind the finish (ends.py): trees, stones, bushes for 130 m, posts, poles and culverts as far as make_props.py builds them. s is < 0 or > R.L there."""
     out = []; long = np.isin(a[:, 4], [T["post"], T["pole"], T["culvert"]]); never = np.isin(a[:, 4], [T["board"], T["sign"], T["tape"], T["fence"], T["stack"]])
-    for end in (1, 2): c, there = ends.along(s, end); k = (c <= np.where(long, ends.FURNITURE, 130)) & ~never & (-ends.over(a, end) > np.where(a[:, 4] == T["tree"], .7, .35)); b = a[k].copy(); b[:, :2] = ends.image(b[:, :2], end); i = np.argsort(c[k], kind="stable"); out.append((b[i], there[k][i], d[k][i]))
+    for end in (1, 2): c, there = ends.along(s, end); k = (c <= np.where(long, 0 if os.environ.get("STAGE_OPEN") else ends.FURNITURE, 130)) & ~never & (-ends.over(a, end) > np.where(a[:, 4] == T["tree"], .7, .35)); b = a[k].copy(); b[:, :2] = ends.image(b[:, :2], end); i = np.argsort(c[k], kind="stable"); out.append((b[i], there[k][i], d[k][i]))
     return [np.concatenate(q) for q in zip(*out)]
 
 

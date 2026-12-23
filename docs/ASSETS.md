@@ -69,6 +69,10 @@ A = depth 0…1 over the diameter (1 = nearest). `imp_ao` R = sky visibility, G 
 
 ---
 
+## `skye/` - the second road
+
+Files of the same formats that take the place of those in `stage/`, `sky/` and `sun/` when Skye is driven; the list is `SKYE` in `src/stages.ts`. In the head of its `track.pack`, `meta.road_id` is `skye` and `meta.finish` = x, y and direction of its finish plane. Only this road has `hills.pack` with `hills_color`, `hills_shape` and `hills_light.avif`: the land from about 125 m to 7 km. Made by `pipeline/skye`, see [stage.md](stage.md).
+
 ## `stage/` – road, land, scatter, light, physics
 
 **`stage/track.pack`** (physics and game): per sample of the centre line every `meta.ds` = 0.25 m, f32 `[n]`: `x y z head k bank edgeL edgeR open line_d line_v`.

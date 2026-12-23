@@ -9,7 +9,15 @@ export const REACH = 300;
 export type End = 0 | 1 | 2;
 interface Plane { x: number; y: number; /** unit vector that points away from the stage */ tx: number; ty: number }
 /** [1] behind the start, [2] behind the finish */
-export const PLANES: readonly [null, Plane, Plane] = [null, { x: 0, y: 0, tx: 0, ty: -1 }, { x: -777.021627, y: 907.321729, tx: -.9495666026, ty: -.3135654114 }];
+const FINISH: Plane = { x: -777.021627, y: 907.321729, tx: -.9495666026, ty: -.3135654114 };
+export const PLANES: readonly [null, Plane, Plane] = [null, { x: 0, y: 0, tx: 0, ty: -1 }, { ...FINISH }];
+/** The finish of another road: x, y and the direction in which the road leaves it (track.pack). Without numbers that of Trollvei. All roads begin at 0, 0 towards +Y and have the same length. */
+export function setFinish(p?: readonly number[]) { Object.assign(PLANES[2], p ? { x: p[0], y: p[1], tx: p[2], ty: p[3] } : FINISH); }
+/** The numbers in ends.wgsl are those of Trollvei: the same text for the road that is loaded. */
+export function withFinish(code: string): string {
+  const q = PLANES[2]; if (q.x === FINISH.x && q.y === FINISH.y) return code; const v = (a: number, b: number) => `vec2f(${a.toFixed(6)}, ${b.toFixed(6)})`;
+  return code.replace(/(const FINISH_AT = )vec2f\([^)]*\)/, `$1${v(q.x, q.y)}`).replace(/(const FINISH_DIR = )vec2f\([^)]*\)/, (_, k) => k + `vec2f(${q.tx.toFixed(10)}, ${q.ty.toFixed(10)})`);
+}
 
 /** Distance along the stage of the original of s. */
 export const foldS = (s: number) => (s < 0 ? -s : s > LENGTH ? 2 * LENGTH - s : s);

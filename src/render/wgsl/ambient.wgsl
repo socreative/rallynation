@@ -12,7 +12,7 @@
 
 struct AmbientParams {
   s: vec4f,          // volume: u = s * x + y; z = depth of one side; w = share of the ground mist that is left out, for the driver's view (sun.ts)
-  d: vec4f,          // v = .5 + asinh(d * x) * y; free
+  d: vec4f,          // v = .5 + asinh(d * x) * y; z = 1: open moor (another air, another tone of the grass), else 0; free
   h: vec4f,          // slice = min(log2(1 + max(height - x, 0) * y) * z, w)
   hs: vec4f,         // depth coordinate = slice * x + y; z = light on the ground of the wood / light from above just over its plants, on average; free
   open: vec4f,       // x0, y0, 1 / width, 1 / height of the openness map in metres
@@ -134,6 +134,7 @@ fn low_sun(dir: vec3f) -> vec3f {
 }
 
 // ---------------------------------------------------------------- fog
+struct Fog { amount: f32, sky: vec3f, sun: vec3f }
 /** Openness 0..1 of the place: 0 = under closed crowns, 1 = open land. */
 fn openness(xy: vec2f) -> f32 { return textureSampleLevel(openMap, linearClamp, (world_fold(vec3f(xy, 0)).xy - A.open.xy) * A.open.zw, 0.0).r; }
 /** Density of the banks of mist at a place, .12 .. 1. */
@@ -146,12 +147,24 @@ fn ground_mist(p: vec3f, dir: vec3f, l: f32) -> f32 {
   let r = dir.xy * min(l, 6.24 / max(abs(dir.z), 1e-3)); return mean * l * .00325 * (mist_bank(p.xy - r * .06) + mist_bank(p.xy - r * .30) + mist_bank(p.xy - r * .56) + mist_bank(p.xy - r * .84));
 }
 
+/** The sky just over the horizon, without its single clouds: the colour that distant things fade into. */
+fn horizon(dir: vec3f, w: f32) -> vec3f {
+  let d = normalize(vec3f(dir.xy, .10)); var c = vec3f(0); if (w < 1.0) { c = sky_color(d) / max(F.sky, 1e-3); } if (w <= 0.0) { return c * F.sky; }
+  let g = max(dot(d, F.sunDir), 0.0); let g2 = g * g; let g4 = g2 * g2; let e = (mix(vec3f(.36, .42, .51), vec3f(.72, .50, .31), g4 * g) * .80 + vec3f(1, .5701, .2272) * (.55 * g4 * g4 * g4 * g4)) * .315; return select(mix(c, e * F.sky, w), e * F.sky, w >= 1.0);
+}
+
+/** Clear air after the rain over open moor, so that mountains can be seen from miles away: a thin haze that takes the colour of the sky behind them, more of it low over the sea. A shower (F.fog) hides them. */
+fn moor_fog(eye: vec3f, p: vec3f, dir: vec3f, len: f32, w: f32) -> Fog {
+  let e0 = exp(max(p.z, -6.0) * -.05); let e1 = exp(max(eye.z, -6.0) * -.05); var depth = (.00010 + .00009 * (e0 + e1 + 4.0 * sqrt(e0 * e1)) / 6.0) * len; if (w > 0.0) { let l = min(len, 900.0); depth += ground_mist(eye + dir * l, dir, l) * (.22 * w * (1.0 - A.s.w)); }
+  let far = smoothstep(150.0, 1500.0, len); let c = max(dot(dir, F.sunDir), 0.0); let c2 = c * c; let c4 = c2 * c2; let c8 = c4 * c4; var f: Fog; f.amount = 1.0 - exp(-depth * F.fog);
+  f.sky = mix(mix(vec3f(.60, .65, .70), vec3f(.2728, .2376, .2068), w) * (.965 * F.sky), horizon(dir, w), far); f.sun = (sun_tint() * haze() + vec3f(.45, .279, .135) * w) * (c8 * c8 * c8 * c2 * 2.6 + c4 * c * .55 + .06) * (1.0 - far); return f;
+}
+
 /** Fog between an eye and a point: share of the light that it swallows, the light that it gives (sky and sun apart, so that the sun part can be shadowed). */
-struct Fog { amount: f32, sky: vec3f, sun: vec3f }
 
 /** The film's fog: thin everywhere (.0006 per metre) and denser near z = 0 (.0009 e^(-z / 5)), Simpson's rule over eye, middle and point. In the evening it is darker, golden towards the sun, and mist lies on the meadows. eye and p in world coordinates. */
 fn fog_between(eye: vec3f, p: vec3f) -> Fog {
-  let w = evening(); let v = p - eye; let len = max(length(v), 1e-4); let dir = v / len; let l = min(len, 900.0); let a = p - dir * l;
+  let w = evening(); let v = p - eye; let len = max(length(v), 1e-4); let dir = v / len; if (A.d.z > 0.0) { return moor_fog(eye, p, dir, len, w); } let l = min(len, 900.0); let a = p - dir * l;
   let e0 = exp(p.z * -.2); let e1 = exp(a.z * -.2); var depth = (.0006 + .0009 * (e0 + e1 + 4.0 * sqrt(e0 * e1)) / 6.0) * l; if (w > 0.0) { depth += ground_mist(p, dir, l) * (w * (1.0 - A.s.w)); }
   let o = max(openness(p.xy) * .45 + openness((p.xy + a.xy) * .5) * .55, 1e-4); var f: Fog; f.amount = 1.0 - exp(-depth * F.fog); f.sky = mix(vec3f(.62, .665, .70), vec3f(.2728, .2376, .2068), w) * ((o * sqrt(sqrt(o)) * .93 + .035) * F.sky);
   let c = max(dot(dir, F.sunDir), 0.0); let c2 = c * c; let c4 = c2 * c2; let c8 = c4 * c4; f.sun = (sun_tint() * haze() + vec3f(.45, .279, .135) * w) * (pow(o, .8) * (c8 * c8 * c8 * c2 * 2.6 + c4 * c * .55 + .06)); return f;
