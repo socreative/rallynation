@@ -27,10 +27,9 @@
 /* ---------------------------------------------------------------- road sign */
 .sign .plate { fill: var(--sign); }
 .sign .rim { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
-.titlesign { position: relative; width: 5.92rem; height: 1.08rem; color: var(--ink); font-size: .74rem; font-weight: 700; line-height: 1.08rem; }
+.titlesign { position: relative; width: 5.32rem; height: 1.08rem; color: var(--ink); font-size: .74rem; font-weight: 700; line-height: 1.08rem; }
 .titlesign > * { position: absolute; top: 0; }
 .titlesign .place { left: .3rem; }
-.titlesign .km { right: .6rem; }
 
 /* ---------------------------------------------------------------- key caps and gamepad buttons */
 .hints { display: flex; gap: .36rem; align-items: center; font-size: .2rem; color: var(--dim); }

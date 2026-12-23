@@ -1,6 +1,6 @@
 # Credits
 
-**Trollvei 84** is by [@matthewabides](https://x.com/matthewabides), made with Claude, the AI model of Anthropic: first a film in Blender, then this game from the film. Code, shapes, textures, light, physics, sound and letters are its work, unless they stand below.
+**Rally Nation** is a changed version of **Trollvei 84**. That game is by [@matthewabides](https://x.com/matthewabides), made with Claude, the AI model of Anthropic: first a film in Blender, then this game from the film. Code, shapes, textures, light, physics, sound and letters are its work, unless they stand below.
 All brands, names, number plates and places are invented; if one of them exists, that is chance.
 
 ## Second car: Swiss_Fox

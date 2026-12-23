@@ -7,6 +7,7 @@
  *
  * The pages follow hud.phase. While one is open (ui.modal) the interface reads keyboard and gamepad itself and keeps the keys away from the game.
  */
+import { GAME } from '../name';
 import './typeface.css';
 import './ui.css';
 import { CARS, type CarId, type CarSpec } from '../cars';
@@ -107,7 +108,7 @@ export class UI {
       ...(this.on.car ? [{ label: 'Car', note: this.car.name, run: () => this.open(this.carPage()) }] : []),
       { label: 'Best times', note: s.best ? clock(s.best, 2, true) : '', run: () => this.open(this.timesPage()) }, { label: 'Driver', note: ' ', run: () => this.open(this.entryPage(!this.test && !this.driver.entered)) },
       { label: 'Settings', run: () => this.open(this.settingsPage()) }, { label: 'Controls', run: () => this.open(this.plain('controls plate', controlsPage())) }, { label: 'Credits', run: () => this.open(this.plain('credits plate', creditsPage())) }, { label: 'Full screen', run: () => this.on.fullscreen() }]);
-    const page = this.side('menu', h('header', '', h('h1', '', 'Trollvei 84'), h('p', '', stageLine(this.stage)), h('p', 'touch', 'Driving needs a keyboard or a gamepad.')), list, () => {}, [this.gpu ? slowGpuNote(this.gpu) : null], this.made ?? undefined), open = page.open;
+    const page = this.side('menu', h('header', '', h('h1', '', GAME), h('p', '', stageLine(this.stage)), h('p', 'touch', 'Driving needs a keyboard or a gamepad.')), list, () => {}, [this.gpu ? slowGpuNote(this.gpu) : null], this.made ?? undefined), open = page.open;
     page.open = () => { list.note(list.items.findIndex(q => q.label === 'Driver'), this.driver.entered ? this.driver.name : ''); open(); }; return page;
   }
   /** One line per direction of the road; another one starts the page again, like another car. */

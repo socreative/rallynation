@@ -15,7 +15,6 @@ main > div { position: relative; z-index: 2; }
 .sign .rim { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
 .title { zoom: .62; color: var(--ink); font-size: .74rem; font-weight: 700; line-height: 1.08rem; }
 .title span { position: absolute; top: 0; left: .3rem; }
-.title span + span { left: auto; right: .6rem; }
 .words { width: 100%; max-width: 7.4rem; }
 .words h1 { font-size: .68rem; font-weight: 700; line-height: 1.08; text-wrap: balance; }
 .words p { margin: .2rem 0 .34rem; text-wrap: pretty; }

@@ -1,4 +1,4 @@
-# TROLLVEI 84 – architecture
+# RALLY NATION - architecture
 
 A rally stage that you drive in the browser. It is the playable version of a film that was modelled and rendered in Blender/Cycles (about 5 s per frame on a desktop with a fast graphics card).
 The goal is to lose as little of the film's picture as possible at 60 frames per second. Long loading is fine. The main view is the cockpit camera of the film.

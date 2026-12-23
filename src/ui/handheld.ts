@@ -1,4 +1,5 @@
 /** The page for phones and tablets: says where the game can be played, with the link to the author (author.ts: badge) and a way to take the address over to the PC. It stands alone: nothing of the game is loaded. */
+import { GAME } from '../name';
 import './typeface.css';
 import './handheld.css';
 import { AUTHOR, LOGO } from './author';
@@ -6,7 +7,7 @@ import { h, markup } from './dom';
 import { sign } from './sign';
 
 const img = new Image(); img.alt = ''; img.className = 'photo'; img.onload = () => img.classList.add('on'); img.src = 'assets/ui/still.avif';
-const title = h('div', 'title', sign(592, 108, 42), h('span', '', 'Trollvei'), h('span', '', '84'));
+const title = h('div', 'title', sign(532, 108, 42), h('span', '', GAME));
 const follow = h('a', 'follow', sign(560, 96), h('span', '', markup(LOGO), 'Follow ' + AUTHOR.name)); follow.href = AUTHOR.follow; follow.target = '_blank'; follow.rel = 'noopener';
 const address = location.origin + location.pathname, share = h('button', 'share', 'share' in navigator ? 'Send the link to your PC' : 'Copy link'); share.type = 'button'; let back = 0;
 const say = (t: string) => { const old = share.textContent; clearTimeout(back); share.textContent = t; back = window.setTimeout(() => { share.textContent = old; }, 2000); };

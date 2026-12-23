@@ -1,4 +1,5 @@
 /** The page "Best times": the table of the world and the list of this computer, one sheet with two tabs. One line is chosen, the rest of what is known about its run stands at the foot. */
+import { GAME } from '../name';
 import type { CarSpec } from '../cars';
 import type { StageSpec } from '../stages';
 import { TOP, placeOf, type Board } from '../net/rules';
@@ -49,7 +50,7 @@ export class TimesPage {
     if (world) {
       const known = this.lines.find(l => l.mine), time = known ? 0 : this.o.scores.best(d.name), own = known ?? (b && time ? { ...this.here(time / 1000), place: placeOf(b, time) } : null); const e = own ? line(own, count(own.place), 'mark') : line(null, '–'); if (!own) e.children[1].append(h('bdi', '', d.entered ? d.name : 'You'), h('small', '', b?.n ? 'not in the table yet' : '')); this.own.replaceChildren(e);
     } else this.own.replaceChildren();
-    this.about.textContent = `Trollvei 84, special stage ${this.o.stage.number}${this.o.stage.back ? ' (reversed)' : ''}, ${this.o.car.name}${m ? ', ' + distance(m.finish - m.start, this.o.units) : ''}${world && b?.n ? `, ${count(b.n)} ${b.n === 1 ? 'driver' : 'drivers'}` : ''}`;
+    this.about.textContent = `${GAME}, special stage ${this.o.stage.number}${this.o.stage.back ? ' (reversed)' : ''}, ${this.o.car.name}${m ? ', ' + distance(m.finish - m.start, this.o.units) : ''}${world && b?.n ? `, ${count(b.n)} ${b.n === 1 ? 'driver' : 'drivers'}` : ''}`;
     const say = this.lines.length ? [] : !world ? ['No times yet.', 'Your first finish will stand here.'] : b ? ['Nobody stands here yet.', 'Be the first.'] : this.asked ? ['The world table cannot be reached at the moment.', 'Your best run is kept and sent later.'] : ['Calling the timekeepers']; this.note.replaceChildren(...say.map(s => h('span', '', s)));
     const i = this.lines.findIndex(l => l.mine); this.choose(Math.max(0, i), true); if (i > 0) { this.list.scrollTop = this.rows[Math.max(0, i - 4)].offsetTop - this.list.offsetTop; this.scrolled(); }
   }

@@ -1,15 +1,15 @@
-# RallyBench: Trollvei 84
+# Rally Nation
 
 **One rally stage, 1.5 km of wet forest road, in your browser. Nothing to install: open it and drive.**
 
 ![From the seat beside the driver: helmet, hands on the wheel, the wiper on its way, puddles on a road through an autumn forest](docs/pictures/cockpit.jpg)
 
-**Play: <https://rallybenchbymatthewabides.xyz>** · [The film it comes from](https://github.com/matthewthedude/rallybench-film) · [How it works](#how-it-works) · Made by [Matthew Abides](https://x.com/matthewabides)
+**Play: <https://rallynation.vercel.app>** · Made from [Trollvei 84](https://github.com/matthewthedude/rallybench) by [Matthew Abides](https://x.com/matthewabides), with a second car and a second stage · [The film it comes from](https://github.com/matthewthedude/rallybench-film) · [How it works](#how-it-works)
 
 ## Run it yourself
 
 ```sh
-git clone https://github.com/matthewthedude/rallybench && cd rallybench
+git clone https://github.com/socreative/rallynation && cd rallynation
 npm install
 npm run dev        # http://localhost:5199
 npm run build      # -> dist/, plain files for any web server, also in a sub-folder
