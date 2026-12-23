@@ -11,6 +11,7 @@
 import type { Pack } from '../core/pack.ts';
 import { endAt, foldS, reflect, reflectDir } from './ends.ts';
 import { cos, sin } from '../physics/num.ts';
+import { movedTo, ofRace } from './back.ts';
 
 /** One place of the centre line. */
 export interface CentrePoint {
@@ -124,6 +125,24 @@ export class Track {
   static async load(base = 'assets/stage/', onProgress?: (loaded: number, total: number, url: string) => void): Promise<Track> {
     const { loadPack } = await import('../core/pack.ts'); const [t, r] = await Promise.all([loadPack<TrackMeta>(base + 'track.pack', onProgress), loadPack<RunMeta>(base + 'run.pack', onProgress)]); return Track.from(t, r);
   }
+
+  // ---------------------------------------------------------------- the other direction
+  /** true = s is counted from the end of the film's stage and d from the other side */
+  readonly back: boolean = false;
+  private other: Track | null = null;
+  /** The same road driven from its end to its beginning: a view of this track with s' = length - s and d' = -d. The world stays where it is, only the boards of the race change ends. The drive of the film is not in it. */
+  turned(): Track {
+    if (this.other) return this.other; const T = this, L = this.length, t: Track = this.other = Object.create(this), set = (o: object) => Object.assign(t, o), own = (q: StagePoint) => { q.s = L - q.s; q.d = -q.d; return q; };
+    set({ back: true, other: T, meta: { ...this.meta, jump: this.meta.jump && L - this.meta.jump }, runMeta: null, runTime: 0, runN: 0, run: {}, cams: {}, solids: [], rMax: 0 });
+    set({
+      sample(s: number, o: CentrePoint = centrePoint()) { T.sample(L - s, o); o.s = s; o.heading += Math.PI; o.slope = -o.slope; o.curvature = -o.curvature; o.bank = -o.bank; const l = o.edgeL; o.edgeL = o.edgeR; o.edgeR = l; o.lineD = -o.lineD; return o; },
+      profile: (s: number) => T.profile(L - s), toWorld: (s: number, d: number, o?: Vec3) => T.toWorld(L - s, -d, o), project: (x: number, y: number, hint = NaN, o?: StagePoint) => own(T.project(x, y, L - hint, o)), origin: (s: number) => L - s,
+      height: (s: number, d: number) => T.height(L - s, -d), normal: (s: number, d: number, o?: Vec3, e?: number) => T.normal(L - s, -d, o, e), surface: (s: number, d: number, o?: SurfacePoint) => T.surface(L - s, -d, o),
+    });
+    const a = new Float32Array(this.solids.length * 5); this.solids.forEach((q, i) => { const m = ofRace(i) ? movedTo(T, q.x, q.y) : null; a.set([m?.x ?? q.x, m?.y ?? q.y, q.r, q.top + (m?.z ?? 0), this.meta.solidInfo.findIndex(k => k.name === q.type)], i * 5); }); t.indexSolids(a); return t;
+  }
+  /** The same place counted from the beginning of the film's stage: light, sun, sound and everything that is drawn is kept there. The other way round it is the same function. */
+  origin(s: number): number { return s; }
 
   // ---------------------------------------------------------------- centre line
   /** The centre line at s. */

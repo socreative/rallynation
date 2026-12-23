@@ -37,9 +37,9 @@ export class GameAudio {
   private data: SoundData | null = null; private clips: Promise<Clips | null> | null = null; private node: AudioWorkletNode | null = null; private making: Promise<void> | null = null; private controls = new Controls(); private time = 0; private paused = false; private sleep = 0; private wanted = false; private held = false;
 
   /** base = folder of the assets ("assets/"). `bytes`, `crash` = content of audio/audio.pack and audio/crash.pack when somebody else loads them; `beat` = the engine, missing = that of the first car. */
-  async load(base: string, onProgress?: (part: number) => void, bytes?: Uint8Array, crash?: Promise<Uint8Array>, beat?: EngineBeat): Promise<void> {
+  async load(base: string, onProgress?: (part: number) => void, bytes?: Uint8Array, crash?: Promise<Uint8Array>, beat?: EngineBeat, /** length of the stage when it is driven from its end */ back = 0): Promise<void> {
     this.clips = (crash ?? fetch(base + 'audio/crash.pack').then(async r => new Uint8Array(await r.arrayBuffer()))).then(loadClips).catch(e => { console.warn('crashes stay silent:', String(e)); return null; });
-    const d = this.data = await loadSound(base + 'audio/audio.pack', onProgress, bytes), C = this.controls; d.beat = beat; C.open = d.arrays.open.data as Float32Array; C.openStep = d.meta.openStep; C.patch = d.arrays.patch.data as Uint8Array;
+    const d = this.data = await loadSound(base + 'audio/audio.pack', onProgress, bytes), C = this.controls; C.back = back; d.beat = beat; C.open = d.arrays.open.data as Float32Array; C.openStep = d.meta.openStep; C.patch = d.arrays.patch.data as Uint8Array;
     // an audio context may exist before the first click, it only has to wait; the synthesiser is built meanwhile (half a second in the audio thread)
     try { await this.make(); } catch { this.context = null; this.making = null; /* start() tries again */ }
   }

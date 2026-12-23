@@ -29,6 +29,14 @@ The film ends at s = 0 and s = 1604. The game shows both ends, so the world goes
 ## Start, finish, stop (`race.py`)
 The film shows none of them. Boards: start s = 17, yellow warning 1402, finish 1500 (each at d = ±3.3), stop 1603.4 (right); tape on both sides 1479…1501. They are solids 10104–10120, behind everything that the film has.
 
+## The other direction (`src/stages.ts`, `src/world/back.ts`)
+"Trollvei reversed" is the same road from its end to its beginning; no file is made for it. `?stage=back` or the menu chooses it, and the page starts again.
+* **The game** (physics, clock, notes, computer driver, cameras) gets `track.turned()`: a view of the track with s' = 1604 − s and d' = −d. Start, splits and finish keep their numbers. The fingerprint of the physics differs, so every car has a table of its own there, and `checkRun` finds the direction by itself.
+* **The picture** stays in the coordinates of the film: `App.seen()` hands over the car with its original s and d. Weather and sound tables are looked up with `track.origin(s)`, or `Controls.back`.
+* **Boards and tape of the race** (solids 10104-10120) go to the same s' and d'. `turned()` moves the solids, `src/render/props_back.ts` their triangles while the props are loaded.
+* The baked sun still has the thin shadows of the boards at their old places.
+* `node test/back.test.ts` checks all of it and lets the computer drive both cars to the finish.
+
 ## Things beside the road (`src/render/props.ts`, `wgsl/props.wgsl`)
 * One mesh in world space, cut into stretches of 50 m, two levels of detail. 392 `pieces` can fall; each has a row in a table of matrices, so a fallen post costs nothing.
 * Poles, posts and wires are **axes with a radius**, not tubes: the shader makes them at least about a pixel wide and takes the same share of their colour away. That is why they do not sparkle.

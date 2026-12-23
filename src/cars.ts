@@ -1,6 +1,7 @@
 /** The cars that can be driven: numbers for the physics, name for the player, beat of the engine for the sound. No DOM: the server and the tests read this too.
  *
  * The leaderboard knows a car by the fingerprint of its physics (game/record.ts). Every number changed in a car that is already on the web begins a new, empty table for it. */
+import type { StageId } from './stages.ts';
 import { CAR, CAR2, type CarParams } from './physics/params.ts';
 
 export type CarId = 'varg' | 'car2';
@@ -26,5 +27,5 @@ export const isCar = (v: unknown): v is CarId => typeof v === 'string' && Object
 export function loadCarId(): CarId { try { const v = localStorage.getItem(KEY); return isCar(v) ? v : 'varg'; } catch { return 'varg'; } }
 /** false = this browser keeps nothing */
 export function saveCarId(id: CarId): boolean { try { localStorage.setItem(KEY, id); return true; } catch { return false; } }
-/** Name of an entry of the browser's store that every car has for itself. The first car keeps the names from the time when it was the only one. */
-export const ownKey = (key: string, id: CarId) => id === 'varg' ? key : `${key}.${id}`;
+/** Name of an entry of the browser's store that every car has for itself on every stage. The first car on the first stage keeps the names from the time when it was the only one. */
+export const ownKey = (key: string, id: CarId, stage: StageId = 'trollvei') => key + (id === 'varg' ? '' : '.' + id) + (stage === 'trollvei' ? '' : '.' + stage);

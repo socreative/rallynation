@@ -1,7 +1,7 @@
 /** Cuts of the replay. Before it runs, the whole tape is looked through: which camera really shows the car on every stretch, which long stops nobody wants to see, where slow motion is worth it. */
 import type { Solid, Track } from '../world/track.ts';
 import { newCarState } from '../physics/state.ts';
-import { CHASE, CABIN, SHOTS, STOP, shotPlace, type Shot } from './cameras.ts';
+import { CHASE, CABIN, STOP, shotPlace, shotsOf, type Shot } from './cameras.ts';
 import { clamp, sst } from './mat.ts';
 import { FINISH, START } from './stage.ts';
 import type { Tape } from './tape.ts';
@@ -22,7 +22,7 @@ export class Director {
 
   private views: Shot[] | null = null;
   /** The cameras along the stage, every tripod where it has a free view. */
-  get shots(): Shot[] { return this.views ??= SHOTS.map(q => q.kind === 'stand' ? this.free(q) : q); }
+  get shots(): Shot[] { return this.views ??= shotsOf(this.track).map(q => q.kind === 'stand' ? this.free(q) : q); }
   /** The camera for a car at the place s, or null behind the last one. */
   shotAt(s: number): Shot | null { return this.shots.find(q => s >= q.from && s < q.to) ?? null; }
 

@@ -26,6 +26,7 @@ export interface ViewSpec { name: string; target: ViewTarget; /** null = depth o
 const SLOTS = 48;
 
 export class Renderer {
+  /** the road is driven from its end: start and finish change places (props_back.ts); set before load */ back = false;
   readonly textures: Textures; readonly timer: Timer; readonly frameLayout: GPUBindGroupLayout; readonly scatter: Scatter; private frameBuf: GPUBuffer; private viewBuf: GPUBuffer; private sunBuf: GPUBuffer; private frameData = new Float32Array(FRAME_BYTES / 4); private lit: [number, number, number] = [1, 1, 1]; private frameU32 = new Uint32Array(this.frameData.buffer);
   readonly views: ViewData[] = Array.from({ length: SLOTS }, () => new ViewData()); frame = 0; private slots = 0; ambient!: Ambient; group!: GPUBindGroup; private noise: GPUTexture; private samplers: GPUSampler[]; private sunMap: GPUTexture; private sunBaked: SunBaked; readonly white: GPUTexture;
   private pass1: GPUBindGroupLayout; private taaLayout: GPUBindGroupLayout; private mbLayout: GPUBindGroupLayout; private pipes: Record<string, GPURenderPipeline> = {}; private taaBuf: GPUBuffer; private mbBuf: [GPUBuffer, GPUBuffer];

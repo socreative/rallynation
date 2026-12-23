@@ -6,6 +6,8 @@ import type { Renderer } from './renderer';
 import type { FrameInput, WorldPart, WorldView } from './parts';
 import { SHARED_GROUND } from './shared';
 import { Track } from '../world/track';
+import { LENGTH } from '../world/ends';
+import { turnRace } from './props_back';
 import code from './wgsl/props.wgsl?raw';
 
 /** opaque = boards, posts, timber; thin = round sticks; tape = two-sided ribbons; wire = fence wires, only near the camera of the picture */
@@ -114,6 +116,7 @@ export class Props implements WorldPart {
   async load(loader: Loader) {
     const d = this.R.gpu.device, U = GPUBufferUsage, T = this.R.textures, image = async (n: string, kind: 'color' | 'data' | 'normal') => T.image(await loader.bytes(`stage/props_${n}.avif`), { kind, label: 'props ' + n }), p = await loader.pack<PropsMeta>('stage/props.pack'), m = this.meta = p.meta;
     const [vb, wh, ib, pc, base, nrm, orm] = await Promise.all([p.bytes('vb'), p.bytes('wh'), p.bytes('ib'), p.get<Float32Array>('pieces'), image('base', 'color'), image('nrm', 'normal'), image('orm', 'data')]);
+    if (this.R.back && Track.last) turnRace(Track.last, m.nodes as any, vb, wh, new Uint32Array(ib.buffer, ib.byteOffset, ib.byteLength / 4), pc, PIECE);
     this.vb = bufferOf(d, vb, U.VERTEX, 'props vertices'); this.at = bufferOf(d, wh, U.VERTEX, 'props places'); this.ib = bufferOf(d, ib, U.INDEX, 'props indices');
     const nodes = new Float32Array(m.nodes.length * 8); m.nodes.forEach((n, i) => { nodes.set(n.lo, i * 8); nodes.set(n.size, i * 8 + 4); for (const q of n.draws) q.node = i; });
     const n = pc.length / PIECE; this.poses = new Float32Array(Math.max(1, n + 1) * ROW); this.pieces.length = 0; this.rows.clear();                       // one row more than pieces: the last one looks for its neighbour
@@ -140,7 +143,7 @@ export class Props implements WorldPart {
   private fly(i: FrameInput) {
     const c = i.state; if (!c) return; let d = this.last === this.last ? c.t - this.last : 0; const way = len(c.x - this.lx, c.y - this.ly), was = this.clock;
     // the clock of the car starts again when it is put back on the road: ours goes on, unless this is another run
-    if (Math.abs(d) > .5) { if (way > 60 || (d < 0 && c.s < 12)) { this.reset(); d = 0; } else d = Math.sign(-d) * i.dt; } else if (d < -1e-4 || d > 2.5 * i.dt + .002) this.wound = true; if (this.last !== this.last) this.clock = c.t; this.last = c.t; this.lx = c.x; this.ly = c.y; this.clock += d; const now = this.clock;
+    if (Math.abs(d) > .5) { if (way > 60 || (d < 0 && Math.min(c.s, LENGTH - c.s) < 12)) { this.reset(); d = 0; } else d = Math.sign(-d) * i.dt; } else if (d < -1e-4 || d > 2.5 * i.dt + .002) this.wound = true; if (this.last !== this.last) this.clock = c.t; this.last = c.t; this.lx = c.x; this.ly = c.y; this.clock += d; const now = this.clock;
     for (const e of i.events ?? []) {
       if (e.type !== 'hit' || e.solid === undefined || !this.rows.has(e.solid) || this.thrown.has(e.solid)) continue; const age = clamp(c.t - e.t, 0, .2), v: [number, number, number] = [e.vx ?? c.vx, e.vy ?? c.vy, e.vz ?? c.vz], old = this.memory.find(q => q.solid === e.solid && q.flight.hit.t === e.t && q.flight.hit.v[0] === v[0]);
       if (old) { old.t0 = now - age; old.moves = true; this.thrown.set(e.solid, old); continue; } if (this.fresh) { this.memory.length = 0; this.fresh = false; }

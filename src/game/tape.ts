@@ -3,6 +3,7 @@ import type { CarEvent, CarState } from '../types.ts';
 import { lerpCar, loadCar, newCarState, storeCar, STATE_SIZE, turn } from '../physics/state.ts';
 import { CAR } from '../physics/params.ts';
 import { ownKey, type CarId } from '../cars.ts';
+import type { StageId } from '../stages.ts';
 
 /** Pictures per second on the tape. */
 export const TAPE_HZ = 60;
@@ -45,9 +46,9 @@ export class Ghost {
 }
 
 const store = () => { try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; } };
-export function loadBest(car: CarId = 'varg'): Best | null {
-  try { const o = JSON.parse(store()?.getItem(ownKey(KEY, car)) ?? 'null'); if (!o || !(o.time > 0) || !Array.isArray(o.splits)) return null; let ghost: Ghost | null = null; if (o.ghost) { const b = atob(o.ghost), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); if (u.length % (4 * N) === 0 && u.length > 8 * N) ghost = new Ghost(new Float32Array(u.buffer)); } return { time: o.time, splits: o.splits, ghost }; } catch { return null; }
+export function loadBest(car: CarId = 'varg', stage: StageId = 'trollvei'): Best | null {
+  try { const o = JSON.parse(store()?.getItem(ownKey(KEY, car, stage)) ?? 'null'); if (!o || !(o.time > 0) || !Array.isArray(o.splits)) return null; let ghost: Ghost | null = null; if (o.ghost) { const b = atob(o.ghost), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); if (u.length % (4 * N) === 0 && u.length > 8 * N) ghost = new Ghost(new Float32Array(u.buffer)); } return { time: o.time, splits: o.splits, ghost }; } catch { return null; }
 }
-export function saveBest(b: Best, car: CarId = 'varg') {
-  try { let g = ''; if (b.ghost) { const u = new Uint8Array(b.ghost.data.buffer, b.ghost.data.byteOffset, b.ghost.data.byteLength); for (let i = 0; i < u.length; i += 4096) g += String.fromCharCode(...u.subarray(i, i + 4096)); } store()?.setItem(ownKey(KEY, car), JSON.stringify({ time: b.time, splits: b.splits, ghost: b.ghost ? btoa(g) : '' })); } catch { /* private window or no room left */ }
+export function saveBest(b: Best, car: CarId = 'varg', stage: StageId = 'trollvei') {
+  try { let g = ''; if (b.ghost) { const u = new Uint8Array(b.ghost.data.buffer, b.ghost.data.byteOffset, b.ghost.data.byteLength); for (let i = 0; i < u.length; i += 4096) g += String.fromCharCode(...u.subarray(i, i + 4096)); } store()?.setItem(ownKey(KEY, car, stage), JSON.stringify({ time: b.time, splits: b.splits, ghost: b.ghost ? btoa(g) : '' })); } catch { /* private window or no room left */ }
 }

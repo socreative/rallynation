@@ -11,8 +11,8 @@ export type Checked = { ok: true; result: RunResult; /** the game in front of it
 /** Two countdowns exist, in steps. */
 const COUNTDOWNS = [5, 3].map(s => Math.round(s / DT));
 
-/** `text` = RunResult.record. The time in the answer is the one that counts, whatever the sender says. */
-export function checkRun(track: Track, text: string): Checked {
-  const r: Recorded | null = read(text); if (!r) return { ok: false, why: 'unreadable' }; const car = carOf(track, r.physics); if (!car) return { ok: false, why: 'other physics' }; if (!COUNTDOWNS.includes(r.countdown)) return { ok: false, why: 'countdown' };
+/** `track` = the stage as the film has it; a run in the other direction is found out by its number. `text` = RunResult.record. The time in the answer is the one that counts, whatever the sender says. */
+export function checkRun(stage: Track, text: string): Checked {
+  let track = stage; const r: Recorded | null = read(text); if (!r) return { ok: false, why: 'unreadable' }; let car = carOf(track, r.physics); if (!car) { track = stage.turned(); car = carOf(track, r.physics); } if (!car) return { ok: false, why: 'other physics' }; if (!COUNTDOWNS.includes(r.countdown)) return { ok: false, why: 'countdown' };
   const g = new Game(track, null, { ...DEFAULT_SETTINGS, steeringHelp: r.mode.help, gearbox: r.mode.gearbox }, car); g.counts = false; g.again(r); const q = g.hud.result; return g.phase === 'finish' && q ? { ok: true, result: { ...q, driver: 'player', record: text }, game: g } : { ok: false, why: 'no finish' };
 }

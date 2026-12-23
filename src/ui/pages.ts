@@ -1,4 +1,5 @@
 /** The pages that do not need the running game: loading screen, controls, credits, time card, and the page for browsers that cannot show the stage. */
+import { STAGES, type StageSpec } from '../stages';
 import type { HudState } from '../types';
 import { AUTHOR, LOGO } from './author';
 import { Txt, h, markup } from './dom';
@@ -21,6 +22,7 @@ export function authorLink(before = ''): HTMLAnchorElement { const a = h('a', 'a
 export function madeBy(): HTMLAnchorElement { const a = authorLink(); a.classList.add('made'); a.replaceChildren(h('small', '', 'Made by'), h('span', 'line', ...a.childNodes)); return a; }
 
 /** The road sign that is the title of the game: place and distance, as on the yellow signs beside Norwegian roads. */
+export const stageLine = (s: StageSpec) => `Special stage ${s.number}${s.back ? ', reversed' : ''}, wet tarmac`;
 export function titleSign(): HTMLElement { const e = h('div', 'titlesign'); e.append(sign(592, 108, 42), h('span', 'place', 'Trollvei'), h('span', 'km', '84')); return e; }
 
 /** Frame of the film as background; stays away when the file is missing. */
@@ -31,9 +33,9 @@ export interface LoadPage { el: HTMLElement; set(progress: number, step: string,
 
 const MAP_W = 1440, MAP_H = 560, EDGE = 30, PTS = 320;
 
-export function loadPage(): LoadPage {
+export function loadPage(stage: StageSpec): LoadPage {
   const step = new Txt(), detail = new Txt(), pct = new Txt(), name = h('b', 'step'), more = h('span', 'detail'), num = h('b', 'pct'), box = h('div', 'bigmap'); name.append(step.node); more.append(detail.node); num.append(pct.node, h('small', '', '%'));
-  const el = h('section', 'load', still(), h('header', '', titleSign(), p('sub', 'Special stage 7, wet tarmac')), box, h('div', 'state', num, h('div', '', name, more)),
+  const el = h('section', 'load', still(), h('header', '', titleSign(), p('sub', stageLine(stage))), box, h('div', 'state', num, h('div', '', name, more)),
     h('footer', 'hints', ...driveHints()));
   // the drawing: a straight road until the stage is known, then it bends into the real one
   const svg = markup(`<svg viewBox="0 0 ${MAP_W} ${MAP_H}" style="width:${rem(MAP_W)};height:${rem(MAP_H)}"><path class="case"/><path class="out"/><path class="road"/><path class="done"/><g class="marks"></g><g class="head"><circle class="ring" r="10"/><circle r="10"/></g></svg>`); box.append(svg);
@@ -92,15 +94,15 @@ function figures(t: string, n: number): Node[] {
 }
 
 /** world(): fills in the place in the table of the world as soon as it is known, null = the table cannot be reached. known = the driver's best run is another one. */
-export function card(s: HudState, map: StageMap | null, units: Units, driver = '', ranked = false, car = ''): { el: HTMLElement; text: string; world(w: Standing | null, known?: boolean): void } {
+export function card(s: HudState, map: StageMap | null, units: Units, driver = '', ranked = false, car = '', stage: StageSpec = STAGES.trollvei): { el: HTMLElement; text: string; world(w: Standing | null, known?: boolean): void } {
   const r = s.result ?? { time: s.time, splits: [], penalties: 0, best: false, previousBest: null, topSpeed: 0 }, way = map ? map.finish - map.start : 1490, whole = r.splits.length === (map?.splits.length ?? 3), best = r.best ? r.time : r.previousBest, rows = h('div', 'rows', h('span', 'th', 'Control'), h('span', 'th', 'Time'), h('span', 'th', 'To best')); let n = 0;
   const row = (cls: string, a: string, b: string, time: Node[], diff: Node | string) => { rows.append(h('span', 'name ' + cls, a, h('small', '', b)), h('span', 'time ' + cls, ...time), h('span', 'diff ' + cls, typeof diff !== 'string' ? diff : diff ? inked(h('b', '', diff), n) : null)); n++; };
   r.splits.forEach((t, i) => { const d = s.splits[i]?.delta; row('', 'Split ' + (i + 1), map ? distance(map.splits[i] - map.start, units) : '', figures(clock(t, 2, true), n), d == null ? '' : delta(d)); }); if (r.penalties) row('red', 'Penalties', '', [inked(h('b', '', `+${r.penalties.toFixed(0)} s`), n)], h('small', '', 'in the time'));
   row('total', 'Finish', distance(way, units), figures(clock(r.time, 2, true), n), r.previousBest !== null ? delta(r.time - r.previousBest) : '');
   const foot = (a: string, b: string) => h('div', '', h('small', '', a), h('b', '', b)), stamp = r.best ? h('div', 'stamp', r.previousBest === null ? 'First time' : 'New best') : null; stamp?.style.setProperty('--n', String(n + 1)); const place = ranked ? [foot('Place in the world', ''), foot('To the first', ''), foot('To the next', '')] : [];
-  paper(document.documentElement); const el = h('div', 'paper card', head('Time card', driver ? h('span', 'who', 'Driver', inked(h('bdi', '', driver), 3)) : 'Special stage 7', h('span', 'box', '84')), rows, h('div', 'foot', foot('Top speed', `${speed(r.topSpeed, units)} ${units}`), foot('Average', whole ? `${speed(way / Math.max(1, r.time - r.penalties), units)} ${units}` : '–'), foot('Best time', best === null ? '–' : clock(best, 2, true)), ...place), h('footer', '', 'Trollvei 84, special stage 7', AUTHOR.badge ? authorLink('Made by') : null), stamp);
+  paper(document.documentElement); const el = h('div', 'paper card', head('Time card', driver ? h('span', 'who', 'Driver', inked(h('bdi', '', driver), 3)) : 'Special stage ' + stage.number, h('span', 'box', '84')), rows, h('div', 'foot', foot('Top speed', `${speed(r.topSpeed, units)} ${units}`), foot('Average', whole ? `${speed(way / Math.max(1, r.time - r.penalties), units)} ${units}` : '–'), foot('Best time', best === null ? '–' : clock(best, 2, true)), ...place), h('footer', '', `Trollvei 84, special stage ${stage.number}${stage.back ? ' (reversed)' : ''}`, AUTHOR.badge ? authorLink('Made by') : null), stamp);
   const fill = (i: number, a: string, b: string) => { place[i].firstElementChild!.textContent = a; place[i].lastElementChild!.replaceChildren(...b ? [inked(h('span', '', b), i + 5)] : []); };
-  return { el, text: asText(r, way, units, driver, car), world(w, known = false) {
+  return { el, text: asText(r, way, units, driver, car, stage), world(w, known = false) {
     if (!ranked) return; if (!w) { place[0].replaceChildren(h('small', 'later', 'The world table cannot be reached now, your best run is sent later.')); place[1].remove(); place[2].remove(); return; }
     fill(0, known ? 'Your best in the world' : 'Place in the world', `${count(w.place)} of ${count(w.of)}`); fill(1, 'To the first', w.first ? delta(w.first) : '–'); fill(2, !w.next ? 'To the next' : w.next.top ? `To the top ${w.next.place}` : `To place ${count(w.next.place)}`, w.next ? delta(w.next.behind) : '–'); if (stamp && !known && w.place === 1 && w.of > 1) stamp.textContent = 'World best';
   } };

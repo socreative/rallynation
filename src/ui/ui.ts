@@ -10,6 +10,7 @@
 import './typeface.css';
 import './ui.css';
 import { CARS, type CarId, type CarSpec } from '../cars';
+import { STAGES, type StageId, type StageSpec } from '../stages';
 import type { HudState, Phase, Settings } from '../types';
 import { isHandheld } from './device';
 import { h } from './dom';
@@ -19,7 +20,7 @@ import { clock, distance } from './format';
 import { Hud } from './hud';
 import { StageMap } from './map';
 import { AUTHOR } from './author';
-import { card, controlsPage, creditsPage, fatalPage, loadPage, madeBy, slowGpuNote, type LoadPage } from './pages';
+import { card, controlsPage, creditsPage, fatalPage, loadPage, stageLine, madeBy, slowGpuNote, type LoadPage } from './pages';
 import { addEntry, type Entry } from './results';
 import { cut } from '../net/rules';
 import { Scores, server, type Table } from '../net/scores';
@@ -27,9 +28,9 @@ import { saveSettings } from './settings';
 import { TimesPage, standing } from './times';
 import { List, SettingsRows, hint, type Nav } from './widgets';
 
-export interface UIEvents { start(): void; restart(): void; resume(): void; menu(): void; replay(): void; settings(s: Settings): void; fullscreen(): void; /** another car is wanted; missing = there is no choice */ car?(id: CarId): void }
+export interface UIEvents { start(): void; restart(): void; resume(): void; menu(): void; replay(): void; settings(s: Settings): void; fullscreen(): void; /** another car is wanted; missing = there is no choice */ car?(id: CarId): void; /** another stage is wanted; missing = there is no choice */ stage?(id: StageId): void }
 /** test: nobody plays. The entry form stays away, no time is kept. Missing = the browser decides: one without a window or steered by a program belongs to a test. */
-export interface UIOptions { test?: boolean; /** table of the world, only for tests of the interface */ table?: Table; /** the car that is driven */ car?: CarSpec }
+export interface UIOptions { test?: boolean; /** table of the world, only for tests of the interface */ table?: Table; /** the car that is driven */ car?: CarSpec; /** the stage that is driven */ stage?: StageSpec }
 /** pad = the button of a gamepad, not a key */
 interface Page { name: string; el: HTMLElement; nav(n: Nav, pad?: boolean): boolean; open(): void }
 
@@ -45,14 +46,14 @@ export class UI {
   readonly el = h('div', 'ui');
   /** Who made it, on every page (author.ts: badge). */
   private made: HTMLAnchorElement | null = AUTHOR.badge ? madeBy() : null;
-  private hud = new Hud(); private load: LoadPage = loadPage(); private pages: Page[] = []; private s: Settings; private phase: Phase | '' = ''; private isReady = false; private dead = false; private map: StageMap | null = null; private raf = 0;
+  private hud = new Hud(); private load: LoadPage; private pages: Page[] = []; private s: Settings; private phase: Phase | '' = ''; private isReady = false; private dead = false; private map: StageMap | null = null; private raf = 0;
   private gpu: string | null = null; private entry: Entry | null = null;                              // name of a slow graphics card; the last run, as it stands in the list of best times
-  private mine = new Set<string>(); private held = new Set<Nav>(); private repeatAt = 0; private guard = 0; private moved = 0; private cursor = true; private due = 0; private driver: Driver = loadDriver(); private test: boolean; private car: CarSpec; private scores: Scores; private world: Promise<unknown> | null = null;
+  private mine = new Set<string>(); private held = new Set<Nav>(); private repeatAt = 0; private guard = 0; private moved = 0; private cursor = true; private due = 0; private driver: Driver = loadDriver(); private test: boolean; private car: CarSpec; private stage: StageSpec; private scores: Scores; private world: Promise<unknown> | null = null;
   /** Number of the physics and the stage, fingerprint() of src/game/record.ts: which table of the world belongs to this game. Asked for when the table is needed for the first time. */
   board: (() => number) | null = null;
 
   constructor(readonly root: HTMLElement, settings: Settings, private on: UIEvents, o: UIOptions = {}) {
-    this.test = o.test ?? robot(); this.car = o.car ?? CARS.varg; this.scores = new Scores(o.table ?? server); this.s = { ...settings }; if (isHandheld()) this.el.dataset.input = 'touch'; this.el.append(this.hud.el, this.load.el, ...this.made ? [this.made] : []); this.made?.addEventListener('mousedown', e => e.preventDefault()); root.append(this.el); this.apply(); this.show('loading');
+    this.test = o.test ?? robot(); this.car = o.car ?? CARS.varg; this.stage = o.stage ?? STAGES.trollvei; this.load = loadPage(this.stage); this.scores = new Scores(o.table ?? server); this.s = { ...settings }; if (isHandheld()) this.el.dataset.input = 'touch'; this.el.append(this.hud.el, this.load.el, ...this.made ? [this.made] : []); this.made?.addEventListener('mousedown', e => e.preventDefault()); root.append(this.el); this.apply(); this.show('loading');
     this.resize(); addEventListener('resize', this.resize); addEventListener('keydown', this.keydown, true); addEventListener('keyup', this.keyup, true); addEventListener('pointermove', this.pointer, true); addEventListener('gamepadconnected', this.plugged);
     const tick = () => { this.raf = this.isReady ? 0 : requestAnimationFrame(tick); this.load.tick(); }; tick();
   }
@@ -102,24 +103,30 @@ export class UI {
   private menuPage(s: HudState): Page {
     const list: List = new List([
       { label: 'Start stage', note: this.way, run: () => { if (this.test || this.driver.entered) this.on.start(); else this.open(this.entryPage(true)); } },
+      ...(this.on.stage ? [{ label: 'Stage', note: this.stage.name, run: () => this.open(this.stagePage()) }] : []),
       ...(this.on.car ? [{ label: 'Car', note: this.car.name, run: () => this.open(this.carPage()) }] : []),
       { label: 'Best times', note: s.best ? clock(s.best, 2, true) : '', run: () => this.open(this.timesPage()) }, { label: 'Driver', note: ' ', run: () => this.open(this.entryPage(!this.test && !this.driver.entered)) },
       { label: 'Settings', run: () => this.open(this.settingsPage()) }, { label: 'Controls', run: () => this.open(this.plain('controls plate', controlsPage())) }, { label: 'Credits', run: () => this.open(this.plain('credits plate', creditsPage())) }, { label: 'Full screen', run: () => this.on.fullscreen() }]);
-    const page = this.side('menu', h('header', '', h('h1', '', 'Trollvei 84'), h('p', '', 'Special stage 7, wet tarmac'), h('p', 'touch', 'Driving needs a keyboard or a gamepad.')), list, () => {}, [this.gpu ? slowGpuNote(this.gpu) : null], this.made ?? undefined), open = page.open;
+    const page = this.side('menu', h('header', '', h('h1', '', 'Trollvei 84'), h('p', '', stageLine(this.stage)), h('p', 'touch', 'Driving needs a keyboard or a gamepad.')), list, () => {}, [this.gpu ? slowGpuNote(this.gpu) : null], this.made ?? undefined), open = page.open;
     page.open = () => { list.note(list.items.findIndex(q => q.label === 'Driver'), this.driver.entered ? this.driver.name : ''); open(); }; return page;
+  }
+  /** One line per direction of the road; another one starts the page again, like another car. */
+  private stagePage(): Page {
+    const all = Object.values(STAGES), list = new List(all.map(c => ({ label: c.name, note: c === this.stage ? 'chosen' : '', run: () => { if (c === this.stage) this.close(); else this.on.stage?.(c.id); } })));
+    list.index = Math.max(0, all.indexOf(this.stage)); return this.side('stages', h('header', '', h('h1', '', 'Stage'), ...all.map(c => h('p', '', `${c.name}: ${c.about}`))), list, () => this.close());
   }
   /** One line per car. Another car means other files and another table: the page of the game starts again with it. */
   private carPage(): Page {
     const all = Object.values(CARS), list = new List(all.map(c => ({ label: c.name, note: c === this.car ? 'chosen' : '', run: () => { if (c === this.car) this.close(); else this.on.car?.(c.id); } })));
     list.index = Math.max(0, all.indexOf(this.car)); return this.side('cars', h('header', '', h('h1', '', 'Car'), ...all.map(c => h('p', '', `${c.name}: ${c.about}`))), list, () => this.close());
   }
-  private timesPage(mark: Entry | null = null): Page { this.table(); return new TimesPage({ map: this.map, units: this.s.units, mark, car: this.car, driver: this.driver, scores: this.scores, back: this.backHint(), close: () => this.close() }); }
+  private timesPage(mark: Entry | null = null): Page { this.table(); return new TimesPage({ map: this.map, units: this.s.units, mark, car: this.car, stage: this.stage, driver: this.driver, scores: this.scores, back: this.backHint(), close: () => this.close() }); }
   private table() { if (this.scores.board < 0 && this.board) this.scores.board = this.board(); }
   private get way() { const m = this.map; return m ? distance(m.finish - m.start, this.s.units) : ''; }
   /** first = in front of the first start, else somebody only changes the name */
   private entryPage(first: boolean): Page {
     if (first) this.guard = performance.now() + 500;                                                    // a second, impatient Enter must not open the page of the author
-    return new EntryForm(this.driver, first, [['Car', this.car.name], ['Stage', this.way || 'SS7'], ['Road', 'Wet tarmac']], { save: name => { this.driver = { ...this.driver, name, entered: true }; if (!this.test) saveDriver(this.driver); }, go: () => { if (first) this.on.start(); else this.close(); }, back: () => this.close() }, this.el.dataset.input !== 'touch', this.scores.any ? () => this.scores.remove(this.driver.id) : undefined);
+    return new EntryForm(this.driver, first, [['Car', this.car.name], ['Stage', this.way || 'SS' + this.stage.number], ['Road', 'Wet tarmac']], this.stage.number, { save: name => { this.driver = { ...this.driver, name, entered: true }; if (!this.test) saveDriver(this.driver); }, go: () => { if (first) this.on.start(); else this.close(); }, back: () => this.close() }, this.el.dataset.input !== 'touch', this.scores.any ? () => this.scores.remove(this.driver.id) : undefined);
   }
   private pausePage(s: HudState): Page {
     const list = new List([{ label: 'Continue', run: () => this.on.resume() }, { label: 'Restart stage', run: () => this.on.restart() }, { label: 'Settings', run: () => this.open(this.settingsPage()) }, { label: 'Controls', run: () => this.open(this.plain('controls plate', controlsPage())) }, { label: 'Leave stage', run: () => this.on.menu() }]);
@@ -130,8 +137,8 @@ export class UI {
   /** The time card of this run was open before: somebody comes back from the replay. */
   private known(s: HudState) { const r = s.result, e = this.entry; return !!r && !!e && r.time === e.time && r.topSpeed === e.topSpeed; }
   private finish(s: HudState) {
-    const r = s.result, again = this.known(s); this.due = 0; if (r && !again) { this.entry = { time: r.time, splits: [...r.splits], penalties: r.penalties, topSpeed: r.topSpeed, gearbox: this.s.gearbox, date: Date.now(), name: this.driver.name, help: this.s.steeringHelp }; if (r.driver !== 'computer') addEntry(this.entry, this.car.id); }   // runs of the computer and of tests do not count
-    const c = card(s, this.map, this.s.units, r?.driver === 'computer' ? 'Computer' : this.driver.name, !!this.world, this.car.name); void this.world?.then(() => { const b = this.scores.table, t = r ? cut(r.time) : 0, best = this.scores.best(this.driver.name), tag = this.scores.tag(this.driver.id, this.driver.name); if (!b) return c.world(null); const known = best !== null && best < t, w = standing(b, known ? best : t, tag); c.world(w, known); });
+    const r = s.result, again = this.known(s); this.due = 0; if (r && !again) { this.entry = { time: r.time, splits: [...r.splits], penalties: r.penalties, topSpeed: r.topSpeed, gearbox: this.s.gearbox, date: Date.now(), name: this.driver.name, help: this.s.steeringHelp }; if (r.driver !== 'computer') addEntry(this.entry, this.car.id, this.stage.id); }   // runs of the computer and of tests do not count
+    const c = card(s, this.map, this.s.units, r?.driver === 'computer' ? 'Computer' : this.driver.name, !!this.world, this.car.name, this.stage); void this.world?.then(() => { const b = this.scores.table, t = r ? cut(r.time) : 0, best = this.scores.best(this.driver.name), tag = this.scores.tag(this.driver.id, this.driver.name); if (!b) return c.world(null); const known = best !== null && best < t, w = standing(b, known ? best : t, tag); c.world(w, known); });
     const say = (t: string) => { list.label(2, t); setTimeout(() => list.label(2, 'Copy result'), 1600); };
     const list: List = new List([{ label: 'Drive again', run: () => this.on.restart() }, { label: 'Watch replay', run: () => this.on.replay() }, { label: 'Copy result', run: () => { (navigator.clipboard?.writeText(c.text) ?? Promise.reject()).then(() => say('Copied'), () => say('Not allowed here')); } }, { label: 'Best times', run: () => this.open(this.timesPage(this.entry)) }, { label: 'Main menu', run: () => this.on.menu() }]);
     const page = this.side('finish', null, list, () => this.on.menu(), [c.el]); page.el.classList.toggle('fresh', !again); if (!again) this.guard = performance.now() + 800; this.open(page);   // a hand still on the handbrake must not start the stage again
