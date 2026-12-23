@@ -1,0 +1,6 @@
+// Fewer triangles over the same vertices.   node pipeline/car2/simplify.mjs work_folder
+// Reads simp.json (vertices, jobs: first, count, ratio, error in metres), simp_pos.bin, simp_att.bin (normal, uv), simp_ib.bin; writes simp_out.bin and simp_out.json (count of every job).
+import fs from 'fs'; import { MeshoptSimplifier as M } from 'meshoptimizer/simplifier'; await M.ready;
+const dir = process.argv[2], f = n => { const b = fs.readFileSync(`${dir}/${n}`); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }, { jobs } = JSON.parse(fs.readFileSync(`${dir}/simp.json`, 'utf8')), P = new Float32Array(f('simp_pos.bin')), A = new Float32Array(f('simp_att.bin')), I = new Uint32Array(f('simp_ib.bin')), out = [], counts = [];
+for (const j of jobs) { const ib = I.slice(j.first, j.first + j.count), [r] = M.simplifyWithAttributes(ib, P, 3, A, 5, [.012, .012, .012, .15, .15], null, Math.max(3, Math.floor(j.count * j.ratio / 3) * 3), j.error, ['Sparse', 'ErrorAbsolute', ...(j.prune ? ['Prune'] : [])]); out.push(Buffer.from(r.buffer, r.byteOffset, r.byteLength)); counts.push(r.length); }
+fs.writeFileSync(`${dir}/simp_out.bin`, Buffer.concat(out)); fs.writeFileSync(`${dir}/simp_out.json`, JSON.stringify(counts));

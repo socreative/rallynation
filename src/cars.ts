@@ -15,8 +15,8 @@ export interface CarSpec { id: CarId; name: string; /** one line for the menu */
 
 export const CARS: Record<CarId, CarSpec> = {
   varg: { id: 'varg', name: 'VARG R4', about: 'Five cylinders, pushes from the rear', p: CAR, beat: { order: [0, 1, 3, 4, 2], trim: [1.00, .94, 1.06, .96, 1.04], shake: [[1, .9, .4], [2, .8, 1.9], [.5, .35, 0], [1.5, .25, 2]], overrun: .13 }, files: {} },
-  // body, paint and driver: pipeline/car2/build.py
-  car2: { id: 'car2', name: 'GAUPE', about: 'Four cylinders, more grip and downforce', p: CAR2, beat: { order: [0, 2, 3, 1], trim: [1.00, .97, 1.03, .99], shake: [[2, 1.3, 1.9], [4, .3, .7], [1, .25, .4], [.5, .12, 0]], overrun: .24 }, files: Object.fromEntries(['exterior.pack', 'exterior_base.avif', 'hurt.pack', 'driver_base.avif'].map(f => ['car/' + f, 'car2/' + f])) },
+  // body: "Ozutsu Ronin Rallyecar" by Swiss_Fox (CC BY 4.0), see CREDITS.md and docs/car2.md
+  car2: { id: 'car2', name: 'RONIN RS', about: 'Four cylinders, more grip and downforce', p: CAR2, beat: { order: [0, 2, 3, 1], trim: [1.00, .97, 1.03, .99], shake: [[2, 1.3, 1.9], [4, .3, .7], [1, .25, .4], [.5, .12, 0]], overrun: .24 }, files: Object.fromEntries(['exterior.pack', 'hurt.pack', 'driver_base.avif', ...['base', 'nrm', 'orm', 'emit', ...[0, 1, 2, 3, 4, 5, 6, 7].map(k => 'prt' + k)].map(x => `exterior_${x}.avif`)].map(f => ['car/' + f, 'car2/' + f])) },
 };
 export const CAR_IDS = Object.keys(CARS) as CarId[];
 

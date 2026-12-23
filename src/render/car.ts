@@ -14,13 +14,13 @@ import carCode from './wgsl/car.wgsl?raw';
 export type DrawKind = 'opaque' | 'glass' | 'visor' | 'screen' | 'led' | 'emissive' | 'cutout' | 'mirror' | 'lamp' | 'print';
 export interface Draw { kind: DrawKind; first: number; count: number; hero?: number; lod?: number; name?: string; index?: number; color?: number[]; strength?: number; light?: string }
 interface NodeMeta { name: string; parent: string | null; lo: number[]; size: number[]; pivot?: number[]; axes?: number[][]; draws: Draw[] }
-interface SetMeta { nodes: NodeMeta[]; /** skeleton of the driver: the 4th value of the place of a vertex says which bone moves it */ body?: BodyMeta; morph?: { nodes: string[]; angles: number[]; scale: number; first?: number; count?: number; /** right glove: three more shapes */ grip?: { first: number; count: number } }; /** no light maps: every point is lit by the lobes it faces */ plain?: boolean; prtScale: number[]; indScale?: number[]; fillScale?: number; emitScale?: number; [k: string]: any }
+interface SetMeta { nodes: NodeMeta[]; /** skeleton of the driver: the 4th value of the place of a vertex says which bone moves it */ body?: BodyMeta; morph?: { nodes: string[]; angles: number[]; scale: number; first?: number; count?: number; /** right glove: three more shapes */ grip?: { first: number; count: number } }; /** no light maps: every point is lit by the lobes it faces */ plain?: boolean; /** exterior: brings its own room behind the glass. Seen from outside the cabin is left out and the driver sits there, moved by so much; exhaust: its mouth in car space */ ownCabin?: { driver: number[]; exhaust: number[] }; prtScale: number[]; indScale?: number[]; fillScale?: number; emitScale?: number; [k: string]: any }
 
 export const SETS = ['cabin', 'driver', 'wheel', 'exterior'] as const; export type SetName = typeof SETS[number];
 /** numbers of the nodes: those of the sets, the bones of the driver, the parts of the damaged car (hurt.ts) */
 const NODE_FLOATS = 32, MAX_NODES = 64, BONES = 40, ALL_NODES = 170; export const HURT_NODES = MAX_NODES + BONES;
 
-interface Node { meta: NodeMeta; id: number; rest: Mat4; inv: Mat4; local: Mat4 }
+interface Node { meta: NodeMeta; id: number; rest: Mat4; inv: Mat4; local: Mat4; /** driver and steering wheel */ crew: boolean }
 export interface CarSet { name: string; meta: SetMeta; vb: GPUBuffer; ib: GPUBuffer; group: GPUBindGroup; nodes: Node[]; morph: boolean; uniform: GPUBuffer; /** the same without light maps, for parts that are no longer where these were made */ plain: () => GPUBindGroup; /** vertices of outside and cabin, triangles of the cabin, until the damaged car is made of them */ raw?: Uint8Array; rawIndex?: Uint8Array }
 
 /** What to draw: which sets, which level, only what the driver's eyes can see. */
@@ -30,7 +30,7 @@ export interface CarView { sets: SetName[]; lod: number; hero: boolean; kinds: D
 const LAMP: Record<string, number> = { head: 1, aux: 2, brake: 3, rear: 4, indicator: 5, reverse: 6 };
 export class Car {
   readonly sets = new Map<string, CarSet>(); /** the damaged car, once it is loaded */ hurt: Hurt | null = null; readonly setLayout: GPUBindGroupLayout; readonly code: string; readonly layout: GPUBindGroupLayout; private pipes = new Map<string, GPURenderPipeline>(); private module!: GPUShaderModule; readonly nodeBuf: GPUBuffer; private nodeData = new Float32Array(NODE_FLOATS * (MAX_NODES + BONES)); /** bones of the driver, 3 rows each: what they have done since the straight wheel (DriverBody.bones) */ readonly bones = new Float32Array(BONES * 12); private bonesWas: Float32Array | null = null; private nodes: Node[] = []; private tmp = mat4.create(); private tmp2 = mat4.create();
-  readonly prev = new Map<number, Mat4>(); /** folder of the sets inside the assets */ folder = 'car';
+  readonly prev = new Map<number, Mat4>(); /** folder of the sets inside the assets */ folder = 'car'; /** the driver is seen in the own room of the car (CarView of the outside) */ moved = false; get own() { return this.sets.get('exterior')?.meta.ownCabin; }
   constructor(private gpu: Gpu, private frameLayout: GPUBindGroupLayout, private shared: string) {
     const { sto, tex, uni } = entry; const d = gpu.device;
     this.layout = layoutOf(gpu, 'car', [sto(0), sto(1), tex(2, 'float', 'cube'), tex(3), tex(4, 'depth'), uni(5), tex(6), tex(7), tex(8)]);
@@ -49,7 +49,7 @@ export class Car {
     // light scales, morph table
     const u = new Float32Array(64), uu = new Uint32Array(u.buffer); for (let i = 0; i < 24; i++) { u[i] = m.prtScale?.[i] ?? 1; u[24 + i] = m.indScale?.[i] ?? 1; } u[48] = m.fillScale ?? 0; u[49] = m.emitScale ?? 0; u[51] = m.plain ? 1 : 0;
     if (m.morph) { uu[52] = m.morph.first ?? 0; uu[53] = m.morph.count ?? p.shape('morph_pos')[1]; u[54] = m.morph.scale; uu[55] = m.morph.angles.length; uu[56] = m.morph.grip?.first ?? 0; uu[57] = m.morph.grip?.count ?? 0; }
-    const nodes: Node[] = m.nodes.map(meta => { const a = meta.axes ?? [[1, 0, 0], [0, 1, 0], [0, 0, 1]], c = meta.pivot ?? [0, 0, 0], rest = mat4.create(); for (let k = 0; k < 3; k++) for (let i = 0; i < 3; i++) rest[k * 4 + i] = a[k][i]; rest[12] = c[0]; rest[13] = c[1]; rest[14] = c[2]; return { meta, id: 0, rest, inv: mat4.invert(mat4.create(), rest), local: mat4.create() }; });
+    const nodes: Node[] = m.nodes.map(meta => { const a = meta.axes ?? [[1, 0, 0], [0, 1, 0], [0, 0, 1]], c = meta.pivot ?? [0, 0, 0], rest = mat4.create(); for (let k = 0; k < 3; k++) for (let i = 0; i < 3; i++) rest[k * 4 + i] = a[k][i]; rest[12] = c[0]; rest[13] = c[1]; rest[14] = c[2]; return { meta, id: 0, rest, inv: mat4.invert(mat4.create(), rest), local: mat4.create(), crew: name === 'driver' || name === 'wheel' }; });
     for (const n of nodes) { n.id = this.nodes.length; this.nodes.push(n); if (n.id >= MAX_NODES) throw new Error('too many car nodes'); }
     const uniform = bufferOf(d, u, U.UNIFORM), pad = (x: Uint8Array | null) => bufferOf(d, x ?? new Uint8Array(16), U.STORAGE), views = [base, nrm, orm].map(t => t.createView());
     const bind = (u: GPUBuffer) => d.createBindGroup({ layout: this.setLayout, label: name, entries: [...views.map((resource, binding) => ({ binding, resource })), { binding: 3, resource: prt.createView({ dimension: '2d-array' }) }, { binding: 4, resource: ind.createView({ dimension: '2d-array' }) }, { binding: 5, resource: emit.createView() }, { binding: 6, resource: fill.createView() }, { binding: 7, resource: { buffer: u } }, { binding: 8, resource: { buffer: pad(mp) } }, { binding: 9, resource: { buffer: pad(mn) } }] });
@@ -69,12 +69,12 @@ export class Car {
 
   /** Matrices of all nodes to the graphics card, and the step of each node since the last frame (now -> then) for the anti-aliasing. */
   upload() {
-    const f = this.nodeData; for (const n of this.nodes) {
-      const o = n.id * NODE_FLOATS, parent = n.meta.parent ? this.node(n.meta.parent) : undefined, w = parent && parent !== n ? mat4.mul(this.tmp, parent.local, n.local) : n.local, was = this.prev.get(n.id) ?? mat4.copy(mat4.create(), w), st = mat4.mul(this.tmp2, was, mat4.invRigid(this.tmp2, w));
+    const f = this.nodeData, by = this.moved ? this.own?.driver : undefined; for (const n of this.nodes) {
+      const o = n.id * NODE_FLOATS, parent = n.meta.parent ? this.node(n.meta.parent) : undefined, w = parent && parent !== n ? mat4.mul(this.tmp, parent.local, n.local) : mat4.copy(this.tmp, n.local); if (by && n.crew) for (let k = 0; k < 3; k++) w[12 + k] += by[k]; const was = this.prev.get(n.id) ?? mat4.copy(mat4.create(), w), st = mat4.mul(this.tmp2, was, mat4.invRigid(this.tmp2, w));
       f.set([n.meta.lo[0], n.meta.lo[1], n.meta.lo[2], 0, n.meta.size[0], n.meta.size[1], n.meta.size[2], 0, w[0], w[4], w[8], w[12], w[1], w[5], w[9], w[13], w[2], w[6], w[10], w[14]], o);
       f.set([st[0], st[4], st[8], st[12], st[1], st[5], st[9], st[13], st[2], st[6], st[10], st[14]], o + 20); this.prev.set(n.id, mat4.copy(was, w));
     }
-    const b = this.bones, was = this.bonesWas ?? b; for (let k = 0; k < BONES; k++) { const o = (MAX_NODES + k) * NODE_FLOATS + 8; f.set(b.subarray(k * 12, k * 12 + 12), o); f.set(was.subarray(k * 12, k * 12 + 12), o + 12); } (this.bonesWas ??= new Float32Array(b.length)).set(b); this.gpu.queue.writeBuffer(this.nodeBuf, 0, f);
+    let b = this.bones; if (by) { b = b.slice(); for (let k = 0; k < BONES; k++) for (let j = 0; j < 3; j++) b[k * 12 + j * 4 + 3] += by[j]; } const was = this.bonesWas ?? b; for (let k = 0; k < BONES; k++) { const o = (MAX_NODES + k) * NODE_FLOATS + 8; f.set(b.subarray(k * 12, k * 12 + 12), o); f.set(was.subarray(k * 12, k * 12 + 12), o + 12); } (this.bonesWas ??= new Float32Array(b.length)).set(b); this.gpu.queue.writeBuffer(this.nodeBuf, 0, f);
   }
 
   pipe(kind: string, formats: GPUTextureFormat[], o: { depthOnly?: boolean; blend?: boolean; frontFace?: GPUFrontFace }) {

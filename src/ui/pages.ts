@@ -77,8 +77,9 @@ export function controlsPage(): HTMLElement {
 }
 
 // ------------------------------------------------------------------ credits
-const CREDITS: [string, string | (() => Node)][] = [['Original game', () => h('span', '', authorLink(), ' (code MIT, art CC BY 4.0). Changed here: a second car.')], ['Film and game', 'Made with Claude: first a short film in Blender, then the same stage for the browser.'], ['Surfaces and sky', 'Scans from Poly Haven, public domain (CC0). Thank you.'],
-  ['Everything else', 'Car, driver, road, forest, rain and sound were drawn, modelled or computed for this stage.'], ['Not real', 'VARG R4, GAUPE, KESTREL, NORDLYS, HALDEN, ISBRE, FJELLRADIO and the Trollvei stage are invented.']];
+const CAR2_PAGE = 'https://sketchfab.com/3d-models/ozutsu-ronin-rallyecar-582cbda0558d47c19695d0bfeafb96dd', link = (text: string, href: string) => { const a = h('a', '', text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; a.style.color = 'inherit'; return a; };
+const CREDITS: [string, string | (() => Node)][] = [['Original game', () => h('span', '', authorLink(), ' (code MIT, art CC BY 4.0). Changed here: a second car.')], ['Second car', () => h('span', '', link('Ozutsu Ronin Rallyecar', CAR2_PAGE), ' by Swiss_Fox, ', link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'), ', changed for this game.')], ['Film and game', 'Made with Claude: first a short film in Blender, then the same stage for the browser.'], ['Surfaces and sky', 'Scans from Poly Haven, public domain (CC0). Thank you.'],
+  ['Everything else', 'First car, driver, road, forest, rain and sound were drawn, modelled or computed for this stage.'], ['Not real', 'VARG R4, RONIN RS, SHINJI, KESTREL, NORDLYS, HALDEN, ISBRE, FJELLRADIO and Trollvei are invented.']];
 export function creditsPage(): HTMLElement { const l = h('dl'); for (const [who, what] of CREDITS) l.append(h('dt', '', who), h('dd', '', typeof what === 'string' ? what : what())); return h('div', 'body', h('header', '', h('h2', '', 'Credits')), l); }
 
 // ------------------------------------------------------------------ paper: the time card

@@ -13,7 +13,7 @@
 | [rain.md](rain.md) | Water on the windscreen, wiper, drops on the other windows, rings in the puddles |
 | [car_inside.md](car_inside.md) | Cabin, driver, steering wheel: how the film's scene became shapes, materials and light of the game |
 | [car_outside.md](car_outside.md), [outside.md](outside.md), [fx.md](fx.md) | The car from outside: its shape and materials; shade, lamps, tracks, cameras; spray, mud, smoke |
-| [car2.md](car2.md) | The second car: how it is made out of the first one |
+| [car2.md](car2.md) | The second car: how it is made out of a model by Swiss_Fox |
 | [film.md](film.md) | The last step of every picture: lens, exposure, halation, film curve, grain, motion blur of the cabin |
 | [audio.md](audio.md) | The synthesiser |
 | [sounds.md](sounds.md) | Whose recordings the crashes are made of |

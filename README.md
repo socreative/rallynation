@@ -99,7 +99,7 @@ A laptop with two graphics units may give the browser the slow one. If the pictu
 | `src/ui` | menu, instruments, time card; `author.ts` = name and links of the author |
 | `src/world` | the road as numbers |
 | `functions` | the board of times (Cloudflare Pages) |
-| `pipeline` | turns the film scene into `public/assets`; `car2/` makes the second car out of the first |
+| `pipeline` | turns the film scene into `public/assets`; `car2/` makes the second car out of a downloaded model |
 | `test` | one small page per part: `/test/road.html`, `/test/rain.html`, …; without a browser `node test/physics.test.ts`, `track.test.ts`, `scores.test.ts`, `pace.test.ts` (sharpness), `body.test.ts` (the driver's right hand) |
 | `tools` | pictures, measurements, a robot that plays, the check before a release |
 

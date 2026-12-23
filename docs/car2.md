@@ -1,24 +1,25 @@
 # The second car
 
-The GAUPE is made out of the VARG R4 by one script, without Blender and without new light maps:
+The body of the RONIN RS is the model [Ozutsu Ronin Rallyecar](https://sketchfab.com/3d-models/ozutsu-ronin-rallyecar-582cbda0558d47c19695d0bfeafb96dd) by [Swiss_Fox](https://sketchfab.com/Swiss_Fox), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The licence asks for the name of the author: it stands in `CREDITS.md` and on the page Credits of the game, and must stay there. The model itself is not in this repository. Download it from that page as GLB, then:
 
-    python3 pipeline/car2/build.py
+    sh pipeline/car2/build.sh ozutsu_ronin_rallyecar.glb
 
-It needs numpy, scipy, Pillow with AVIF, node, and the condensed letters of macOS (another font works, the words look different). It takes about 25 seconds and writes `public/assets/car2/`, 6.8 MB:
+It needs Blender 5, numpy, scipy, Pillow with AVIF and node, takes about ten minutes and writes `public/assets/car2/`, 9 MB. `files` in `src/cars.ts` tells the loader which file of the first car each one replaces. A visitor downloads only the files of the chosen car.
 
-| file | takes the place of | content |
-|---|---|---|
-| `exterior.pack` | `car/exterior.pack` | the body in another shape, 1,760 new triangles |
-| `exterior_base.avif` | `car/exterior_base.avif` | another paint |
-| `hurt.pack` | `car/hurt.pack` | the damaged car, with the new parts |
-| `driver_base.avif` | `car/driver_base.avif` | helmet and suit in the colours of the car |
+| step | what it does |
+|---|---|
+| `shape.py` | turns the model into car space, fits it to the wheels of the physics (length .84, width .88, height .89) and sorts it: nodes, lamps, panes, parts that can be torn off. Mud flaps are new |
+| `unwrap.py` | a texture layout in which no point is used twice. Good islands of the model stay, folded ones are unwrapped again |
+| `pack.py` | puts 5,350 islands into one atlas, 600 texels per metre on the paint |
+| `light.py` | light from the 24 directions for every texel, as for the first car |
+| `paint.py` | colours, roughness, metal; black becomes graphite, dirt from the road on top |
+| `mesh.py` | `exterior.pack` with a light version for the distance, `hurt.pack` for the damage |
+| `driver.py` | suit and helmet in blue |
 
-`files` in `src/cars.ts` says so to the loader. A visitor downloads only the files of the chosen car; the other ones stay in the store of the browser.
+* **Two rooms**: from the seat the driver looks out of the cabin of the first car, over the bonnet of this one. Seen from outside the car has its own seats, cage and dashboard, and the driver sits in them a little lower (`ownCabin` in the meta of `exterior.pack`, read by `src/render/car.ts` and `cabin.ts`). So the shape is free, only the bonnet must suit the view.
+* **Bodywork seen from the seat** has `hero: 1`: bonnet, mirrors and what lies ahead of the windscreen. The rest would stand inside the cabin.
+* **Must stay**: wheelbase, track, radius of the wheels and the box for collisions. Rain, dust, dents and sound have these numbers written into them.
+* **Damage**: bumpers, bonnet, wing, mirrors, lamps and panes come off. Lamp pod, roof scoop and skirts are parts of the first car only. The engine under the bonnet is the one of the model.
+* **Shared with the first car**: cockpit, box for collisions, the places where the lamps shine from.
 
-* **Shape**: `field()` moves every point, so nothing tears. Normals follow it. Round nose, lamps and arches that rise to the outside, longer roof with a steep tail, a line under the windows that climbs.
-* **The windscreen must not move** (`test/cars.test.ts`): cabin, driver, rain and wiper are those of the first car.
-* **New parts**: double wing, splitter with fins, skirts, diffuser. Each flat face takes one texel of the atlas with its colour that looks the same way, so it has a light that fits. They belong to the bumpers, the spoiler and the skirts of the damage model.
-* **Paint**: the clear coat in `exterior_orm` tells what is paint and how dirty it is. Name, number and colours stand at the top of the script, the pictures in `sideview()`, `topview()`, `frontview()` and `backview()`.
-* **Still shared**: cockpit, wheels, box for collisions, the places where lamps shine from. The atlas has the old bumps, so the edge of an old sticker can be felt under the new paint at a flat angle.
-
-`/test/car_out.html?dir=...` shows a folder with all files of a car; link those of `car` and `car2` into one folder that ends with `_wip`.
+`/test/car_out.html?dir=...` shows a folder with all files of a car; link those of `car` and `car2` into one folder that ends with `_wip`. In the game: `?drive=car2&s=300&out=40&dist=5&up=1.3`, with a crash `&dmg=front:14`.
