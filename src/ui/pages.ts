@@ -9,6 +9,7 @@ import { clock, delta, distance, speed, type Units } from './format';
 import type { Place, StageMap } from './map';
 import { paper } from './paper';
 import { asText } from './results';
+import { isHandheld } from './device';
 import { driveHints } from './hud';
 import { sign } from './sign';
 import { count, type Standing } from './times';
@@ -30,14 +31,14 @@ export function titleSign(): HTMLElement { const e = h('div', 'titlesign'); e.ap
 function still(): HTMLElement { const e = h('div', 'still'), img = new Image(); img.alt = ''; img.onload = () => { e.append(img); requestAnimationFrame(() => e.classList.add('on')); }; img.src = 'assets/ui/still.avif'; return e; }
 
 // ------------------------------------------------------------------ loading
-export interface LoadPage { el: HTMLElement; set(progress: number, step: string, detail?: string): void; /** `there` = the road was known before the page came: it has its bends at once */ setMap(m: StageMap, there?: boolean): void; tick(): void }
+export interface LoadPage { el: HTMLElement; set(progress: number, step: string, detail?: string): void; /** `there` = the road was known before the page came: it has its bends at once */ setMap(m: StageMap, there?: boolean): void; tick(): void; /** the browser waits for a key before it lets anything be heard */ silent(on: boolean): void }
 
 const MAP_W = 1440, MAP_H = 560, EDGE = 30, PTS = 320;
 
 export function loadPage(stage: StageSpec): LoadPage {
-  const step = new Txt(), detail = new Txt(), pct = new Txt(), name = h('b', 'step'), more = h('span', 'detail'), num = h('b', 'pct'), box = h('div', 'bigmap'); name.append(step.node); more.append(detail.node); num.append(pct.node, h('small', '', '%'));
+  const step = new Txt(), detail = new Txt(), pct = new Txt(), name = h('b', 'step'), more = h('span', 'detail'), num = h('b', 'pct'), box = h('div', 'bigmap'), unheard = h('p', 'unheard', isHandheld() ? 'Tap for sound' : 'Press any key for sound'); name.append(step.node); more.append(detail.node); num.append(pct.node, h('small', '', '%'));
   const el = h('section', 'load', still(), h('header', '', titleSign(), p('sub', stageLine(stage))), box, h('div', 'state', num, h('div', '', name, more)),
-    h('footer', 'hints', ...driveHints()));
+    h('footer', 'hints', ...driveHints()), unheard);
   // the drawing: a straight road until the stage is known, then it bends into the real one
   const svg = markup(`<svg viewBox="0 0 ${MAP_W} ${MAP_H}" style="width:${rem(MAP_W)};height:${rem(MAP_H)}"><path class="case"/><path class="out"/><path class="road"/><path class="done"/><g class="marks"></g><g class="head"><circle class="ring" r="10"/><circle r="10"/></g></svg>`); box.append(svg);
   const [edge, out, road, done] = ['case', 'out', 'road', 'done'].map(c => svg.querySelector<SVGPathElement>('.' + c)!), marks = svg.querySelector<SVGGElement>('.marks')!, head = svg.querySelector<SVGGElement>('.head')!, pos: Place = { x: 0, y: 0, a: 0 };
@@ -50,6 +51,7 @@ export function loadPage(stage: StageSpec): LoadPage {
   shape();
   return {
     el,
+    silent(on) { unheard.classList.toggle('on', on); },
     set(f, s, more) { target = Math.max(target, Math.min(1, f)); if (s) step.set(s); if (more !== undefined) detail.set(more); },
     setMap(m, there) {
       map = m; if (there) curve = 1; end = Math.round(m.finish / m.length * (PTS - 1)); scale = (MAP_W - 2 * EDGE) / m.w; oy = (MAP_H - m.h * scale) / 2; const n = (v: number) => v.toFixed(1); let t = '';
@@ -81,7 +83,7 @@ export function controlsPage(): HTMLElement {
 
 // ------------------------------------------------------------------ credits
 const CAR2_PAGE = 'https://sketchfab.com/3d-models/ozutsu-ronin-rallyecar-582cbda0558d47c19695d0bfeafb96dd', link = (text: string, href: string) => { const a = h('a', '', text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; a.style.color = 'inherit'; return a; };
-const CREDITS: [string, string | (() => Node)][] = [['Original game', () => h('span', '', 'Trollvei 84 by ', authorLink(), ' (code MIT, art CC BY 4.0), changed here.')], ['Second car', () => h('span', '', link('Ozutsu Ronin Rallyecar', CAR2_PAGE), ' by Swiss_Fox, ', link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'), ', changed for this game.')], ['Film and game', 'Made with Claude: first a short film in Blender, then the same stage for the browser.'], ['Surfaces and sky', 'Scans from Poly Haven, public domain (CC0). Thank you.'],
+const CREDITS: [string, string | (() => Node)][] = [['Original game', () => h('span', '', 'Trollvei 84 by ', authorLink(), ' (code MIT, art CC BY 4.0), changed here.')], ['Music', '"Rainy Onboard", made with Suno for this game.'], ['Second car', () => h('span', '', link('Ozutsu Ronin Rallyecar', CAR2_PAGE), ' by Swiss_Fox, ', link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'), ', changed for this game.')], ['Film and game', 'Made with Claude: first a short film in Blender, then the same stage for the browser.'], ['Surfaces and sky', 'Scans from Poly Haven, public domain (CC0). Thank you.'],
   ['Everything else', 'First car, driver, road, forest, rain and sound were drawn, modelled or computed for this stage.'], ['Not real', 'VARG R4, RONIN RS, SHINJI, KESTREL, NORDLYS, HALDEN, ISBRE, FJELLRADIO and Trollvei are invented.']];
 export function creditsPage(): HTMLElement { const l = h('dl'); for (const [who, what] of CREDITS) l.append(h('dt', '', who), h('dd', '', typeof what === 'string' ? what : what())); return h('div', 'body', h('header', '', h('h2', '', 'Credits')), l); }
 

@@ -27,7 +27,7 @@ It began as a film: 45 seconds, modelled in Blender by scripts and rendered with
 
 ## Licence
 
-Code: [MIT](LICENSE). Models, textures, sound data and pictures: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Scans of bark, stone and forest floor and the sky come from [Poly Haven](https://polyhaven.com) and are free for everybody (CC0): thank you! Everything that comes from others is listed in [CREDITS.md](CREDITS.md).
+Code: [MIT](LICENSE). Models, textures, sound data and pictures: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The music of the menu was made with Suno and is not part of that. Scans of bark, stone and forest floor and the sky come from [Poly Haven](https://polyhaven.com) and are free for everybody (CC0): thank you! Everything that comes from others is listed in [CREDITS.md](CREDITS.md).
 VARG, KESTREL, NORDLYS and all other brands on the car, the names on its windows and the road itself are invented.
 
 ## What to expect

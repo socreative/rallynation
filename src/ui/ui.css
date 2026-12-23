@@ -85,6 +85,8 @@
 .detail { font-size: .2rem; color: var(--dim); }
 .detail:empty { display: none; }
 .load > .hints { right: .7rem; top: .99rem; }
+.unheard { position: absolute; z-index: 2; right: .7rem; bottom: .74rem; font-size: .24rem; line-height: .36rem; opacity: 0; transition: opacity .4s; }
+.unheard.on { opacity: 1; }
 
 /* ---------------------------------------------------------------- pages */
 .ui::before { content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity .3s; background: linear-gradient(90deg, rgba(8, 11, 10, .88), rgba(8, 11, 10, .62) 26%, rgba(8, 11, 10, 0) 60%); }
@@ -152,6 +154,9 @@
 .group::before { content: ''; position: absolute; left: 0; right: 0; top: .12rem; height: .11rem; border: var(--hair) solid var(--faint); border-bottom: 0; }
 .group h3 { position: absolute; left: .16rem; top: 0; padding: 0 .1rem; font-size: .2rem; line-height: .24rem; font-weight: 500; color: var(--dim); background: var(--plate); }
 .row { scroll-margin: .5rem; display: grid; grid-template-columns: 3.1rem 1fr; align-items: center; height: .45rem; padding: 0 .1rem 0 .26rem; }
+/* fourteen rows, all of them without scrolling in a window of 16 : 9 */
+.settings .row { height: .42rem; }
+.settings .group { margin-bottom: .18rem; }
 .row.sel { background: var(--sign); color: var(--ink); }
 .control { display: grid; grid-template-columns: .5rem 1fr .5rem 1.1rem; align-items: center; }
 .control .value { text-align: center; }

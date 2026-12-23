@@ -37,6 +37,7 @@ export const ROWS: Row[] = [
   choice('units', 'Units', [['km/h', 'km/h'], ['mph', 'mph']], 'Speed and distance.'),
   choice('hud', 'Instruments', [[true, 'On'], [false, 'Off']], 'Off: only the car, the road and the time at the finish.'),
   scale('volume', 'Volume', 0, 1, .1, percent, 'Everything you hear.', 'Sound'),
+  scale('musicVolume', 'Music', 0, 1, .1, percent, 'While loading and in the menu.'),
   scale('engineVolume', 'Engine', 0, 1, .1, percent, 'Engine, turbo, gearbox.'),
   scale('effectsVolume', 'Road and rain', 0, 1, .1, percent, 'Tyres, stones, water, wiper.'),
 ];

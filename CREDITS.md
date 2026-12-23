@@ -8,6 +8,10 @@ All brands, names, number plates and places are invented; if one of them exists,
 The body of the second car (`public/assets/car2`) is [Ozutsu Ronin Rallyecar](https://sketchfab.com/3d-models/ozutsu-ronin-rallyecar-582cbda0558d47c19695d0bfeafb96dd) by [Swiss_Fox](https://sketchfab.com/Swiss_Fox) on Sketchfab, licence [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Thank you!
 Changed for this game: scaled to other wheels, new texture layout, light maps, darker colours made lighter, dirt, mud flaps, fewer triangles in the wheels and in the distance, parts that can break. How: [docs/car2.md](docs/car2.md).
 
+## Music: Suno
+
+"Rainy Onboard" (`public/assets/music`), behind the loading page and the menu, was made with [Suno](https://suno.com) for this game and cut so that it goes round. It is not under the licence of the other assets.
+
 ## Scans and sky: Poly Haven
 
 From [Poly Haven](https://polyhaven.com), public domain ([CC0](https://polyhaven.com/license)). Every page names the people who made the scan. Thank you!
@@ -48,4 +52,4 @@ Written for this game, but not invented for it: GGX reflection, ambient cubes, p
 ## Licence of what is ours
 
 Code (`src`, `pipeline`, `test`, `tools`, `functions`): MIT, see [LICENSE](LICENSE). Scripts that use Blender's Python interface (`bpy`) may also be used under the [GNU GPL](https://www.gnu.org/licenses/gpl-3.0.html), version 3 or later.
-Everything in `public/assets` (the second car: see above), the pictures in `docs/` and the film: [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Name "Trollvei 84 by @matthewabides" and link to this repository.
+Everything in `public/assets` (the second car and the music: see above), the pictures in `docs/` and the film: [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Name "Trollvei 84 by @matthewabides" and link to this repository.

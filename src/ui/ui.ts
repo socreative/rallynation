@@ -47,7 +47,7 @@ export class UI {
   readonly el = h('div', 'ui');
   /** Who made it, on every page (author.ts: badge). */
   private made: HTMLAnchorElement | null = AUTHOR.badge ? madeBy() : null;
-  private hud = new Hud(); private load: LoadPage; private pages: Page[] = []; private s: Settings; private phase: Phase | '' = ''; private isReady = false; private dead = false; private map: StageMap | null = null; private raf = 0;
+  private hud = new Hud(); private load: LoadPage; private pages: Page[] = []; private s: Settings; private phase: Phase | '' = ''; private isReady = false; private dead = false; private quiet = false; private map: StageMap | null = null; private raf = 0;
   private gpu: string | null = null; private entry: Entry | null = null;                              // name of a slow graphics card; the last run, as it stands in the list of best times
   private mine = new Set<string>(); private held = new Set<Nav>(); private repeatAt = 0; private guard = 0; private moved = 0; private cursor = true; private due = 0; private driver: Driver = loadDriver(); private test: boolean; private car: CarSpec; private stage: StageSpec; private scores: Scores; private world: Promise<unknown> | null = null;
   /** Number of the physics and the stage, fingerprint() of src/game/record.ts: which table of the world belongs to this game. Asked for when the table is needed for the first time. */
@@ -72,6 +72,8 @@ export class UI {
   slowGpu(name: string) { if (this.gpu !== null) return; this.gpu = name; const p = this.pages[0]; if (p && (p.name === 'menu' || p.name === 'pause')) p.el.append(slowGpuNote(name)); }
   /** progress 0…1, step = what is being loaded or built, for example "Trees"; detail = a second line, for example "48 of 190 MB" */
   loading(progress: number, step: string, detail?: string) { this.load.set(progress, step, detail); }
+  /** The browser waits for a key or a click before it lets anything be heard: the loading page says so. */
+  silent(on: boolean) { this.quiet = on; this.load.silent(on); }
   /** Another car or stage is chosen; it need not be loaded yet. best = the best time with it, missing = that of the running game (hud.best). For another stage setTrack() and board have to follow. */
   choose(car: CarSpec, stage: StageSpec, best?: number | null) {
     const other = car !== this.car || stage !== this.stage; if (stage !== this.stage) this.map = null; this.car = car; this.stage = stage; this.best = best; if (other) { this.scores.leave(); this.board = null; this.world = this.entry = null; } this.refresh?.();
@@ -81,7 +83,7 @@ export class UI {
   /** One line in the menu that something did not work. */
   say(text: string) { this.notice = text; this.refresh?.(); }
   /** Something has to be loaded before the start: the loading page comes back until ready() or back(). */
-  again() { this.shut(); this.phase = ''; this.load.el.remove(); this.load = loadPage(this.stage); if (this.map) this.load.setMap(this.map, true); this.hud.el.after(this.load.el); this.notice = ''; this.show('loading'); if (this.isReady) { this.isReady = false; this.tick(); } }
+  again() { this.shut(); this.phase = ''; this.load.el.remove(); this.load = loadPage(this.stage); this.load.silent(this.quiet); if (this.map) this.load.setMap(this.map, true); this.hud.el.after(this.load.el); this.notice = ''; this.show('loading'); if (this.isReady) { this.isReady = false; this.tick(); } }
   /** It did not come: back to the menu, which says why. */
   back(why: string) { this.notice = why; this.isReady = true; }
   /** Everything is there: the loading screen goes away with the next update(). */

@@ -59,6 +59,7 @@ export class App {
 
   private async load() {
     const p = this.p, loading = new Loading((x, step, detail) => this.ui?.loading(x, step, detail), () => this.files.note, () => this.files.online); this.times = loading.times; if (!navigator.gpu) throw new Unsupported('This browser has no WebGPU.'); const gpu = this.gpu = await initGpu(r => this.lost(r)); this.files.onProgress = loading.arrived; await this.files.init(needs(this.loaded)); const loader = this.view(this.loaded);
+    if (p.audio) { this.sound.settings(this.settings); for (const e of ['keydown', 'pointerdown', 'touchend']) addEventListener(e, () => this.sound.unlock(), true); if (p.film === null && p.s === null && !p.auto && !p.keys) void this.sound.open(loader, on => this.ui?.silent(on)); }
     const track = this.track = await loading.run('Stage', 2, async () => { const [a, b] = await Promise.all([loader.pack('stage/track.pack'), loader.pack('stage/run.pack')]); return Track.from(a, b); }); this.changes.show(track);
     const S = this.scene = new Scene(gpu, this.canvas, track, p, { w: p.w, h: p.h }); if (p.car) S.R.car.car.folder = p.car; S.R.car.top = this.spec.p.top; S.R.back = this.stage.back; this.sound.engine(this.spec.beat); this.hear(); this.stats = new Stats(S.R, this.pace); this.hooks();
     await Promise.all([S.load(loader, loading, p.no), p.audio ? loading.tryRun('Sound', 1, () => this.sound.load(loader)) : null]);
@@ -140,7 +141,7 @@ export class App {
   private begin() {
     const p = this.p, G = this.game; if (this.dead) return;
     if (G) {
-      G.input.attach(window, this.canvas); const unlock = () => this.sound.unlock(); for (const e of ['keydown', 'pointerdown', 'touchend']) addEventListener(e, unlock, true); if (p.test) unlock();
+      G.input.attach(window, this.canvas); if (p.test) this.sound.unlock();
       addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !this.ui?.modal) this.fullscreen(); }); document.addEventListener('visibilitychange', () => { this.sound.hide(document.hidden); this.pace.fresh(); this.last = 0; this.keepAwake(); }); addEventListener('blur', () => { if (!this.p.test && !G.input.analogSteer && !G.input.analogPedals) this.game?.pause(); }); addEventListener('pointermove', () => { this.idleMouse = 0; });
       if (p.auto) G.demo(p.s ?? undefined); else if (p.s !== null) { G.demo(p.s); G.auto = false; this.stand(p.s); if (p.dmg) G.strike(p.dmg); } else if (p.keys) G.start(); if (p.keys) this.robot = new Robot(p.keys); this.ui?.ready(); this.damaged = this.bend(this.view(this.loaded));
     }

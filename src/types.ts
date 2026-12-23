@@ -111,12 +111,14 @@ export interface Settings {
   units: 'km/h' | 'mph';
   hud: boolean;
   volume: number;
+  /** loading page and menu */
+  musicVolume: number;
   engineVolume: number;
   effectsVolume: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  quality: 'high', maxPixels: 2560, motionBlur: 1, grain: 1, fov: 66, cameraShake: 1, gearbox: 'auto', steeringHelp: .5, units: 'km/h', hud: true, volume: .8, engineVolume: 1, effectsVolume: 1,
+  quality: 'high', maxPixels: 2560, motionBlur: 1, grain: 1, fov: 66, cameraShake: 1, gearbox: 'auto', steeringHelp: .5, units: 'km/h', hud: true, volume: .8, musicVolume: .7, engineVolume: 1, effectsVolume: 1,
 };
 
 /** Times of a run, seconds. */

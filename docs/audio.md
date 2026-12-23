@@ -12,10 +12,24 @@ The sound of the film, made live: a turbocharged five-cylinder engine heard from
 | `src/audio/road.ts` | everything else: tyres, water, stones, suspension, wind, rain, wiper, scraping, forest |
 | `src/audio/crash.ts` | crashes: what is heard and when: blows, glass, parts that fall, what hangs loose afterwards |
 | `src/audio/clips.ts` | reads the recordings of the crashes and plays them |
+| `src/audio/music.ts` | music of the loading page and the menu, with an audio context of its own |
 | `src/audio/space.ts` | the car heard from outside: travel time, distance, direction, echo of the wood |
 | `src/audio/dsp.ts`, `simd.ts`, `kit.ts` | filters, convolution, noise loops, limiter; fast inner loop in WebAssembly; reading of the data |
 | `public/assets/audio/crash.pack` | 2.0 MB: the recordings of the crashes, one Opus file, made by `pipeline/audio/clips.py` |
+| `public/assets/music/menu.ogg` | 2.4 MB: the music, Opus, made by `pipeline/audio/music.py` |
 | `public/assets/audio/audio.pack` | 1.7 MB: impulse responses, short sounds, spectra of the noises, balance of the film's mix |
+
+## Music
+
+"Rainy Onboard" came out of Suno as an MP3 of 157 s, 133.4 to 135.1 beats a minute. It is heard while the game loads and in the menu, fades out in a second when the countdown begins and goes on where it was when the player comes back. The settings have a row for it.
+
+* **The round.** The introduction (0 to 14.071 s) is played once, then 72 bars go round without end, up to 142.905 s. Both places are the same step of the drums in front of a drop. The tempo creeps, so they were found on the grid of the drums and not by counting; they lie within 2 ms of it. `LOOP` in `music.ts` and `FROM`, `TO` in `music.py` belong together.
+* **Browsers allow sound only after a key or a click.** Until then the loading page says "Press any key for sound". Everything is decoded by that time, so the music begins with the key.
+* **Loudness.** -14.7 LUFS as recorded, about -19 with the settings as they come. Rain and engine behind the menu step back from .4 to .25 while it plays.
+* **Memory.** Decoded it takes 55 MB. They are given back a second and a half after the start of a drive.
+* Pages with `auto`, `s`, `keys` or `film` in the address, and those with `audio=0`, have none.
+
+`node test/music.test.ts` plays all of it through with a pretended browser. Another piece: change the two places and run `python3 -I pipeline/audio/music.py FILE.mp3`.
 
 ## Use
 
