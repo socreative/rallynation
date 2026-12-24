@@ -33,11 +33,12 @@ sound(game.car, game.events); ui.update(game.hud, game.playRate);
 
 ## Cars
 
-`src/cars.ts` lists the cars: numbers (`CAR`, `CAR2` in `params.ts`), name, cylinders for the sound. `new Game(track, null, settings, CARS.car2)` drives another one; without the last argument it is the VARG R4. Choosing a car in the menu starts the page again, `?drive=car2` does it for one visit.
+`src/cars.ts` lists the cars: numbers (`CAR`, `CAR2` … `CAR5` in `params.ts`), name, cylinders for the sound. `new Game(track, null, settings, CARS.car2)` drives another one; without the last argument it is the VARG R4. Choosing a car in the menu starts the page again, `?drive=car2` does it for one visit.
 
 * Every car has a fingerprint of its own (`fingerprint(track, CARS.car2.p)`), and with it its own table, ghost and list of times. The record of a run needs no name of a car: `carOf()` finds it by that number.
 * **The VARG must stay at 28227** (`test/cars.test.ts`). Any change of its numbers empties its table of the world.
-* The RONIN RS (`car2`) has its own body ([car2.md](car2.md)) on the wheels of the first car. Wheelbase, track, tyres and the box for collisions must stay the same: rain, dust, dents, sound and shaders have these numbers written into them.
+* MERLIN RS (`car3`, rear wheels driven), KAZE GT (`car4`, all four) and LUTIN 16 (`car5`, front wheels) have `frontShare` 0, .40 and 1. The computer drives them with the same rules, with one more for the front-wheel drive: when it runs wide under power, he lifts (`WIDE` in `ai.ts`).
+* The other cars have bodies of their own ([car2.md](car2.md), [cars.md](cars.md)) on the wheels of the first car. Wheelbase, track, tyres and the box for collisions must stay the same: rain, dust, dents, sound and shaders have these numbers written into them.
 * `liftFront` and `liftRear` are positive when the air presses the car onto the road.
 
 ## Hands and feet

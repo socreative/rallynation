@@ -10,6 +10,7 @@
 import { GAME } from '../name';
 import './typeface.css';
 import './ui.css';
+import { isFree, PRIZES } from '../career/prize';
 import { CARS, type CarId, type CarSpec } from '../cars';
 import type { Day, Sky } from '../game/day';
 import { isDry, LOOKS, looksOf } from '../game/stage';
@@ -164,8 +165,9 @@ export class UI {
   }
   /** One line per car. Another one is loaded at once and has a table of its own; the menu says how far it is. */
   private carPage(): Page {
-    const all = Object.values(CARS), list = new List(all.map(c => ({ label: c.name, note: c === this.car ? 'chosen' : '', run: () => { if (c === this.car) this.close(); else { this.notice = ''; this.on.car?.(c.id); this.close(); } } })));
-    list.index = Math.max(0, all.indexOf(this.car)); return this.side('cars', h('header', '', h('h1', '', 'Car'), ...all.map(c => h('p', '', `${c.name}: ${c.about}`))), list, () => this.close());
+    const all = Object.values(CARS), about = h('p'), how = h('p'), list = new List(all.map(c => ({ label: c.name, note: c === this.car ? 'chosen' : isFree(c.id) ? '' : 'to be won', run: () => { if (c === this.car) this.close(); else if (isFree(c.id)) { this.notice = ''; this.on.car?.(c.id); this.close(); } } })));
+    list.moved = i => { const c = all[i]; about.textContent = c.about; how.textContent = isFree(c.id) ? '\u00a0' : PRIZES[c.id]!; };
+    list.index = Math.max(0, all.indexOf(this.car)); return this.side('cars', h('header', '', h('h1', '', 'Car'), about, how), list, () => this.close());
   }
   private timesPage(mark: Entry | null = null): Page { this.table(); return new TimesPage({ map: this.map, units: this.s.units, mark, car: this.car, stage: this.stage, dry: this.dry, driver: this.driver, scores: this.scores, back: this.backHint(), close: () => this.close() }); }
   private table() { if (this.scores.board < 0 && this.board) this.scores.board = this.board(); }

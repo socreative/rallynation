@@ -8,6 +8,20 @@ All brands, names, number plates and places are invented; if one of them exists,
 The body of the second car (`public/assets/car2`) is [Ozutsu Ronin Rallyecar](https://sketchfab.com/3d-models/ozutsu-ronin-rallyecar-582cbda0558d47c19695d0bfeafb96dd) by [Swiss_Fox](https://sketchfab.com/Swiss_Fox) on Sketchfab, licence [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Thank you!
 Changed for this game: scaled to other wheels, new texture layout, light maps, darker colours made lighter, dirt, mud flaps, fewer triangles in the wheels and in the distance, parts that can break. How: [docs/car2.md](docs/car2.md).
 
+## Third car: TheTallOne
+
+The body of the MERLIN RS (`public/assets/car3`) is [Ford Sierra Cosworth RS500](https://sketchfab.com/3d-models/ford-sierra-cosworth-rs500-4ce93fca01c2461fa27a6dcab7b01aaf) by [TheTallOne](https://sketchfab.com/TheTallOne) on Sketchfab, licence [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Thank you!
+Changed for this game: badges, number plates and lettering of the maker removed, own colours and stickers, scaled to other wheels, new texture layout, light maps, roll cage, driving lamps, mud flaps, parts that can break. The makers of the real cars have nothing to do with this game. How: [docs/cars.md](docs/cars.md).
+
+## Fourth car: Mac CGI
+
+The body of the KAZE GT (`public/assets/car4`) is [Subaru Impreza WRX 1996](https://sketchfab.com/3d-models/subaru-impreza-wrx-1996-0f780b0178e94ab294be62e5bd2fc07e) by [Mac CGI](https://sketchfab.com/MACCGI) on Sketchfab, licence [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Its seats and dashboard are those of the third car, by TheTallOne. Thank you!
+
+## Fifth car: la_freizz
+
+The body of the LUTIN 16 (`public/assets/car5`) is [Peugeot 205 Gti](https://sketchfab.com/3d-models/peugeot-205-gti-b52c8e5e8070463ab1485039246f527c) by [la_freizz](https://sketchfab.com/la_freizz) on Sketchfab, licence [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Thank you!
+Both were changed in the same way as the third car, and thinned out.
+
 ## Music: Suno
 
 "Rainy Onboard" (`public/assets/music`), behind the loading page and the menu, was made with [Suno](https://suno.com) for this game and cut so that it goes round. It is not under the licence of the other assets.
@@ -52,4 +66,4 @@ Written for this game, but not invented for it: GGX reflection, ambient cubes, p
 ## Licence of what is ours
 
 Code (`src`, `pipeline`, `test`, `tools`, `functions`): MIT, see [LICENSE](LICENSE). Scripts that use Blender's Python interface (`bpy`) may also be used under the [GNU GPL](https://www.gnu.org/licenses/gpl-3.0.html), version 3 or later.
-Everything in `public/assets` (the second car and the music: see above), the pictures in `docs/` and the film: [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Name "Trollvei 84 by @matthewabides" and link to this repository.
+Everything in `public/assets` (the bodies of the further cars and the music: see above), the pictures in `docs/` and the film: [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Name "Trollvei 84 by @matthewabides" and link to this repository.

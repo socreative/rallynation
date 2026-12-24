@@ -14,7 +14,7 @@ interface List { /** size of a piece */ part: number; files: Item[] }
 const STORE = 'trollvei-84', LANES = 8;
 /** The film look, the rain and the pages of the interface fetch their few files by themselves. */
 const OWN = /^(grade|rain|ui)\//;
-const ORDER = [/^music\//, /^(stage|skye)\/(track|run)\./, /^sky\/|^skye\/evening/, /^(stage|skye)\/(light|ground_light)/, /^car2?\//, /^veg\/|^(stage|skye)\/(scatter|litter)/, /^(stage|skye)\//, /./], rank = (p: string) => ORDER.findIndex(r => r.test(p));
+const ORDER = [/^music\//, /^(stage|skye)\/(track|run)\./, /^sky\/|^skye\/evening/, /^(stage|skye)\/(light|ground_light)/, /^car\d?\//, /^veg\/|^(stage|skye)\/(scatter|litter)/, /^(stage|skye)\//, /./], rank = (p: string) => ORDER.findIndex(r => r.test(p));
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 export class Files extends Loader {

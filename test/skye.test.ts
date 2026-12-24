@@ -36,7 +36,7 @@ ok('the shaders get the same numbers', finishRow().join() === [q2.x, q2.y, q2.tx
 // ------------------------------------------------------------------ cameras, weather, tables
 { const S = shotsOf(T); ok('cameras follow one another without a gap', S.every((q, i) => !i || q.from === S[i - 1].to) && S[0].from < 0 && S.at(-1).to > FINISH && S.every(q => q.kind !== 'stand' || (q.s > 0 && q.s < L))); const M = menuOf(T); ok('the menu has a place of its own, in the sun', M.s !== menuOf(O).s && weatherAt(M.s, newWeather(), 'skye') === undefined); }
 { const w = newWeather(); let both = 0, second = 0; for (let s = 0; s < L; s++) { weatherAt(s, w, 'skye'); const x = Math.sin(w.sunAzimuth) * Math.cos(w.sunElevation); if (s <= 850 ? x < -.8 : x > -.8) both++; if (Math.abs(s - 850) < 30 && w.sun > 0) second++; } ok('the second sun is the evening and only that; they change behind clouds', !both && !second); weatherAt(560, w); ok('the weather of Trollvei stays', w.sun === 1 && Math.abs(w.sunAzimuth + 41 * Math.PI / 180) < 1e-9); }
-{ const own = CAR_IDS.map(id => fingerprint(T, CARS[id].p)); ok('tables of their own', new Set([...four, ...own]).size === 6 && four[0] === 28227, own.join(' ')); }
+{ const own = CAR_IDS.map(id => fingerprint(T, CARS[id].p)); ok('tables of their own', new Set([...four, ...own]).size === 3 * CAR_IDS.length && four[0] === 28227, own.join(' ')); }
 
 // ------------------------------------------------------------------ driving
 for (const id of CAR_IDS) {

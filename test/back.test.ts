@@ -63,5 +63,5 @@ for (const id of CAR_IDS) {
 console.log('');
 ok('the browser remembers the stage', loadStageId() === 'trollvei' && saveStageId('back') && loadStageId() === 'back' && !isStage('constructor') && Object.keys(STAGES).every(k => STAGES[k].id === k));
 { const e = t => ({ time: t, splits: [], penalties: 0, topSpeed: 30, gearbox: 'auto', date: 1 }); addEntry(e(70)); addEntry(e(60), 'varg', 'back'); addEntry(e(50), 'car2', 'back'); ok('best times of their own', entries()[0].time === 70 && entries('varg', 'back')[0].time === 60 && entries('car2', 'back')[0].time === 50 && entries('car2').length === 0); }
-ok('a table for every car, road and direction, the old ones stay', new Set(boards).size === 8 && boards[0] === 28227, boards.join(' '));
+ok('a table for every car, road and direction, the old ones stay', new Set(boards).size === 4 * CAR_IDS.length && [28227, 18184, 2012, 43917, 1312, 30681, 20598, 2636].every(n => boards.includes(n)), boards.join(' '));
 console.log(bad ? `${bad} wrong` : 'all fine'); process.exit(bad ? 1 : 0);

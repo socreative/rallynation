@@ -67,7 +67,7 @@ def attempt(d):
     return q / S, full.mean()
 
 
-t0 = time.time(); lo, hi, got = 330, 760, None
+t0 = time.time(); lo, hi, got = 330, 1100 if "t_dens" in s else 760, None
 while hi / lo > 1.03:
     d = (lo * hi) ** .5; r = attempt(d); print(round(d), "texels per metre", "fits" if r else "does not fit", round(time.time() - t0, 1), flush=True)
     if r: got, lo = r, d

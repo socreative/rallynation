@@ -23,7 +23,7 @@ def build(name, P, T, N=None, uv=None, mats=(), mi=None):
     me.update(); o = bpy.data.objects.new(name, me); scene.collection.objects.link(o); return o
 
 
-keys = sorted({int(m) for m in mat}); mats = [grey(f"m{m}", GREY.get(m, .1) if m != 5 else .05, {5: .85, 11: .5}.get(m, 0)) for m in keys]; car = build("car", P, T, N, uv, mats, np.searchsorted(keys, mat).astype(np.int32)); assert len(car.data.polygons) == len(T)
+keys = sorted({int(m) for m in mat}); mats = [grey(f"m{m}", *((z["t_grey"][m], z["t_clear"][m]) if "t_grey" in z else (GREY.get(m, .1) if m != 5 else .05, {5: .85, 11: .5}.get(m, 0)))) for m in keys]; car = build("car", P, T, N, uv, mats, np.searchsorted(keys, mat).astype(np.int32)); assert len(car.data.polygons) == len(T)
 for n in (1, 2): k = node == n; u, t = np.unique(T[k], return_inverse=True); build("rear", P[u] - [0, 2.46, 0], t.reshape(-1, 3), mats=[grey("rear", .12)])
 build("ground", [(-150, -150, 0), (150, -150, 0), (150, 150, 0), (-150, 150, 0)], [(0, 1, 2), (0, 2, 3)], mats=[grey("ground", .12)])
 

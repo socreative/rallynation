@@ -4,7 +4,7 @@
 
 ![From the seat beside the driver: helmet, hands on the wheel, the wiper on its way, puddles on a road through an autumn forest](docs/pictures/cockpit.jpg)
 
-**Play: <https://rallynation.vercel.app>** · Made from [Trollvei 84](https://github.com/matthewthedude/rallybench) by [Matthew Abides](https://x.com/matthewabides), with a second car and more stages · [The film it comes from](https://github.com/matthewthedude/rallybench-film) · [How it works](#how-it-works)
+**Play: <https://rallynation.vercel.app>** · Made from [Trollvei 84](https://github.com/matthewthedude/rallybench) by [Matthew Abides](https://x.com/matthewabides), with four more cars and more stages · [The film it comes from](https://github.com/matthewthedude/rallybench-film) · [How it works](#how-it-works)
 
 ## Run it yourself
 
@@ -39,7 +39,7 @@ VARG, KESTREL, NORDLYS and all other brands on the car, the names on its windows
 
 *Pictures of the running game, nothing is retouched.*
 
-Ten stages on three roads, two cars. Trollvei in Norway goes through a forest. On the Isle of Skye there is an old moor road and a longer one, Quiraing: 3 km along a loch and over a pass, as a whole or in two halves. All of them can be driven in both directions, and in the weather that you choose: showers, a storm, fog, on Skye an evening, or a dry road, which has more grip and best times of its own. *Random* brings another weather at every start. There is a board with the best times of the world, and you can watch your run again from outside. The first visit loads about 220 MB; after that the browser has everything, and the roads on Skye add 37 MB (Skye) and 67 MB (Quiraing) the first time you choose them. Before the first start the entry form asks for a name.
+Ten stages on three roads, five cars: four, rear or front wheels driven, and one of them has to be won in the championship. Trollvei in Norway goes through a forest. On the Isle of Skye there is an old moor road and a longer one, Quiraing: 3 km along a loch and over a pass, as a whole or in two halves. All of them can be driven in both directions, and in the weather that you choose: showers, a storm, fog, on Skye an evening, or a dry road, which has more grip and best times of its own. *Random* brings another weather at every start. There is a board with the best times of the world, and you can watch your run again from outside. The first visit loads about 220 MB; after that the browser has everything, and the roads on Skye add 37 MB (Skye) and 67 MB (Quiraing) the first time you choose them. Before the first start the entry form asks for a name.
 
 **Career** is a championship of four rallies with 19 stages against nine invented drivers, on three levels. Everybody drives alone against the clock, so you never see the others on the road; their times come from runs of the computer. Damage stays on the car and slows it down until the next service, where 30 minutes have to do for everything. You have three restarts per rally. The season is saved in the browser after every stage. → [career](docs/career.md)
 
@@ -102,7 +102,7 @@ A laptop with two graphics units may give the browser the slow one. If the pictu
 | `src/ui` | menu, instruments, time card; `author.ts` = name and links of the author |
 | `src/world` | the road as numbers |
 | `functions` | the board of times (Cloudflare Pages) |
-| `pipeline` | turns the film scene into `public/assets`; `car2/` makes the second car out of a downloaded model |
+| `pipeline` | turns the film scene into `public/assets`; `car2/` makes the second car out of a downloaded model, `cars/` three more |
 | `test` | one small page per part: `/test/road.html`, `/test/rain.html`, …; without a browser `node test/physics.test.ts`, `track.test.ts`, `scores.test.ts`, `career.test.ts` (championship), `dry.test.ts` (the dry road), `pace.test.ts` (sharpness), `body.test.ts` (the driver's right hand) |
 | `tools` | pictures, measurements, a robot that plays, the check before a release |
 

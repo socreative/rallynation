@@ -1,5 +1,5 @@
 // How fast the rivals of the championship are: the computer drives every stage in every car, from careful to flat out, and its times and splits go into src/career/pace.ts.
-//   node tools/rivals.mjs           measures everything again, wet and dry, and writes the file (a minute); needed whenever a road, a car or the physics changes
+//   node tools/rivals.mjs           measures everything again, wet and dry, and writes the file (three to four minutes); needed whenever a road, a car or the physics changes
 //   node tools/rivals.mjs check     drives a few of the runs again and compares: exit code 1 when the file is out of date
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { fork } from 'node:child_process';
 import { parsePack } from '../src/core/pack.ts'; import { CARS, CAR_IDS, onDry } from '../src/cars.ts'; import { ROADS, STAGES } from '../src/stages.ts'; import { Track } from '../src/world/track.ts';

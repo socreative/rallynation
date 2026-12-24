@@ -18,11 +18,11 @@ export const RIVALS: readonly Rival[] = [
   rival('Tuomas Kallio', 'FIN', 'car2', 0, .8, .1, .2, 0, .4, .6),
   rival('Aksel Brenna', 'NOR', 'varg', .08, .6, -.6, .7, .5, 0, -.8),
   rival('Katrin Saar', 'EST', 'car2', .16, .9, 0, 0, .3, .2, 0),
-  rival('Renaud Castel', 'FRA', 'car2', .28, .3, .9, -.9, -.4, .3, .3),
+  rival('Renaud Castel', 'FRA', 'car5', .12, .3, .9, -.9, -.4, .3, .3),
   rival('Isla Macrae', 'SCO', 'varg', .38, .7, -.8, .8, .9, .7, .9),
-  rival('Jonas Lindvall', 'SWE', 'varg', .52, .5, 0, 0, .2, 0, -.6),
+  rival('Jonas Lindvall', 'SWE', 'car4', .52, .5, 0, 0, .2, 0, -.6),
   rival('Ines Falcato', 'POR', 'car2', .64, .4, .9, -.6, -.5, .6, .2),
-  rival('Owen Prydderch', 'WAL', 'varg', .8, .8, -.7, .9, .4, 0, -.2),
+  rival('Owen Prydderch', 'WAL', 'car3', .74, .8, -.7, .9, .4, 0, -.2),
   rival('Marta Zelenko', 'POL', 'varg', 1, .2, .2, .3, -.3, -.4, 0),
 ];
 

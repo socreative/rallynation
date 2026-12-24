@@ -1,5 +1,6 @@
 /** The championship in the running game: brings the car and the road of the season, builds the game with what the car has brought along, and writes every step down (src/career/state.ts has the rules, src/ui/career.ts the pages). */
 import { CARS, type CarId, type CarSpec } from '../cars';
+import { prize } from '../career/prize';
 import type { LevelId } from '../career/rivals';
 import { begin, finish, inService, leaderNow, leave, loadSeason, newSeason, next, nextStage, saveSeason, serve, stageAt, type Season } from '../career/state';
 import { healthy, read, worn, type Jobs, type Wear } from '../career/wear';
@@ -14,11 +15,14 @@ export class Career implements Desk {
   season: Season | null = null; active = false; news = ''; /** what stood in the damage of the car at the start of this stage */ private before: Wear = healthy(); /** the next stage with its number in the rally */ private named: StageSpec | null = null;
 
   constructor(private app: App) {
-    if (app.p.test) return; const S = this.season = loadSeason(); if (!S?.running) return;
+    if (app.p.test) return; const S = this.season = loadSeason(); if (S) this.reward(); if (!S?.running) return;
     // the page was closed, or it broke, while the clock ran
     const k = stageAt(S) + 1; this.news = leave(S) ? `The page was closed during SS${k}: that cost a restart.` : `The page was closed during SS${k}. No restart was left, so it counts as given up.`; this.save();
   }
   private save() { if (!this.app.p.test && !saveSeason(this.season)) this.news = 'This browser keeps nothing: the season ends with this page.'; }
+
+  /** A podium has brought a car that could not be chosen before. */
+  private reward() { const c = prize(this.season!); if (c) this.news = `The ${CARS[c].name} is yours now: choose it on the page Car.`; }
 
   get counts() { return this.app.game?.lists ?? true; }
 
@@ -49,7 +53,7 @@ export class Career implements Desk {
   get look(): Look | null { return this.active && this.season ? nextStage(this.season)?.look ?? null : null; }
   /** The loop tells every change of the phase: the clock has started, the car has crossed the line. */
   phase(ph: Phase) {
-    const S = this.season, G = this.app.game; if (!this.active || !S || !G?.rally) return; if (ph === 'drive' && !S.running && nextStage(S)?.stage === G.stage) { begin(S); this.save(); } else if (ph === 'finish' && S.running && G.hud.result) { finish(S, G.hud.result.time, G.wreck, this.before); this.save(); }
+    const S = this.season, G = this.app.game; if (!this.active || !S || !G?.rally) return; if (ph === 'drive' && !S.running && nextStage(S)?.stage === G.stage) { begin(S); this.save(); } else if (ph === 'finish' && S.running && G.hud.result) { finish(S, G.hud.result.time, G.wreck, this.before); this.save(); this.reward(); }
   }
   /** The stage as the pages name it: in a rally its number counts from the first stage of the rally. */
   shown(stage: StageSpec): StageSpec { const S = this.season; if (!this.active || !S || !nextStage(S)) return stage; const number = stageAt(S) + 1; if (this.named?.id !== stage.id || this.named.number !== number) this.named = { ...stage, number }; return this.named; }

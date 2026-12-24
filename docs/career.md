@@ -6,7 +6,7 @@
 | --- | --- |
 | `season.ts` | the calendar: stages of every rally, the ways its weather can go, where the service is; points, number of restarts |
 | `rivals.ts` | the nine other drivers, the three levels, their times |
-| `pace.ts` | made by `tools/rivals.mjs`, do not edit: times of the computer on every stage, in both cars, wet and dry, at nine paces |
+| `pace.ts` | made by `tools/rivals.mjs`, do not edit: times of the computer on every stage, in every car, wet and dry, at nine paces |
 | `wear.ts` | damage becomes wear, wear becomes other numbers of the car; the service |
 | `state.ts` | the season as it stands, the steps from one stage to the next, the tables, the browser's store |
 
@@ -24,9 +24,13 @@ Every rally has three or four ways for its weather to go (`days` in `RALLIES`), 
 
 Seasons that were begun before there was a dry road have no `sky`. They keep the weather of the calendar (`look` in `RALLIES`), always ask `stagesOf(S)` for it.
 
+## A car that has to be won
+
+The MERLIN RS is locked until the player has finished one rally of the championship among the first three; one rally, at any level, is enough. `src/career/prize.ts` knows what has to be done for a car (`PRIZES`) and keeps what was won in the browser (`trollvei84.won`), also when the season is given up. The page Car shows it with "to be won", a new season offers only cars that are free. `?drive=car3` drives it in any case.
+
 ## Times of the others
 
-Nobody drives them while the stage runs. The computer has driven every stage beforehand at paces from 0.45 to 1.25, on the wet road and on the dry one (360 runs), and a time between two of these belongs to a pace between them, with its splits. So every time in the table could be driven.
+Nobody drives them while the stage runs. The computer has driven every stage beforehand at paces from 0.45 to 1.25, on the wet road and on the dry one (900 runs), and a time between two of these belongs to a pace between them, with its splits. So every time in the table could be driven.
 
 A time is: usual time of the computer × share of the level × the driver (place in the field, form of the year, of the weekend and of the stage, what suits them: a dry road, storm, fog, evening, open land), and in one stage of 25 a mistake of 3 to 14 s, seldom a minute. Everything accidental comes from `seed`, the number that a season begins with. The times are written down when the player has finished the stage, so later versions of the game do not change a season that is running.
 
@@ -38,7 +42,7 @@ A time is: usual time of the computer × share of the level × the driver (place
 
 These shares were chosen with the simulated drivers of `test/physics.drivers.ts`: a good one at the keyboard needs about 1.0 on every road, a careful one 1.2. On a dry road the computer and these drivers gain about the same, so the shares fit there too.
 
-**When the physics of a car or a road changes:** `node tools/rivals.mjs` (40 s) measures again, `node tools/rivals.mjs check` says whether that is needed.
+**When the physics of a car or a road changes:** `node tools/rivals.mjs` (three to four minutes) measures again, `node tools/rivals.mjs check` says whether that is needed.
 
 ## Wear
 

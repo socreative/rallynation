@@ -3,6 +3,9 @@ Rally Nation
 Made from "Trollvei 84" by @matthewabides, https://github.com/matthewthedude/rallybench, changed.
 Code: MIT. Models, textures, sound data, pictures: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 Second car: "Ozutsu Ronin Rallyecar" by Swiss_Fox, CC BY 4.0, changed. https://sketchfab.com/3d-models/ozutsu-ronin-rallyecar-582cbda0558d47c19695d0bfeafb96dd
+Third car: "Ford Sierra Cosworth RS500" by TheTallOne, CC BY 4.0, changed. https://sketchfab.com/3d-models/ford-sierra-cosworth-rs500-4ce93fca01c2461fa27a6dcab7b01aaf
+Fourth car: "Subaru Impreza WRX 1996" by Mac CGI, seats and dashboard by TheTallOne, CC BY 4.0, changed. https://sketchfab.com/3d-models/subaru-impreza-wrx-1996-0f780b0178e94ab294be62e5bd2fc07e
+Fifth car: "Peugeot 205 Gti" by la_freizz, CC BY 4.0, changed. https://sketchfab.com/3d-models/peugeot-205-gti-b52c8e5e8070463ab1485039246f527c
 Music: "Rainy Onboard", made with Suno, https://suno.com, not under the licence above.
 Scans of bark, stone, forest floor and the sky: Poly Haven, https://polyhaven.com, CC0. Thank you!
 All sources: CREDITS.md in the source of the game.

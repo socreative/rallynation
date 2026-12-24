@@ -27,7 +27,7 @@ class Glb:
                 for p in g["meshes"][o["mesh"]]["primitives"]:
                     a = p["attributes"]; q = self.array(a["POSITION"]) @ m[:3, :3].T + m[:3, 3]; nn = self.array(a["NORMAL"]) @ np.linalg.inv(m[:3, :3]); t = self.array(p["indices"]).reshape(-1, 3).astype(np.int64)
                     if np.linalg.det(m[:3, :3]) < 0: t = t[:, ::-1]
-                    out.append((o.get("name", ""), p["material"], q @ turn.T, nn @ turn.T / (np.linalg.norm(nn, axis=1, keepdims=True) + 1e-20), self.array(a["TEXCOORD_0"]).astype(float), t))
+                    out.append((o.get("name", ""), p["material"], q @ turn.T, nn @ turn.T / (np.linalg.norm(nn, axis=1, keepdims=True) + 1e-20), self.array(a["TEXCOORD_0"]).astype(float) if "TEXCOORD_0" in a else np.zeros((len(q), 2)), t))
             for c in o.get("children", []): walk(c, m)
         for i in g["scenes"][g.get("scene", 0)]["nodes"]: walk(i, np.eye(4))
         return out

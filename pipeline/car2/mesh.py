@@ -24,8 +24,9 @@ def simplify(jobs):
     VP.astype("<f4").tofile(f"{WORK}/simp_pos.bin"); np.c_[VN, VU].astype("<f4").tofile(f"{WORK}/simp_att.bin"); ib.tofile(f"{WORK}/simp_ib.bin"); json.dump(dict(jobs=J), open(f"{WORK}/simp.json", "w")); subprocess.run(["node", f"{HERE}/simplify.mjs", WORK], check=True)
     o = np.fromfile(f"{WORK}/simp_out.bin", "<u4").astype(np.int64).reshape(-1, 3); n = np.cumsum([0] + json.load(open(f"{WORK}/simp_out.json"))) // 3; [os.remove(f"{WORK}/{f}") for f in ("simp_pos.bin", "simp_att.bin", "simp_ib.bin", "simp_out.bin", "simp.json", "simp_out.json")]; return [o[n[i]:n[i + 1]] for i in range(len(jobs))]
 near, far = [], []                                                              # [node, kind, name, seat, part, triangles]
-for g in np.unique(np.c_[node, kind, nm, part, seat, mat == 1, np.isin(mat, (4, 13, 15, 16, 18, 19, 22, 25))], axis=0):
-    k = (np.c_[node, kind, nm, part, seat, mat == 1, np.isin(mat, (4, 13, 15, 16, 18, 19, 22, 25))] == g).all(1); near.append([*g[:3], g[4], g[3], I[k], g[5], g[6]])
+own = "meta" in s; what = np.c_[node, kind, nm, part, seat, (mat == 1) & (not own), s["t_inside"][mat] > 0 if own else np.isin(mat, (4, 13, 15, 16, 18, 19, 22, 25))].astype(int)   # own: a car of pipeline/cars, which brings its tables and its places
+for g in np.unique(what, axis=0):
+    k = (what == g).all(1); near.append([*g[:3], g[4], g[3], I[k], g[5], g[6]])
 print("groups", len(near)); r = simplify([(g[5], .42 if g[6] else 1.0, .0012 if g[6] else 0) for g in near] + [(g[5], 1.0 if g[1] == 3 else .30 if g[6] else .22 if g[7] else .45, .010 if g[6] else .02 if g[7] else .006) for g in near])
 for g, t in zip(near, r): far.append([*g[:5], None, g[6], g[7]]); g[5] = t if g[6] else g[5]
 for g, t in zip(far, r[len(near):]): g[5] = t
@@ -56,7 +57,7 @@ for n in NODES:
     if n.startswith("wheel_"): out.append(dict(e, name=n.replace("_f", "_r"), lo=rnd(lo - [0, 2.46, 0]), pivot=rnd(AT["r" + n[-1]]), draws=[dict(d, name=d["name"].replace("_f" + n[-1], "_r" + n[-1])) for d in nodes[n]]))
 vb = np.zeros((len(VP), 20), np.uint8); vb[:, :8] = pos.view(np.uint8).reshape(-1, 8); vb[:, 8:12] = PK.snorm(PK.oct_encode(VN), 16).view(np.uint8).reshape(-1, 4); vb[:, 12:14] = PK.snorm(PK.oct_encode(A), 8).view(np.uint8).reshape(-1, 2); vb[:, 14] = (HAND * 127).astype(np.int8).view(np.uint8); vb[:, 16:] = PK.unorm(VU, 16).view(np.uint8).reshape(-1, 4)
 drawn = [sum(d["count"] // 3 for n in out for d in n["draws"] if d["lod"] == l) for l in (0, 1)]
-meta = dict(set="exterior", nodes=out, triangles=dict(lod0=drawn[0], lod1=drawn[1]), atlas=4096, **json.load(open(f"{WORK}/scales.json")), emitScale=1, wheelRadius=.325, ownCabin=dict(driver=[.045, .0, -.075], exhaust=[.53, -2.05, .345]), source="Ozutsu Ronin Rallyecar by Swiss_Fox, CC BY 4.0, https://sketchfab.com/3d-models/ozutsu-ronin-rallyecar-582cbda0558d47c19695d0bfeafb96dd, changed by pipeline/car2")
+meta = dict(set="exterior", nodes=out, triangles=dict(lod0=drawn[0], lod1=drawn[1]), atlas=4096, **json.load(open(f"{WORK}/scales.json")), emitScale=1, wheelRadius=.325, **(json.loads(str(s["meta"])) if own else dict(ownCabin=dict(driver=[.045, .0, -.075], exhaust=[.53, -2.05, .345], sink=.135), source="Ozutsu Ronin Rallyecar by Swiss_Fox, CC BY 4.0, https://sketchfab.com/3d-models/ozutsu-ronin-rallyecar-582cbda0558d47c19695d0bfeafb96dd, changed by pipeline/car2")))
 PK.write_pack(f"{WORK}/exterior.pack", meta, dict(vb=vb, ib=IB.reshape(-1).astype(np.uint32)), dict(vb="vertex", ib="index")); print("exterior: vertices", len(vb), "drawn triangles", drawn)
 # ---------------------------------------------------------------- damage: long edges are cut so that dents have something to bend; both sides of a seam are cut alike because only the length decides
 V = [VP[vn == 0]]; assert (np.nonzero(vn == 0)[0] == np.arange(len(V[0]))).all(); base = len(VP) + 1; pts = np.vstack([VP, VP[:1]]); vpart = np.zeros(base, np.uint8); mids, D, H, at = [], [], [], 0

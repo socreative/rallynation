@@ -19,6 +19,8 @@ const EAGER: Pace = { side: 7.15, push: 5.6, stop: 7.5, top: 34.6 };
 export const paceFor = (p: CarParams, k = 1): Pace => { const q = p.dry ? EAGER : PACE; return k === 1 ? q : { side: q.side * k, push: q.push * k, stop: q.stop * k, top: q.top * Math.min(1, Math.sqrt(k)) }; };
 /** Into a bend that is tighter than this radius (m) he pulls the handbrake for a moment, from so many metres before it to so many behind its beginning, until the tail is out by `slide` (rad). */
 const HAND = { radius: 50, before: 5, after: 9, slide: .24, slow: 11 };
+/** A car that only its front wheels pull runs wide under power: beyond so many metres outside of the line he lifts, so much per metre. */
+const WIDE = { free: .5, ease: .8 };
 /** How he holds the tail: rad of the front wheels per rad/s of turning too much, and per rad of slide beyond `free`; share of the rear brakes; how much throttle a slide takes away. */
 const TAIL = { calm: .10, free: .10, catch: .3, brakes: .5, ease: 2.2 };
 
@@ -59,7 +61,7 @@ export class Ai {
     const goal = clamp(free + slip - calm, -p.steerMax, p.steerMax); o.steer += clamp((goal - o.steer) * (1 - exp(-DT / .035)), -2.4 * DT, 2.4 * DT);
     // ---- speed
     const now = L.speed(c.s + v * .12), next = L.speed(c.s + v * .12 + 6), acc = (next * next - now * now) / 12, need = (now - v) * 1.6 + acc, drag = .5 + p.drag * v * v / 1200; let gas = clamp((need + drag) / (v < 20 ? 8 : 165 / Math.max(v, 1)), 0, 1), brake = clamp(-(need + drag + .7) / 11.5, 0, .75); if (now < .3 && v < 1.5) { brake = 1; gas = 0; }
-    const spin = (c.slipX[0] + c.slipX[1] + c.slipX[2] + c.slipX[3]) * .25 / Math.max(v, 5); gas *= clamp(1 - TAIL.ease * Math.max(0, Math.abs(much) - .04), .15, 1); this.grip = clamp(this.grip + DT * (spin > .14 ? -(spin - .14) * 30 : 1.8), .25, 1); gas *= this.grip; const lock = Math.max(-c.slipX[0], -c.slipX[1], -c.slipX[2], -c.slipX[3]) / Math.max(v, 3); if (lock > .16) brake *= clamp(1 - (lock - .16) * 5, .2, 1);
+    const spin = (c.slipX[0] + c.slipX[1] + c.slipX[2] + c.slipX[3]) * .25 / Math.max(v, 5); gas *= clamp(1 - TAIL.ease * Math.max(0, Math.abs(much) - .04), .15, 1); this.grip = clamp(this.grip + DT * (spin > .14 ? -(spin - .14) * 30 : 1.8), .25, 1); gas *= this.grip; if (p.frontShare === 1 && Math.abs(want) > 2) gas *= clamp(1 - WIDE.ease * (Math.sign(want) * (L.offset(c.s) - c.d) - WIDE.free), .1, 1); const lock = Math.max(-c.slipX[0], -c.slipX[1], -c.slipX[2], -c.slipX[3]) / Math.max(v, 3); if (lock > .16) brake *= clamp(1 - (lock - .16) * 5, .2, 1);
     this.gas += clamp(gas - this.gas, -DT / .06, DT / .16); this.brake += clamp(brake - this.brake, -DT / .06, DT / .10); o.throttle = this.gas; o.brake = this.brake; o.rear = TAIL.brakes; o.handbrake = 0; o.clutch = Math.max(0, o.clutch - DT / .16);
     for (const q of L.pulls) if (c.s > q.from && c.s < q.to && v > HAND.slow && -q.side * atan2(c.sideSpeed, v) < HAND.slide) { o.handbrake = 1; o.throttle = 0; }
     this.gears(v, brake); return o;

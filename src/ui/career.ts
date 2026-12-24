@@ -1,5 +1,6 @@
 /** The pages of the championship: new season, the rally with its timetable, service, results, the end. What they show comes from src/career, what happens is done by a Desk (src/app/career.ts); the rules are in docs/career.md. */
 import { GAME } from '../name';
+import { isFree } from '../career/prize';
 import { CARS, type CarId, type CarSpec } from '../cars';
 import { LEVELS, RIVALS, toBeat, type LevelId } from '../career/rivals';
 import { isPower, RALLIES, RESTARTS, type Rally } from '../career/season';
@@ -88,7 +89,7 @@ export class CareerPages {
 
   // ---------------------------------------------------------------- a new season
   newSeason(): Page {
-    const cars = Object.values(CARS), levels = Object.values(LEVELS), help = h('p', 'help'), H = this.host;
+    const cars = Object.values(CARS).filter(c => isFree(c.id)), levels = Object.values(LEVELS), help = h('p', 'help'), H = this.host;
     const rows: Rows = new Rows([
       { label: 'Car', options: cars.map(c => c.name), at: Math.max(0, cars.findIndex(c => c.id === H.car())), help: k => cars[k].about + '. You keep it for the whole season.' },
       { label: 'Level', options: levels.map(l => l.name), at: 0, help: k => `${levels[k].about}. Trollvei is won in about ${clock(toBeat(levels[k].id, 'trollvei'), 0, true)}, on a dry road in ${clock(toBeat(levels[k].id, 'trollvei', true), 0, true)}.` },

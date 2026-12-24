@@ -8,11 +8,12 @@ KEEP = (0, 1, 4, 13, 14, 17, 19)
 # texels per metre relative to the paint
 D = {0: .85, 1: .95, 2: .4, 4: .33, 5: .6, 6: .3, 7: .3, 8: .6, 9: .6, 10: 1.6, 11: .8, 12: .8, 13: .22, 14: .7, 15: .4, 16: .28, 17: 1.7, 18: .2, 19: .2, 20: .4, 21: .8, 22: .45, 23: 1.0, 25: .4, 99: .5}
 dens = np.array([D.get(int(m), 1.0) for m in mat]); dens[(mat == 6) & (kind == 1)] = 1.0; dens[(part == 2) & (mat == 3)] = 1.15
+if "t_dens" in z: dens = z["t_dens"][mat]                                      # the other cars (pipeline/cars) bring their own table, and good islands wherever something is from the model
 me = bpy.data.meshes.new("car"); k = np.unique(np.c_[np.round(P * 1e5), mat[np.searchsorted(np.maximum.accumulate(T.max(1)), np.arange(len(P)))]].astype(np.int64), axis=0, return_index=True, return_inverse=True); W, new = P[k[1]], k[2].ravel(); t = new[T]
 good = (t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2]); ids = np.nonzero(good)[0]; me.from_pydata(W.tolist(), [], t[good].tolist()); print("mesh", len(me.polygons), "of", n, "lost", n - len(ids))
 ob = bpy.data.objects.new("car", me); bpy.context.scene.collection.objects.link(ob); bpy.context.view_layer.objects.active = ob; ob.select_set(True); lay = me.uv_layers.new(name="a"); lay.data.foreach_set("uv", UV[T[good]].reshape(-1).astype(np.float32))
 def choose(m): bpy.ops.object.mode_set(mode="OBJECT"); me.polygons.foreach_set("select", m); me.update(); bpy.ops.object.mode_set(mode="EDIT")
-bpy.ops.object.mode_set(mode="EDIT"); bpy.context.tool_settings.mesh_select_mode = (False, False, True); m = mat[good]; fold = ~np.isin(m, KEEP); choose(fold); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0, area_weight=.3, correct_aspect=False, scale_to_bounds=False); bpy.ops.object.mode_set(mode="OBJECT"); print("unwrapped", round(time.time() - t0, 1))
+bpy.ops.object.mode_set(mode="EDIT"); bpy.context.tool_settings.mesh_select_mode = (False, False, True); m = mat[good]; fold = z["fold"][good] if "fold" in z else ~np.isin(m, KEEP); choose(fold); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0, area_weight=.3, correct_aspect=False, scale_to_bounds=False); bpy.ops.object.mode_set(mode="OBJECT"); print("unwrapped", round(time.time() - t0, 1))
 u = np.zeros(len(ids) * 6, np.float32); me.uv_layers["a"].data.foreach_get("uv", u); u = u.reshape(-1, 3, 2).astype(float)
 # islands: triangles that share an edge in the layout and turn the same way; each gets its density, islands of the model that lie on one another are moved apart
 from collections import defaultdict
