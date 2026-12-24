@@ -4,7 +4,7 @@
  *    test/stage.html?s=820&zoom=14        a place, pixels per metre (also: drag, mouse wheel; the text tells what lies under the pointer)
  *    …&no=plants,solids,line,ground       leaves layers out (keys 1–4 switch them) */
 import { loadPack } from '../src/core/pack.ts';
-import { FINISH, SPLITS, START } from '../src/game/stage.ts';
+import { SPLITS } from '../src/world/course.ts'; import { FINISH, START } from './physics.lib.ts';
 import { REACH } from '../src/world/ends.ts';
 import { centrePoint, surfacePoint, Track } from '../src/world/track.ts';
 

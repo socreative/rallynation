@@ -10,11 +10,13 @@
  *   …&out=215&dist=6&up=1.6         a camera outside: degrees around the car, distance, height
  *   ?s=300&dmg=front:12,left:6:.3   the car that stands there has just been hit (blows: Damage.strike in src/damage/model.ts)
  *   ?stage=back                     the road from its end to its beginning; s counts from there
- *   ?stage=skye                     the second road, over the open moor of Skye; skyeback = from its end
+ *   ?stage=skye                     another road or a part of one (src/stages.ts); skyeback = from its end
+ *   ?look=storm                     another day on the same road: own, storm, fog or dusk (LOOKS in src/game/stage.ts)
  *   ?drive=car2                     another car than the one chosen in the menu
  */
 import { isCar, type CarId } from '../cars';
 import { isStage, type StageId } from '../stages';
+import { LOOKS, type Look } from '../game/stage';
 import type { CameraMode, Quality } from '../types';
 
 export interface Params {
@@ -47,6 +49,8 @@ export interface Params {
   drive: CarId | null;
   /** which stage (src/stages.ts), instead of the one chosen in the menu; places like s count along it */
   stage: StageId | null;
+  /** the weather of another day */
+  look: Look;
   /** true when the page is driven by a test: starts without a click, tells the numbers of every frame */
   test: boolean;
 }
@@ -59,6 +63,6 @@ export function readParams(search = location.search): Params {
   const film = num('film') ?? (q.has('shot') ? num('f') ?? 1 : null), still = film !== null, drives = on('auto', false) || q.has('keys') || q.has('s');
   return {
     film, shot: q.get('shot') ?? 'hero', s: num('s'), auto: on('auto', false), keys: q.get('keys'), cam: pick('cam', CAMS), ui: on('ui', !still), stats: on('stats', false), audio: on('audio', !still), w: num('w'), h: num('h'), scale: num('scale') ?? (still ? 1 : null), quality: pick('quality', QUALITIES),
-    sun: num('sun'), rain: num('rain'), fog: num('fog'), mb: num('mb'), lod: num('lod'), grain: num('grain'), frames: num('frames') ?? (still ? 40 : 60), live: on('live', false), step: num('step'), hz: num('hz'), out: num('out'), dist: num('dist') ?? 6, up: num('up') ?? 1.6, dmg: q.get('dmg'), car: q.get('car'), drive: isCar(q.get('drive')) ? q.get('drive') as CarId : null, stage: isStage(q.get('stage')) ? q.get('stage') as StageId : null, no: (q.get('no') ?? '').split(',').filter(Boolean), test: still || drives || q.has('step') || on('test', false),
+    sun: num('sun'), rain: num('rain'), fog: num('fog'), mb: num('mb'), lod: num('lod'), grain: num('grain'), frames: num('frames') ?? (still ? 40 : 60), live: on('live', false), step: num('step'), hz: num('hz'), out: num('out'), dist: num('dist') ?? 6, up: num('up') ?? 1.6, dmg: q.get('dmg'), car: q.get('car'), drive: isCar(q.get('drive')) ? q.get('drive') as CarId : null, stage: isStage(q.get('stage')) ? q.get('stage') as StageId : null, look: pick('look', Object.keys(LOOKS) as Look[]) ?? 'own', no: (q.get('no') ?? '').split(',').filter(Boolean), test: still || drives || q.has('step') || on('test', false),
   };
 }

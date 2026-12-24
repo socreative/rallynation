@@ -1,4 +1,4 @@
-"""The country around the road of Skye as the game draws it: hills.pack (one mesh from the edge of the land beside the road out to 7 km) and three pictures seen from above, hills_color.avif, hills_shape.avif (slope), hills_light.avif (both suns, open sky).
+"""The country around a road of Skye as the game draws it: hills.pack (one mesh from the edge of the land beside the road out to 7 km) and three pictures seen from above, hills_color.avif, hills_shape.avif (slope), hills_light.avif (both suns, open sky).
 
     FILM_DIR=<BUILD_DIR>/film BUILD_DIR=... STAGE_OUT=... RELIEF=... python hills.py [ground] [mesh] [pictures]
 
@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.join(
 import numpy as np
 from numba import njit, prange
 from PIL import Image
-from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
+from scipy.ndimage import binary_dilation, distance_transform_edt, gaussian_filter, map_coordinates
 from film import BUILD, R, publish
 import skye_relief as RE, env_build as E
 OUT = os.environ["STAGE_OUT"]; T0 = time.time(); log = lambda *a: print(f"[{time.time() - T0:5.1f}s]", *a, flush=True); sst, fbm = RE.sst, RE.fbm
@@ -28,7 +28,7 @@ def behind(P): return np.max([(P - c) @ a for c, a in PLANES], 0) > 0
 
 def plain(P, D):
     """The land without mirrors: env_build.outer() far from the road, and a quiet floor of the glen where that knows nothing any more."""
-    x, y = P[:, 0], P[:, 1]; u = sst(150, 900, D); return E.lerp(E.base, P) * (1 - u) + 8.0 * u + RE.relief(P, D) + 3.4 * R.fbm(x / 80, y / 80, 81, 2) + 1.0 * R.fbm(x / 19, y / 19, 82, 3)
+    x, y = P[:, 0], P[:, 1]; u = sst(150, 900, D); return RE.coast(P, E.lerp(E.base, P) * (1 - u) + 8.0 * u + RE.relief(P, D) + 3.4 * R.fbm(x / 80, y / 80, 81, 2) + 1.0 * R.fbm(x / 19, y / 19, 82, 3), D)
 
 
 def ground():
@@ -38,7 +38,7 @@ def ground():
         X, Y = np.meshgrid(x[i0:i0 + 256], y, indexing="ij"); P = np.stack([X.ravel(), Y.ravel()], 1); d = RE.away(P); z = plain(P, d); b = behind(P) & (d < 520)
         if b.any(): Q = fold(P[b]); w = sst(140, 500, d[b]); z[b] = plain(Q, d[b]) * (1 - w) + z[b] * w
         q = (P[:, 0] > lo[0]) & (P[:, 0] < hi[0]) & (P[:, 1] > lo[1]) & (P[:, 1] < hi[1]) & (d < 150); c = np.zeros(len(P), bool)
-        if q.any(): s, e = E.sd(fold(P[q])); c[q] = (np.abs(e) < 134) & (~behind(P[q]) | (s < 318) | (s > 1282))
+        if q.any(): s, e = E.sd(fold(P[q])); c[q] = (np.abs(e) < 134) & (~behind(P[q]) | (s < 318) | (s > L - 322))
         h[i0:i0 + 256] = z.reshape(X.shape); D[i0:i0 + 256] = d.reshape(X.shape); cov[i0:i0 + 256] = c.reshape(X.shape)
     i0, i1 = ((lo - LO) / CELL).astype(int) - 20, ((hi - LO) / CELL).astype(int) + 20; k = np.s_[i0[0]:i1[0], i0[1]:i1[1]]; inside = np.full_like(h, -999); inside[k] = (distance_transform_edt(cov[k]) - distance_transform_edt(~cov[k])) * CELL
     far = np.load(os.path.join(os.environ["FILM_DIR"], "sim", "env_far.npz")); v = far["v"][np.abs(far["d"]) > 118]; v = v[~behind(v[:, :2])]; g = map_coordinates(h, ((v[:, :2] - LO) / CELL).T, order=1); log("height against the land beside the road, m:", np.percentile(g - v[:, 2], [1, 50, 99]).round(2))
@@ -97,7 +97,7 @@ def avif(name, a, q): f = os.path.join(OUT, name); im = np.round(np.clip(a, 0, 1
 
 
 def mesh(h, D, inside):
-    z = np.maximum(h, SEA); z = z - np.where(inside > -25, .30 * sst(-25, -2, inside) + .16 * np.maximum(inside, 0), 0); core = inside > 8
+    wet = binary_dilation(h < SEA + .4, iterations=3) if RE.WATER is not None else np.zeros(h.shape, bool); z = np.maximum(h, SEA); z = z - np.where((inside > -25) & ~wet, .30 * sst(-25, -2, inside) + .16 * np.maximum(inside, 0), 0); core = (inside > 8) & ~wet                       # a loch beside the road goes on below the land: that is its water
     tol = np.clip(.0028 * D, .25, 16); w = (1 / tol).astype(np.float32); w[core] = 0; e = z.astype(np.float32); err = errors(e.T, w.T, N); ring = (inside > -4) & (inside < 13); ring[1::2] = False; ring[:, 1::2] = False; ring = ring.T.ravel()
     # the ring where both lands overlap is split finely: every larger triangle above it as well
     w2 = np.where(ring.reshape(N + 1, N + 1), 1e6, 0).astype(np.float32); bump = np.zeros((N + 1, N + 1), np.float32); bump[::2, ::2] = ((np.add.outer(np.arange(N // 2 + 1), np.arange(N // 2 + 1)) % 2) * 1.0); err = np.maximum(err, errors(bump, w2, N))
@@ -115,7 +115,7 @@ def pictures(h, D):
     gx, gy = np.gradient(gaussian_filter(H, 1.0), c); steep = np.degrees(np.arctan(np.hypot(gx, gy))); flow = np.load(RE.FILE)["flow"]; flow = np.repeat(np.repeat(flow, 2, 0), 2, 1); flow = gaussian_filter(flow, 1.0)
     f = lambda k, s, o=4: fbm(X / k, Y / k, s, o); a, b, m = f(420, 51), f(130, 52), f(38, 53, 3); q = np.min([RE.segment(X, Y, p, r) for p, r in zip(RE.RIDGE[:-1], RE.RIDGE[1:])], 0); black = sst(2100, 1100, q + 300 * a)
     # bare rock where it is steep or high, crags in bands along the slope; scree below them, grass up to 350 m
-    hi = H + 90 * b + 60 * a; rock = np.clip(sst(30, 43, steep + 9 * m + 5 * b) * sst(110, 300, hi) + .7 * sst(520, 760, hi) * (.55 + .5 * m), 0, 1); rock = np.maximum(rock, black * sst(170, 380, hi + 6 * (steep - 24))); scree = (.75 * sst(23, 33, steep + 8 * b + 5 * m) * sst(230, 480, hi) + .5 * sst(380, 620, hi)) * (1 - rock)
+    hi = H + 90 * b + 60 * a; rock = np.clip(sst(30, 43, steep + 9 * m + 5 * b) * sst(110, 300, hi) + .7 * sst(520, 760, hi) * (.55 + .5 * m), 0, 1); rock = np.maximum(rock, black * sst(170, 380, hi + 6 * (steep - 24))); rock = np.maximum(rock, sst(36, 47, steep + 6 * m) * sst(25, 70, hi)) if RE.EDGE is not None else rock; scree = (.75 * sst(23, 33, steep + 8 * b + 5 * m) * sst(230, 480, hi) + .5 * sst(380, 620, hi)) * (1 - rock)
     crag = np.abs(f(46, 54, 4)) * 1.7 + np.abs(f(17, 55, 3)) * .8; H2 = H - rock * crag * (9 + 7 * black) + scree * 1.0 * f(23, 56, 3) + (1 - rock) * (1.1 * f(30, 57, 3) * sst(200, 700, Dn)); nx, ny = np.gradient(H2, c); l = 1 / np.sqrt(nx * nx + ny * ny + 1); avif("hills_shape.avif", np.stack([-nx * l * .5 + .5, -ny * l * .5 + .5, rock], -1), 80); log("rock", rock.mean().round(3))
     C = lambda *v: np.array(v)[None, None]; mix = lambda p, r, k: p + (r - p) * np.clip(k, 0, 1)[..., None]; straw, rust, olive, dark = C(.245, .150, .046), C(.205, .092, .028), C(.118, .104, .036), C(.070, .046, .026)
     g = mix(straw * np.ones((n, n, 1)), rust, sst(-.18, .30, a + .55 * b + .3 * m)); g = mix(g, olive, .75 * sst(.10, .42, f(260, 58) + .4 * m) + .45 * sst(4.2, 6.5, flow)); g = mix(g, dark, .70 * sst(.12, .40, f(75, 59) + .3 * f(300, 60)) + .35 * sst(5.6, 7.5, flow) * (steep < 25)); g = mix(g, C(.118, .092, .046), .7 * sst(120, 420, hi)); g = mix(g, C(.085, .080, .034), .55 * sst(16, 30, steep)); g *= (1 + .22 * m)[..., None]

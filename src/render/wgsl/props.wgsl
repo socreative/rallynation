@@ -13,7 +13,7 @@ struct PropsVertex {
   @location(1) nrm: vec2f,      // snorm16x2, octahedral
   @location(2) tan: vec4f,      // snorm8x4: tangent (octahedral), sign of the bitangent, radius: > 0 round stick around the vertex, < 0 ribbon, 0 = plain surface
   @location(3) uv: vec2f,       // unorm16x2
-  @location(4) at: vec4i,       // sint16x4: s * 20, d * 200, height above the ground * 100, smallest level of the pictures that is still clean * 100
+  @location(4) at: vec4i,       // sint16x4: s * 20 (without a sign: up to 3276 m), d * 200, height above the ground * 100, smallest level of the pictures that is still clean * 100
 }
 struct PropsIn {
   @builtin(position) pos: vec4f,
@@ -56,7 +56,7 @@ fn props_way(k: PropsPiece) -> vec3f { if (k.foot.w == 0) { return vec3f(0); } r
   }
   if (V.kind == 1) { let below = dot(V.mirrorClip.xyz, rel + V.cam) + V.mirrorClip.w; if (below < 0) { rel -= V.mirrorClip.xyz * below; } }
   o.pos = V.viewProj * vec4f(rel, 1); if (o.k.x < .05) { o.pos = vec4f(0, 0, -1, 1); }
-  o.rel = rel; o.n = n; o.t = vec4f(t, v.tan.z); o.uv = v.uv; o.place = vec3f(f32(v.at.x) * .05, f32(v.at.y) * .005, height); o.level = f32(v.at.w) * .01; return o;
+  o.rel = rel; o.n = n; o.t = vec4f(t, v.tan.z); o.uv = v.uv; o.place = vec3f(f32(v.at.x & 0xffff) * .05, f32(v.at.y) * .005, height); o.level = f32(v.at.w) * .01; return o;
 }
 
 /** Noise whose values are spread evenly in every 3 x 3 pixels, the size of the window that the anti-aliasing looks at. */

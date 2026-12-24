@@ -21,7 +21,7 @@ import { STYLES, planFor } from './physics.drivers.ts';
 import { playGame } from './physics.replay.ts';
 
 let bad = 0; const ok = (what: string, good: boolean, more: unknown = '') => { if (!good) bad++; console.log(good ? 'ok   ' : 'WRONG', what, more); }, root = path.join(import.meta.dirname, '..');
-const store = new Map(); Object.defineProperty(globalThis, 'localStorage', { value: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) }, configurable: true });
+const store = new Map(); Object.defineProperty(globalThis, 'localStorage', { value: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) }, configurable: true });
 const track = await loadTrack(), plan = planFor(track), M = { analogSteer: false, analogPedals: false, help: .5, gearbox: 'auto' };
 
 // ------------------------------------------------------------------ the list
@@ -44,6 +44,11 @@ store.clear(); const by = {}; for (const id of CAR_IDS) {
   if (id !== 'varg') for (const [name, seeds] of [['careful', [0]], ['clumsy', [0, 1, 2]], ['full throttle', [0, 1]]]) for (const seed of seeds) { const q = playGame(track, plan, S(name), .5, seed, CARS[id]).g; ok(`${id}: ${name} ${seed} arrives`, q.phase === 'finish' && q.hud.result.time < 150 && (name !== 'careful' || !q.hud.result.penalties), q.hud.result?.time.toFixed(1)); }
 }
 for (const id of CAR_IDS) { const g = new Game(track, null, undefined, CARS[id]); ok(`${id}: a new page knows the best run of this car only`, g.hud.best > 0 && g.hud.best <= by[id].time, g.hud.best?.toFixed(3)); } ok('two best runs in the store', store.has('trollvei84.best') && store.has('trollvei84.best.car2'));
+{ // the ghost is kept apart from the time: a browser without room loses the ghost only, and what older versions wrote is still read
+  const { loadBest, saveBest } = await import('../src/game/tape.ts'), b = loadBest(), kept = new Map(store); ok('a best run has its ghost, kept apart', b?.ghost?.seconds > 20 && store.has('trollvei84.best.ghost') && store.get('trollvei84.best').length < 400);
+  const { data } = JSON.parse(store.get('trollvei84.best.ghost')); store.delete('trollvei84.best.ghost'); ok('without its ghost the time is there', loadBest()?.time === b.time && loadBest().ghost === null); store.set('trollvei84.best', JSON.stringify({ time: b.time, splits: b.splits, ghost: data })); ok('time and ghost in one entry, as before', loadBest()?.time === b.time && loadBest().ghost?.seconds === b.ghost.seconds);
+  const set = localStorage.setItem; localStorage.setItem = (k, v) => { if (v.length > 5000) throw new Error('full'); set(k, v); }; saveBest({ time: b.time - 1, splits: b.splits, ghost: b.ghost }); localStorage.setItem = set; ok('no room for the ghost: the time stays', loadBest()?.time === b.time - 1 && loadBest().ghost === null); store.clear(); for (const [k, v] of kept) store.set(k, v);
+}
 const entry = t => ({ time: t, splits: [], penalties: 0, topSpeed: 30, gearbox: 'auto', date: 1 }); addEntry(entry(70)); addEntry(entry(60), 'car2'); ok('two lists of best times', entries().length === 1 && entries()[0].time === 70 && entries('car2').length === 1 && entries('car2')[0].time === 60);
 
 // ------------------------------------------------------------------ the server drives every run with the right car

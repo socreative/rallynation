@@ -6,7 +6,7 @@ import { CARS, CAR_IDS } from '../src/cars.ts';
 import { STAGES } from '../src/stages.ts';
 import { Game } from '../src/game/game.ts';
 import { fingerprint } from '../src/game/record.ts';
-import { FINISH, START, weatherAt, newWeather } from '../src/game/stage.ts';
+import { weatherAt, newWeather } from '../src/game/stage.ts'; import { FINISH, START } from './physics.lib.ts';
 import { menuOf, shotsOf } from '../src/game/cameras.ts';
 import { centrePoint, Track } from '../src/world/track.ts';
 import { endAt, finishRow, foldS, LENGTH, PLANES, reflect } from '../src/world/ends.ts';

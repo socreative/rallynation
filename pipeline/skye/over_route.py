@@ -1,27 +1,16 @@
-
-# ================================================================ Skye: everything above again with other numbers (pipeline/skye/setup.py puts this behind the film's route.py)
+# ================================================================ Skye: everything above again with the numbers of one of its roads (pipeline/skye/setup.py puts this behind the film's route.py)
 import skye_shape as _sh
-SEG = _sh.SEG; L = _sh.L; S = _sh.S; assert _sh.DS == DS and L == 1604
+_N = _sh.ROAD; SEG = _sh.SEG; L = _sh.L; S = _sh.S; assert _sh.DS == DS
 
 
 def _build():
-    k = _sh.curvature(); h, x, y = _sh.line(k)
-    # both ends lie on the top of a rise: the road beyond, which is a mirror image, sinks out of sight
-    cs = np.array([0, 45, 100, 170, 250, 330, 400, 470, 540, 610, 680, 750, 815, 870, 930, 990, 1050, 1110, 1180, 1250, 1320, 1400, 1470, 1540, 1604.])
-    cz = np.array([15.0, 14.6, 12.6, 9.0, 5.6, 3.2, 2.4, 3.8, 7.4, 11.6, 14.6, 16.6, 17.4, 16.4, 12.6, 9.6, 9.0, 10.8, 10.2, 7.6, 6.6, 8.6, 11.6, 14.4, 15.6])
+    k = _sh.curvature(); h, x, y = _sh.line(k); cs, cz = np.array(_N.HEIGHT, float).T
     s2 = np.concatenate([-cs[:0:-1], cs, 2 * L - cs[-2::-1]]); z2 = np.concatenate([cz[:0:-1], cz, cz[-2::-1]]); t = np.arange(-400, L + 400 + DS / 2, DS); z = _smooth(np.interp(t, s2, z2), 60.0)[int(400 / DS):int(400 / DS) + len(S)]
     q = np.clip(np.minimum(S, L - S) / 40, 0, 1); z = z + q * (0.055 * np.sin(S / 5.3) * np.sin(S / 37.0) + 0.035 * np.sin(S / 2.9 + 1) * np.sin(S / 23.0 + 2))       # long-wave bumps the suspension feels
-    z = z + 0.42 * np.exp(-((S - 890) / 8.0) ** 2) + 0.16 * np.exp(-((S - 372) / 6.0) ** 2)                      # a jump over the brow, a hump at the bottom of the first descent
+    for at, wide, high in _N.HUMPS: z = z + high * np.exp(-((S - at) / wide) ** 2)
     return k, h, x, y, z, np.clip(_smooth(k, 12.0) * 3.2, -0.055, 0.055)
 
 
-K, HEAD, X, Y, Z, BANK = _build(); PATCH = _patches(); JUMP = 890.0
-WASH = [(128, 10, -1, .8), (262, 14, 1, .9), (338, 12, -1, .7), (470, 13, 1, .9), (548, 9, -1, .6), (596, 12, -1, 1.0), (636, 13, 1, .9), (742, 15, -1, .8), (905, 12, 1, .7), (1008, 12, 1, .8), (1112, 14, -1, .9), (1204, 11, 1, .9), (1330, 13, -1, .7), (1452, 12, 1, .7)]
-POOL = [(38, 1.4, 5, .55, .02), (96, -1.3, 7, .5, .025), (150, 1.1, 5, .6, .025), (205, -1.0, 4, .7, .025), (258, 1.3, 7, .55, .03), (318, -1.35, 6, .5, .03), (352, .9, 5, .9, .04), (384, -1.1, 9, .8, .05), (402, 1.2, 8, .8, .05), (447, -1.3, 6, .6, .03), (502, 1.2, 6, .6, .03),
-        (560, -1.2, 5, .6, .025), (618, 1.0, 5, .7, .03), (690, -1.3, 7, .5, .025), (770, 1.2, 6, .6, .03), (846, -1.0, 5, .7, .025), (955, 1.2, 7, .6, .03), (1012, -1.1, 8, .8, .045), (1040, 1.0, 7, .9, .05), (1072, -1.3, 6, .6, .03), (1140, 1.2, 5, .6, .025), (1216, -1.1, 6, .6, .03),
-        (1286, 1.0, 9, .8, .05), (1312, -1.2, 8, .8, .045), (1368, 1.3, 6, .6, .03), (1436, -1.1, 6, .6, .03), (1512, 1.2, 7, .5, .025)]
+K, HEAD, X, Y, Z, BANK = _build(); PATCH = _patches(); JUMP, WASH, POOL = _N.JUMP, list(_N.WASH), list(_N.POOL); JUMPS = getattr(_N, "JUMPS", None)                   # more than one that the co-driver reads out
 # nothing stands beside the road: every "wood" begins behind the reach of the plants
-ZONE = np.array([(s, 60, 60, .0, .0, .0, .5, .5) for s in (0, 800, 1604)], float)
-# how the hillside runs across the road: s, left, right; + = the land rises away from it
-SLOPE = np.array([(0, -.06, -.08), (60, -.05, -.06), (150, .10, -.10), (240, .20, -.16), (330, .10, .02), (400, .03, .05), (470, -.05, .16), (540, -.06, .26), (610, .04, .34), (680, -.03, .30), (750, -.14, .26), (830, -.20, .16), (900, -.12, .10), (980, .08, .02), (1060, .20, -.08),
-                  (1130, .24, -.14), (1200, .10, .04), (1280, .02, .12), (1360, .03, .20), (1440, -.06, .16), (1530, -.07, -.04), (1604, -.06, -.07)], float)
+ZONE = np.array([(s, 60, 60, .0, .0, .0, .5, .5) for s in (0, L / 2, L)], float); SLOPE = np.array(_N.SLOPE, float)

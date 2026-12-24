@@ -1,7 +1,7 @@
 # The stage: track, plants in their places, things beside the road
 
 `public/assets/stage/{track,run,scatter,litter,props}*` are made from the film project by `pipeline/stage/`. The byte layout of every file stands in [ASSETS.md](ASSETS.md) and, complete, in the `note` of its `meta`.
-Coordinates: `s` = metres along the centre line, 0…1604; `d` = metres to the right of it. World: X east, Y north, Z up; heading 0 = north, clockwise.
+Coordinates: `s` = metres along the centre line, 0…1604 (3208 on the long road); `d` = metres to the right of it. World: X east, Y north, Z up; heading 0 = north, clockwise.
 
 | file | MB | content |
 | --- | --- | --- |
@@ -29,12 +29,22 @@ The film ends at s = 0 and s = 1604. The game shows both ends, so the world goes
 ## Start, finish, stop (`race.py`)
 The film shows none of them. Boards: start s = 17, yellow warning 1402, finish 1500 (each at d = ±3.3), stop 1603.4 (right); tape on both sides 1479…1501. They are solids 10104–10120, behind everything that the film has.
 
+## A stage is a stretch of a road (`src/stages.ts`, `src/world/course.ts`)
+`STAGES` names a road, a direction and sometimes only a part of the road. `courseOf()` makes the `Course` of it, in the driver's metres from the end of the road where he begins:
+* `start` 10 m after its beginning, `finish` 104 m before its end, `splits` at a quarter, a half and three quarters. On the first two roads these are 10, 1500 and 401, 802, 1203.
+* Clock, notes, map, cameras, boards and leaderboard take their numbers from `track.course`, nothing else knows a length. Notes outside the stretch are left out.
+* A part begins in the middle of its road: `s` at its start is not 10. Another stretch of the same road needs no new files and starts at once.
+* Start and finish of a part belong to the fingerprint of the physics (`src/game/record.ts`), so its times have a table of their own. Whole roads keep their old fingerprint.
+
+## Weather (`src/game/stage.ts`)
+`AIR` holds the usual day of every road: sun, rain and fog over `s`, and its two suns. `Game.look` puts another day on the same road: `storm`, `fog`, and on the moor `dusk`, the evening from start to finish. `looksOf(road)` lists what a road can do; `?look=fog` shows it. A look changes picture and sound, never the grip, so times can be compared.
+
 ## The other direction (`src/stages.ts`, `src/world/back.ts`)
 "Trollvei reversed" and "Skye reversed" are the same roads from their end to their beginning; no file is made for them. `?stage=back`, `?stage=skyeback` or the menu chooses them; when the road is loaded already, the change takes a moment (docs/app.md).
-* **The game** (physics, clock, notes, computer driver, cameras) gets `track.turned()`: a view of the track with s' = 1604 − s and d' = −d. Start, splits and finish keep their numbers. The fingerprint of the physics differs, so every car has a table of its own there, and `checkRun` finds the direction by itself.
+* **The game** (physics, clock, notes, computer driver, cameras) gets `track.turned()`: a view of the track with s' = length − s and d' = −d. Start, splits and finish of a whole road keep their numbers. The fingerprint of the physics differs, so every car has a table of its own there, and `checkRun` finds the direction by itself.
 * **The picture** stays in the coordinates of the film: `App.seen()` hands over the car with its original s and d. Weather and sound tables are looked up with `track.origin(s)`, or `Controls.back`.
-* **Boards and tape of the race** (`RACE` in `back.ts`: solids 10104-10120 on Trollvei, 1106-1122 on Skye) go to the same s' and d'. `turned()` moves the solids, `src/render/props_back.ts` their triangles while the props are loaded.
-* **Cameras** of the replay are turned by `shotsOf()`. Skye reversed has a place of its own behind the menu, `MENU_SKYE_BACK`.
+* **Boards and tape of the race** (`RACE` in `back.ts`: solids 10104-10120 on Trollvei, 1106-1122 on Skye, 2189-2205 on Quiraing) stand at the lines of the whole road in the files, and go to those of the stage that is driven. `turned()` moves the solids, `src/render/props_back.ts` their triangles while the props are loaded.
+* **Cameras** of the replay are turned by `shotsOf()`. `PARKS` in `cameras.ts` holds the places of the car behind the menu, for each direction; the first one that lies on the stage is taken. Roads without cameras chosen by hand get them from `along()`: a tripod in every bend and behind every jump.
 * On Trollvei the baked sun still has the thin shadows of the boards at their old places.
 * `node test/back.test.ts` checks all of it on both roads and lets the computer drive both cars to the finish.
 
@@ -65,27 +75,34 @@ The scripts do not copy the generators of the film, they call them or repeat the
 * `test/stage_props.html?view=s:d:h:yaw:pitch:fov` – things beside the road alone, as linear light, to be compared with `props_ref.py` (Cycles); `hit=post:3:25:.4` stages an accident, `calm=1` measures flicker.
 * `look.py -- check` – every instance against the matrices of the film's geometry nodes.
 
-## Skye, the second road
+## The roads on Skye
 
-A road of its own over open moor: 1604 m like Trollvei, so start, splits, finish and all grids keep their numbers, but other bends, other heights and another finish. `?stage=skye` or the menu chooses it. It uses the sky, the plants, the litter and the materials of Trollvei; everything else is in `public/assets/skye` (37 MB) and takes the place of Trollvei's files by the list `files` in `src/stages.ts`. Only the files of the chosen stage are loaded.
+Two roads of their own over open moor. They use the sky, the plants, the litter and the materials of Trollvei; everything else is in a folder of its own and takes the place of Trollvei's files by `ROADS` in `src/stages.ts`. Only the files of the chosen road are loaded.
 
-    FILM_ROAD=<film project> BUILD_DIR=<folder> sh pipeline/skye/all.sh        # everything, about two minutes, no Blender
+| Road | Metres | Folder | Stages |
+|---|---|---|---|
+| `skye` | 1604, like Trollvei | `public/assets/skye`, 37 MB | Skye, both ways |
+| `quiraing` | 3208: 1.5 km fast along a loch, then two hairpins up to a pass below a cliff | `public/assets/quiraing`, 67 MB | Quiraing, and its halves Staffin (0…1640) and Flodigarry (1568…3208), all both ways |
+
+    FILM_ROAD=<film project> BUILD_DIR=<folder> sh pipeline/skye/all.sh skye        # everything, no Blender: skye 3 minutes, quiraing 10
 
 | File in `pipeline/skye` | What it makes |
 |---|---|
-| `shape.py` | the line: a list of lengths and radii that adds up to 1604 m. `python shape.py map.png` draws it |
-| `relief.py` | the country out to 7 km. Land rises along a few lines while water cuts it down (stream power law); the ridge in the north-west stays jagged, the other hills are rounded |
-| `over_route.py`, `over_side.py` | heights, puddles, the jump at 890 m; what grows where |
+| `roads/<road>.py` | **all numbers of a road**: lengths and radii, heights, jumps, water, trees, signs, hills, shore, cliff, light. Begin here for another one |
+| `shape.py` | the line. `python shape.py map.png` draws it |
+| `relief.py` | the country out to 7 km. Land rises along a few lines while water cuts it down (stream power law); ridges stay jagged, other hills are rounded. A shore beside the road, and a cliff with the blocks that have slid down from it |
+| `over_route.py`, `over_side.py` | heights, puddles, jumps; what grows where |
 | `setup.py` | copies the film's stage tools and changes the copy; the film project is only read |
-| `move.py` | signs, posts, fences, tape and stones of Trollvei, put up along this road |
+| `move.py` | signs, posts, fences, tape and stones of Trollvei, put up along this road; on a longer one they are used again |
 | `light.py` | light under an open sky by formula, no baked shadows (`suns` is empty in `sun.pack`) |
-| `hills.py` | `hills.pack` and its three pictures: everything farther than about 125 m from the road |
+| `hills.py` | `hills.pack` and its three pictures: everything farther than about 125 m from the road, and the water beside it |
 
-What the code knows about it, all by `Track.roadId` (`road_id` in the head of `track.pack`):
+What the code knows about them, all by `Track.roadId` (`road_id` in the head of `track.pack`) or by `ROADS[…].moor`:
 
-- **Finish.** `setFinish()` in `src/world/ends.ts` moves the mirror at the end of the road, and `finishRow()` hands the same numbers to the shaders (`A.finish` in `ambient.wgsl`). `Track.use()` does it for the road that is being driven; the menu may look at the other one meanwhile. All roads must begin at 0, 0 towards +Y.
-- **Hills.** `src/render/hills.ts` draws the mesh into the picture and into its mirror in the wet road. It ignores the reach of the view.
+- **Finish.** `setFinish()` in `src/world/ends.ts` moves the mirror at the end of the road, and `finishRow()` hands the same numbers to the shaders (`A.finish` in `ambient.wgsl`). `Track.use()` does it for the road that is being driven; the menu may look at another one meanwhile. All roads must begin at 0, 0 towards +Y.
+- **Hills.** `src/render/hills.ts` draws the mesh into the picture and into its mirror in the wet road. It ignores the reach of the view. The mesh leaves a gap where the road's own land lies, so `ground.ts` draws that land to its end as soon as there are hills: from the loch one sees the pass 2 km away.
 - **Air and grass.** `A.d.z` in `ambient.wgsl` (number 6 of `light.pack`) is 1 here: `moor_fog()` lets the eye reach the mountains, `moor_tone()` turns green turf into straw and rust.
-- **Weather, cameras, menu, sound.** `weatherAt()`, `SHOTS_SKYE`, `MENU_SKYE`; the echo of the wood and the repair patches are off. The first sun stands in the south-west behind the driver, the second one in the west over the sea. `relief.py` keeps that direction free, and both suns are written down in `stage.ts`, `light.py` and `hills.py`: change them together.
+- **Weather, cameras, menu, sound.** `AIR`, `SHOTS_SKYE`, `PARKS`; the echo of the wood and the repair patches are off. The first sun stands behind the driver, the second one in the west over the sea. `relief.py` keeps that direction free, and both suns are written down in `stage.ts`, `light.py` and `hills.py`: change them together.
+- **Length.** `s` is stored in steps of 5 cm in 16 bits without sign: 3276 m is the longest road. The light volume has a step of 4 m on the long road, because a 3D texture ends at 2048 places.
 
-`node test/skye.test.ts` checks files, finish, ground, hills, cameras, weather and a drive of both cars.
+`node test/skye.test.ts` checks files, finish, ground, hills, cameras, weather and a drive of both cars. `node test/sections.test.ts [road] [drive]` does the same for the long road and all its stages.

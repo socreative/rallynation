@@ -1,9 +1,8 @@
-"""The line of the road of Skye: a list of lengths and radii that adds up to 1604 m. It shares nothing with Trollvei but the length (start boards, splits and finish stand at the same distances).   python shape.py [map.png]"""
+"""The line of a road of Skye: a list of lengths and radii that adds up to its length. All numbers of a road are in one file of roads/.   SKYE_ROAD=roads/skye.py python shape.py [map.png]"""
+import importlib.util, os
 import numpy as np
-DS = .25; L = 1604.0; S = np.arange(0, L + DS / 2, DS)
-#         length, radius (+ right, - left, 0 straight)
-SEG = [(80, 0), (95, 150), (45, 0), (120, -170), (105, 0), (70, 85), (55, 0), (96, -35), (60, 0), (112, 92), (105, 0), (90, -210), (60, 0), (58, 56), (28, 0), (66, -52), (80, 0), (105, 150), (45, 0), (70, -95), (60, 0)]
-SEG[-1] = (L - sum(a for a, _ in SEG[:-1]), 0)
+_s = importlib.util.spec_from_file_location("skye_numbers", os.path.abspath(os.environ["SKYE_ROAD"])); ROAD = importlib.util.module_from_spec(_s); _s.loader.exec_module(ROAD)
+DS = .25; L = ROAD.L; S = np.arange(0, L + DS / 2, DS); SEG = list(ROAD.SEG); SEG[-1] = (L - sum(a for a, _ in SEG[:-1]), 0)
 
 
 def smooth(y, metres):
@@ -31,9 +30,7 @@ if __name__ == "__main__":
     import sys; h, x, y = line(curvature()); report(h, x, y)
     if len(sys.argv) > 1:
         from PIL import Image, ImageDraw, ImageFont
-        import os; sys.path.insert(0, os.path.join(os.environ["FILM_DIR"], "assets")); sys.dont_write_bytecode = True; import route as R
-        f = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 24); a = np.concatenate([np.stack([x, y], 1), np.stack([R.X, R.Y], 1)]); lo, hi = a.min(0), a.max(0); k = 1240 / (hi - lo).max(); W, H = ((hi - lo) * k + 260).astype(int); im = Image.new("RGB", (W, H), (246, 241, 230)); d = ImageDraw.Draw(im); at = lambda x, y: (100 + (x - lo[0]) * k, H - 110 - (y - lo[1]) * k)
-        for X, Y, c, w in ((R.X, R.Y, (195, 195, 190), 6), (x, y, (190, 85, 25), 10)):
-            for a, b in zip(X[::4], Y[::4]): p = at(a, b); d.ellipse([p[0] - w / 2, p[1] - w / 2, p[0] + w / 2, p[1] + w / 2], fill=c)
-        for s in range(200, 1604, 200): p = at(np.interp(s, S, x), np.interp(s, S, y)); d.ellipse([p[0] - 6, p[1] - 6, p[0] + 6, p[1] + 6], fill=(40, 40, 40)); d.text((p[0] + 14, p[1] - 12), str(s), fill=(40, 40, 40), font=f)
-        d.text((30, 24), "Skye (orange), Trollvei (grey)", fill=(40, 40, 40), font=f); p = at(0, 0); d.text((p[0] - 20, p[1] + 14), "start", fill=(40, 40, 40), font=f); p = at(x[-1], y[-1]); d.text((p[0] - 30, p[1] + 14), "Skye finish", fill=(190, 85, 25), font=f); im.save(sys.argv[1])
+        f = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 24); a = np.stack([x, y], 1); lo, hi = a.min(0), a.max(0); k = 1240 / (hi - lo).max(); W, H = ((hi - lo) * k + 260).astype(int); im = Image.new("RGB", (W, H), (246, 241, 230)); d = ImageDraw.Draw(im); at = lambda x, y: (100 + (x - lo[0]) * k, H - 110 - (y - lo[1]) * k)
+        for a, b in zip(x[::4], y[::4]): p = at(a, b); d.ellipse([p[0] - 5, p[1] - 5, p[0] + 5, p[1] + 5], fill=(190, 85, 25))
+        for s in range(200, int(L), 200): p = at(np.interp(s, S, x), np.interp(s, S, y)); d.ellipse([p[0] - 6, p[1] - 6, p[0] + 6, p[1] + 6], fill=(40, 40, 40)); d.text((p[0] + 14, p[1] - 12), str(s), fill=(40, 40, 40), font=f)
+        p = at(0, 0); d.text((p[0] - 20, p[1] + 14), "start", fill=(40, 40, 40), font=f); p = at(x[-1], y[-1]); d.text((p[0] - 30, p[1] + 14), "finish", fill=(190, 85, 25), font=f); im.save(sys.argv[1])

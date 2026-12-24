@@ -27,6 +27,11 @@ if (dash.draw(car, hud)) upload(dash.canvas);
 * Penalties are explained when `hud.penalties` grows: "Back on the road" when the car stands, "Corner cut" below the clock when it drives on.
 * `result.time` contains the penalties, `hud.time` and `splits[].time` do not.
 
+## Choosing a stage
+
+* *Stage* opens the countries (`PLACES` in `src/stages.ts`), a country its stages with length and best time. The line below the title says something about the one that is chosen: `List.moved` in `widgets.ts` tells the page when that changes.
+* The page opens on the country and the stage of now. A new stage needs a row in `STAGES`, nothing here.
+
 ## The first start, and phones
 
 * The first "Start stage" opens the entry form: a name for the time card (2 to 16 Latin letters or figures, an empty field takes "Driver 4821"). It is never shown again; the name can be changed under *Driver*.
@@ -46,7 +51,7 @@ if (dash.draw(car, hud)) upload(dash.canvas);
 | `nogpu.ts` | the page for browsers without WebGPU |
 | `pages.ts`, `widgets.ts` | the pages; lists, rows of settings, key caps |
 | `hud.ts`, `digits.ts`, `clock.ts` | instruments, rolling figures, start clock |
-| `map.ts` | drawing of the stage, finds the corners in the centre line; start, finish and splits come from `src/game/stage.ts` |
+| `map.ts` | drawing of the stage, finds the corners in the centre line; start, finish and splits come from the `Course` of the stage (`src/world/course.ts`) |
 | `paper.ts`, `drawings.ts` | paper of the time card, arrows and signs |
 | `dash.ts`, `dashfont.ts` | display on the steering wheel |
 | `settings.ts`, `results.ts` | what is stored, valid ranges |

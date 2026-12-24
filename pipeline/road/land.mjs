@@ -1,7 +1,7 @@
 // Second step of land.py: simplify the terrain of the film and cut it into chunks.   node pipeline/road/land.mjs   (BUILD_DIR)
 // Level 0 is made of a whole side at once, so it has no chunk borders. Then the triangles are sorted into pieces along s; points that two pieces share are locked while levels 1 and 2 are made.
 import fs from 'fs'; import path from 'path'; import { MeshoptSimplifier as S } from 'meshoptimizer/simplifier'; import { MeshoptEncoder as E } from 'meshoptimizer/encoder';
-await S.ready; await E.ready; const DIR = path.join(process.env.BUILD_DIR || 'build', 'road'), T0 = Date.now(), log = (...a) => console.log(((Date.now() - T0) / 1000).toFixed(1) + 's', ...a);
+await S.ready; await E.ready; const DIR = path.join(process.env.BUILD_DIR || 'build', 'road'), LENGTH = Number(process.env.STAGE_LENGTH || 1604), T0 = Date.now(), log = (...a) => console.log(((Date.now() - T0) / 1000).toFixed(1) + 's', ...a);
 const CT = { f32: Float32Array, u32: Uint32Array };
 function read(f) { const d = fs.readFileSync(f), n = d.readUInt32LE(4), h = JSON.parse(d.toString('utf8', 8, 8 + n)), o = {}; for (const [k, e] of Object.entries(h.arrays)) { const at = 8 + n + e.offset; o[k] = new CT[e.dtype](d.buffer.slice(d.byteOffset + at, d.byteOffset + at + e.bytes)); } return [h.meta, o]; }
 function write(f, meta, arrays) {
@@ -29,7 +29,7 @@ for (const [band, o] of Object.entries(meta)) {
     if (plan.outer) { const l = lockSide.slice(); for (let i = 0; i < n; i++) if (Math.abs(sd[2 * i + 1]) < plan.outer[0]) l[i] = 1; t0 = simpLong(t0, plan.outer[1], l); }
     log(band, q ? 'right' : 'left', src.length / 3, '->', t0.length / 3, 'triangles');
     const bins = new Map(), owner = new Int32Array(n).fill(-1), lock = lockSide.slice();
-    for (let i = 0; i < t0.length; i += 3) { const s = mid(t0, i), b = Math.min(Math.floor(s / o.bin), Math.ceil(1604 / o.bin) - 1); let l = bins.get(b); if (!l) bins.set(b, l = []); l.push(t0[i], t0[i + 1], t0[i + 2]); for (let k = 0; k < 3; k++) { const v = t0[i + k]; if (owner[v] >= 0 && owner[v] !== b) lock[v] = 1; owner[v] = b; } }
+    for (let i = 0; i < t0.length; i += 3) { const s = mid(t0, i), b = Math.min(Math.floor(s / o.bin), Math.ceil(LENGTH / o.bin) - 1); let l = bins.get(b); if (!l) bins.set(b, l = []); l.push(t0[i], t0[i + 1], t0[i + 2]); for (let k = 0; k < 3; k++) { const v = t0[i + k]; if (owner[v] >= 0 && owner[v] !== b) lock[v] = 1; owner[v] = b; } }
     for (const b of [...bins.keys()].sort((x, y) => x - y)) {
       const lods = [new Uint32Array(bins.get(b))]; for (const k of [1, 2]) lods.push(simp(lods[k - 1], plan.err[k], lock)[0]);
       // own points of the chunk; triangles across a jump of s get copies of their points with fitting stage coordinates

@@ -2,7 +2,7 @@
  * bend or crest, aim badly, judge speed wrongly, brake too late, forget to lift and get into a panic. Nothing in here knows the forces on the tyres. Used by feel.ts to compare versions of the car. */
 // @ts-nocheck – runs in Node, and the project does without the types of Node
 import { Game } from '../src/game/game.ts';
-import { FINISH, START } from '../src/game/stage.ts';
+import { FINISH, START } from './physics.lib.ts';
 import { DEFAULT_SETTINGS } from '../src/types.ts';
 import { centrePoint } from '../src/world/track.ts';
 import * as P from '../src/physics/params.ts';

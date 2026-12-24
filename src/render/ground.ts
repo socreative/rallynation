@@ -101,12 +101,14 @@ export class Ground implements WorldPart {
   /** Choose chunks and levels of detail for a view: road, then land from near to far, then the ditches. */
   cull(_: GPUCommandEncoder, v: WorldView) {
     if (!this.ready) return; let L = this.lists.get(v); if (!L) this.lists.set(v, L = { road: new List(), land: new List(), water: new List() }); const { road, land, water } = L, main = v.target === 'main', f = v.data.f, pos = v.data.pos, cx = pos[0], cy = pos[1], cz = pos[2], coarse = main ? 0 : 1; let tris = 0; road.n = land.n = water.n = 0;
+    // the hills leave a gap where the land of the road lies: wherever they are drawn, the land goes to its end
+    const end = v.target !== 'cube' && this.R.parts.some(p => p.name === 'hills') ? Infinity : v.far;
     // long lenses bring things closer: f[75] = tangent of half the width of the picture, .65 in the cockpit
     const scale = (f[83] || 1) * (main ? Math.min(1, Math.max(f[75] / .65, .15)) : 1);
     if (this.show.road) {
       const m = this.roadMeta, lods = m.lods, last = lods.length - 1, step = m.rows * m.cols;
       for (let i = 0; i < this.roads.length; i++) {
-        const q = this.roads[i], x = q.x - cx, y = q.y - cy, z = q.z - cz, dist = Math.max(0, Math.sqrt(x * x + y * y + z * z) - q.r); if (dist > v.far || !inView(f, x, y, z, q.r)) continue; let k = 0; while (k < last && dist * scale > lods[k].until) k++;
+        const q = this.roads[i], x = q.x - cx, y = q.y - cy, z = q.z - cz, dist = Math.max(0, Math.sqrt(x * x + y * y + z * z) - q.r); if (dist > end || !inView(f, x, y, z, q.r)) continue; let k = 0; while (k < last && dist * scale > lods[k].until) k++;
         const l = lods[Math.min(last, k + coarse)]; road.add(l.first, l.count, q.i * step, idOf(q), dist); tris += l.count / 3;
       }
     }
@@ -114,7 +116,7 @@ export class Ground implements WorldPart {
       const c = this.landChunks, m = this.landMeta;
       for (let i = 0; i < this.lands.length; i++) {
         const b = this.lands[i], lo = b.lo, hi = b.hi, lx = lo[0] - cx, ly = lo[1] - cy, lz = lo[2] - cz, hx = hi[0] - cx, hy = hi[1] - cy, hz = hi[2] - cz; let out = false; for (let q = PLANES_AT; q < PLANES_AT + 20 && !out; q += 4) out = (f[q] > 0 ? hx : lx) * f[q] + (f[q + 1] > 0 ? hy : ly) * f[q + 1] + (f[q + 2] > 0 ? hz : lz) * f[q + 2] + f[q + 3] < 0; if (out) continue;
-        const x = Math.max(lx, -hx, 0), y = Math.max(ly, -hy, 0), z = Math.max(lz, -hz, 0), dist = Math.sqrt(x * x + y * y + z * z); if (dist > v.far) continue; const o = b.i * 20, u = m.lodUntil[m.bands[c[o + m.bandColumn]]], k = Math.min(2, (dist * scale > u[1] ? 2 : dist * scale > u[0] ? 1 : 0) + coarse), count = c[o + 11 + k * 2]; if (count > 0) { land.add(c[o + 10 + k * 2], count, 0, idOf(b), dist); tris += count / 3; }
+        const x = Math.max(lx, -hx, 0), y = Math.max(ly, -hy, 0), z = Math.max(lz, -hz, 0), dist = Math.sqrt(x * x + y * y + z * z); if (dist > end) continue; const o = b.i * 20, u = m.lodUntil[m.bands[c[o + m.bandColumn]]], k = Math.min(2, (dist * scale > u[1] ? 2 : dist * scale > u[0] ? 1 : 0) + coarse), count = c[o + 11 + k * 2]; if (count > 0) { land.add(c[o + 10 + k * 2], count, 0, idOf(b), dist); tris += count / 3; }
       }
       land.sort();
     }

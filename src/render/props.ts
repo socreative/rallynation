@@ -113,11 +113,11 @@ export class Props implements WorldPart {
     const { tex, smp, sto } = entry, F = 2; this.layout = layoutOf(R.gpu, 'props', [{ ...smp(0), visibility: F }, tex(1, 'float', '2d', F), tex(2, 'float', '2d', F), tex(3, 'float', '2d', F), sto(4), sto(5)]); this.module = shader(R.gpu.device, SHARED_GROUND + '\n' + code, 'props');
   }
 
-  /** Once more for another road or the other direction (R.back): the materials and the shaders stay. */
+  /** Once more for another road or another stage on the same one (R.course): the materials and the shaders stay. */
   async load(loader: Loader) {
     const d = this.R.gpu.device, U = GPUBufferUsage, own = (b: GPUBuffer) => this.own.add(b), p = await loader.pack<PropsMeta>('stage/props.pack'), m = p.meta, [vb, wh, ib, pc, materials] = await Promise.all([p.bytes('vb'), p.bytes('wh'), p.bytes('ib'), p.get<Float32Array>('pieces'), this.materials ?? this.pictures(loader)]);
     this.materials = materials; this.own.free(); this.meta = m; this.lists.clear(); this.reset(); this.memory.length = 0; this.from = Infinity; this.to = -1;
-    if (this.R.back && Track.last) turnRace(Track.last, m.nodes as any, vb, wh, new Uint32Array(ib.buffer, ib.byteOffset, ib.byteLength / 4), pc, PIECE);
+    const to = this.R.course, T = Track.last; if (to && T && (to.back || to.from || to.to !== T.length)) turnRace(T, to, m.nodes as any, vb, wh, new Uint32Array(ib.buffer, ib.byteOffset, ib.byteLength / 4), pc, PIECE);
     this.vb = own(bufferOf(d, vb, U.VERTEX, 'props vertices')); this.at = own(bufferOf(d, wh, U.VERTEX, 'props places')); this.ib = own(bufferOf(d, ib, U.INDEX, 'props indices'));
     const nodes = new Float32Array(m.nodes.length * 8); m.nodes.forEach((n, i) => { nodes.set(n.lo, i * 8); nodes.set(n.size, i * 8 + 4); for (const q of n.draws) q.node = i; });
     const n = pc.length / PIECE; this.poses = new Float32Array(Math.max(1, n + 1) * ROW); this.pieces.length = 0; this.rows.clear();                       // one row more than pieces: the last one looks for its neighbour
@@ -144,11 +144,14 @@ export class Props implements WorldPart {
   /** Everything back in its place: a new run, or the beginning of the replay. The hits of the last run are kept until a new one happens. */
   reset() { this.pieces.forEach((p, i) => { if (this.poses[i * ROW + 3]) this.setPiece(p.solid, null); }); this.thrown.clear(); this.loose.clear(); this.fresh = true; this.wound = false; this.clock = 0; this.last = NaN; }
 
+  /** Is this place of the road at the start line? */
+  private begins(s: number) { const q = this.R.course; return q ? (q.back ? LENGTH - s : s) < q.from + 12 : s < 12; }
+
   /** Hits of this picture, and everything that flies one step on. */
   private fly(i: FrameInput) {
     const c = i.state; if (!c) return; let d = this.last === this.last ? c.t - this.last : 0; const way = len(c.x - this.lx, c.y - this.ly), was = this.clock;
     // the clock of the car starts again when it is put back on the road: ours goes on, unless this is another run
-    if (Math.abs(d) > .5) { if (way > 60 || (d < 0 && Math.min(c.s, LENGTH - c.s) < 12)) { this.reset(); d = 0; } else d = Math.sign(-d) * i.dt; } else if (d < -1e-4 || d > 2.5 * i.dt + .002) this.wound = true; if (this.last !== this.last) this.clock = c.t; this.last = c.t; this.lx = c.x; this.ly = c.y; this.clock += d; const now = this.clock;
+    if (Math.abs(d) > .5) { if (way > 60 || (d < 0 && this.begins(c.s))) { this.reset(); d = 0; } else d = Math.sign(-d) * i.dt; } else if (d < -1e-4 || d > 2.5 * i.dt + .002) this.wound = true; if (this.last !== this.last) this.clock = c.t; this.last = c.t; this.lx = c.x; this.ly = c.y; this.clock += d; const now = this.clock;
     for (const e of i.events ?? []) {
       if (e.type !== 'hit' || e.solid === undefined || !this.rows.has(e.solid) || this.thrown.has(e.solid)) continue; const age = clamp(c.t - e.t, 0, .2), v: [number, number, number] = [e.vx ?? c.vx, e.vy ?? c.vy, e.vz ?? c.vz], old = this.memory.find(q => q.solid === e.solid && q.flight.hit.t === e.t && q.flight.hit.v[0] === v[0]);
       if (old) { old.t0 = now - age; old.moves = true; this.thrown.set(e.solid, old); continue; } if (this.fresh) { this.memory.length = 0; this.fresh = false; }

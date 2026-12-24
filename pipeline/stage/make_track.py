@@ -42,7 +42,7 @@ def nature():
 def world_map(step=2.0, reach=140.0):
     """Nearest point of the centre line for a regular world grid."""
     x0, y0 = (np.floor((v.min() - reach) / step) * step for v in (R.X, R.Y)); w, h = (int(np.ceil((v.max() + reach - o) / step)) + 1 for v, o in ((R.X, x0), (R.Y, y0))); P = np.stack(np.meshgrid(x0 + step * np.arange(w), y0 + step * np.arange(h)), -1).reshape(-1, 2)
-    s, d = sd(P); q = np.stack([np.round(s * 20), np.clip(np.round(d * 200), -32767, 32767)], 1).astype(np.int16).reshape(h, w, 2); log("sdmap", q.shape); return q, dict(x0=float(x0), y0=float(y0), step=step, w=w, h=h, sUnit=1 / 20, dUnit=1 / 200)
+    s, d = sd(P); q = np.stack([np.round(s * 20), np.clip(np.round(d * 200), -32767, 32767)], 1).astype(np.int32).astype(np.int16).reshape(h, w, 2); log("sdmap", q.shape); return q, dict(x0=float(x0), y0=float(y0), step=step, w=w, h=h, sUnit=1 / 20, dUnit=1 / 200)
 
 
 run = sim("run"); road, land = heights(); surf = nature(); smap, smeta = world_map(); so, _ = SO.collect(); log("solids", len(so), {SO.TYPES[i][0]: int((so[:, 4] == i).sum()) for i in range(len(SO.TYPES))})
@@ -50,9 +50,9 @@ line = {k: v.astype(np.float32) for k, v in dict(x=R.X, y=R.Y, z=R.Z, head=R.HEA
 s0 = np.concatenate([[0], np.cumsum([a for a, _ in R.SEG])]); L3 = lambda a: [[round(float(x), 3) for x in q] for q in a]
 meta = dict(length=R.L, ds=R.DS, n=len(R.S), halfWidth=R.HALF_W, road=ROAD, land=LAND, surf=SURF, sdmap=smeta, solidTypes=[n for n, _, _ in SO.TYPES], solidInfo=[dict(name=n, kind=k, mass=m) for n, k, m in SO.TYPES],
             note="x y z head k bank edgeL edgeR open line_d line_v: one value every ds metres. Heading: 0 = +Y, clockwise positive; k = curvature 1/m, + = right turn; bank: slope, + = falls to the right (already part of h_road); edgeL / edgeR: paved half width, positive on both sides. "
-                 "h_road, h_land: height above z(s), times unit. surf: water depth (times waterUnit m), loose dirt, 0 tarmac .. 255 soft, repair patch (> 127 = inside).",
+                 "h_road, h_land: height above z(s), times unit. sdmap: s (read it without a sign: up to 3276 m), d. surf: water depth (times waterUnit m), loose dirt, 0 tarmac .. 255 soft, repair patch (> 127 = inside).",
             pools=dict(columns=["s", "d", "halfLength", "halfWidth", "depth"], rows=L3(R.POOL)), wash=dict(columns=["s", "halfLength", "side", "strength"], rows=L3(R.WASH)), patches=dict(columns=["s0", "s1", "d0", "d1", "skew"], rows=L3(R.PATCH)),
-            segments=dict(columns=["s", "length", "radius (0 = straight, + = right)"], rows=L3((a, l, r) for a, (l, r) in zip(s0, R.SEG))), jump=getattr(R, "JUMP", 1238.0), **({"road_id": os.environ["STAGE_ROAD"]} if "STAGE_ROAD" in os.environ else {}), finish=[float(R.X[-1]), float(R.Y[-1]), float(np.sin(R.HEAD[-1])), float(np.cos(R.HEAD[-1]))],
+            segments=dict(columns=["s", "length", "radius (0 = straight, + = right)"], rows=L3((a, l, r) for a, (l, r) in zip(s0, R.SEG))), jump=getattr(R, "JUMP", 1238.0), **({"jumps": R.JUMPS} if getattr(R, "JUMPS", None) else {}), **({"road_id": os.environ["STAGE_ROAD"]} if "STAGE_ROAD" in os.environ else {}), finish=[float(R.X[-1]), float(R.Y[-1]), float(np.sin(R.HEAD[-1])), float(np.cos(R.HEAD[-1]))],
             zones=dict(columns=["s", "clearLeft", "clearRight", "densityLeft", "densityRight", "deepForest", "birchLeft", "birchRight"], rows=L3(R.ZONE)), rough=dict(amp=.0035, ds=.23, dd=.3, seed=77, note="fine noise that the film's car felt on top of h_road: amp * vnoise(s / ds, d / dd, seed) of route.py"))
 # No "vertex" or "index" hints in track.pack and run.pack, plain gzip only: the server of the leaderboard drives every run again with these files, and it cannot load the WebAssembly decoder of the mesh codecs.
 publish("track.pack", meta, {**line, "h_road": road, "h_land": land, "surf": surf, "solids": so, "sdmap": smap}); log("done")

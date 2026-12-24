@@ -1,28 +1,61 @@
-/** The stages that can be driven: Trollvei and a road on the moor of Skye, both in both directions. No DOM: tests read this too.
+/** The stages that can be driven, and the roads and places that they belong to. No DOM: tests read this too.
  *
- * Driven from its end, the road is another stage for everything that counts: s begins at 0 where the film's stage ends, d is to the right of the driver, start, splits and finish have the same numbers (Track.turned() in world/track.ts).
- * The picture knows nothing of it and goes on in the coordinates of the film.
+ * A stage is a road, a direction, and sometimes only a part of the road (world/course.ts). Driven from its end, the road is another stage for everything that counts: s begins at 0 where the data ends, d is to the right of the driver (Track.on() in world/track.ts).
+ * The picture knows nothing of it and goes on in the coordinates of the data.
  *
  * Another road has its own data files (pipeline/skye) in the place of those of Trollvei. What the game must know about it besides is asked for by the name in the head of its track.pack (Track.roadId): weather, cameras, sound. */
-export type StageId = 'trollvei' | 'back' | 'skye' | 'skyeback';
-export type RoadId = 'trollvei' | 'skye';
-export interface StageSpec { id: StageId; name: string; /** one line for the menu */ about: string; /** number in the rally */ number: number; /** the road that it lies on, and whether it is driven from the end to the beginning */ road: RoadId; back: boolean; /** its own data files, by the name of the file of Trollvei that they take the place of */ files: Record<string, string> }
+import { stretchOf, wayOf } from './world/course.ts';
 
-/** The land of the second road. Sky, plants, the shapes of the litter and the materials of the roadside things are those of Trollvei. */
-const SKYE: Record<string, string> = {
-  ...Object.fromEntries(['track.pack', 'run.pack', 'road.pack', 'land.pack', 'scatter.pack', 'light.pack', 'ground_light.avif', 'props.pack', 'hills.pack', 'hills_color.avif', 'hills_shape.avif', 'hills_light.avif'].map(f => ['stage/' + f, 'skye/' + f])),
-  'sky/evening.pack': 'skye/evening.pack', 'sun/sun.pack': 'skye/sun.pack', 'sun/volume.avif': 'skye/sun_volume.avif', 'sun/ground.avif': 'skye/sun_ground.avif',
+export type RoadId = 'trollvei' | 'skye' | 'quiraing';
+export type PlaceId = 'norway' | 'skye';
+export type StageId = 'trollvei' | 'back' | 'skye' | 'skyeback' | 'quiraing' | 'quiraingback' | 'staffin' | 'staffinback' | 'flodigarry' | 'flodigarryback';
+
+/** Where a rally is held. */
+export interface PlaceSpec { id: PlaceId; name: string; /** one line for the menu */ about: string }
+export const PLACES: Record<PlaceId, PlaceSpec> = {
+  norway: { id: 'norway', name: 'Norway', about: 'Narrow wet road through a dark forest' },
+  skye: { id: 'skye', name: 'Isle of Skye', about: 'Open moor under the mountains, hardly a tree' },
 };
 
+export interface RoadSpec { id: RoadId; place: PlaceId; /** metres, as in its track.pack */ length: number; /** open land: hills in the distance, another air, no echo from a wood */ moor: boolean; /** its own data files, by the name of the file of Trollvei that they take the place of */ files: Record<string, string> }
+/** The land of a road on the moor. Sky, plants, the shapes of the litter and the materials of the roadside things are those of Trollvei. */
+const moor = (dir: string): Record<string, string> => ({
+  ...Object.fromEntries(['track.pack', 'run.pack', 'road.pack', 'land.pack', 'scatter.pack', 'light.pack', 'ground_light.avif', 'props.pack', 'hills.pack', 'hills_color.avif', 'hills_shape.avif', 'hills_light.avif'].map(f => ['stage/' + f, dir + f])),
+  'sky/evening.pack': dir + 'evening.pack', 'sun/sun.pack': dir + 'sun.pack', 'sun/volume.avif': dir + 'sun_volume.avif', 'sun/ground.avif': dir + 'sun_ground.avif',
+});
+export const ROADS: Record<RoadId, RoadSpec> = {
+  trollvei: { id: 'trollvei', place: 'norway', length: 1604, moor: false, files: {} },
+  skye: { id: 'skye', place: 'skye', length: 1604, moor: true, files: moor('skye/') },
+  quiraing: { id: 'quiraing', place: 'skye', length: 3208, moor: true, files: moor('quiraing/') },
+};
+
+export interface StageSpec {
+  id: StageId; name: string; /** one line for the menu */ about: string; /** number in the rally */ number: number;
+  /** the road that it lies on, whether it is driven from the end to the beginning, and which part of it: from … to in the metres of its data, missing = all of it */ road: RoadId; back: boolean; part?: readonly [number, number];
+  /** those of its road */ files: Record<string, string>;
+}
+const stage = (id: StageId, name: string, about: string, number: number, road: RoadId, back: boolean, part?: readonly [number, number]): StageSpec => ({ id, name, about, number, road, back, ...(part ? { part } : {}), files: ROADS[road].files });
+/** The two halves of the long road. They overlap in the middle: the end of the one is the room to brake of the other. */
+const NEAR = [0, 1640] as const, FAR = [1568, 3208] as const;
 export const STAGES: Record<StageId, StageSpec> = {
-  trollvei: { id: 'trollvei', name: 'Trollvei', about: 'Out of the rain into the evening sun', number: 7, road: 'trollvei', back: false, files: {} },
-  back: { id: 'back', name: 'Trollvei reversed', about: 'Out of the sun into the rain', number: 8, road: 'trollvei', back: true, files: {} },
-  skye: { id: 'skye', name: 'Skye', about: 'Open moor under the mountains, hardly a tree', number: 9, road: 'skye', back: false, files: SKYE },
-  skyeback: { id: 'skyeback', name: 'Skye reversed', about: 'The evening sun behind you, the mountains ahead', number: 10, road: 'skye', back: true, files: SKYE },
+  trollvei: stage('trollvei', 'Trollvei', 'Out of the rain into the evening sun', 7, 'trollvei', false),
+  back: stage('back', 'Trollvei reversed', 'Out of the sun into the rain', 8, 'trollvei', true),
+  skye: stage('skye', 'Skye', 'The old moor road, with a jump over the brow', 9, 'skye', false),
+  skyeback: stage('skyeback', 'Skye reversed', 'The evening sun behind you, the mountains ahead', 10, 'skye', true),
+  quiraing: stage('quiraing', 'Quiraing', 'The long one: along the loch and over the pass', 11, 'quiraing', false),
+  quiraingback: stage('quiraingback', 'Quiraing reversed', 'Over the pass first, then flat out for the loch', 12, 'quiraing', true),
+  staffin: stage('staffin', 'Staffin', 'Fast and wide along the loch', 13, 'quiraing', false, NEAR),
+  staffinback: stage('staffinback', 'Staffin reversed', 'Down from the hill to the loch', 14, 'quiraing', true, NEAR),
+  flodigarry: stage('flodigarry', 'Flodigarry', 'Hairpins up to the pass and down again', 15, 'quiraing', false, FAR),
+  flodigarryback: stage('flodigarryback', 'Flodigarry reversed', 'The pass from its other side, into the light', 16, 'quiraing', true, FAR),
 };
 
-/** The stage of a road that is driven this way. */
-export const stageOf = (road: RoadId, back: boolean): StageId => Object.values(STAGES).find(q => q.road === road && q.back === back)!.id;
+/** The stage that is the whole road, driven this way. */
+export const stageOf = (road: RoadId, back: boolean): StageId => Object.values(STAGES).find(q => q.road === road && q.back === back && !q.part)!.id;
+export const placeOf = (s: StageSpec): PlaceSpec => PLACES[ROADS[s.road].place];
+export const stagesIn = (place: PlaceId): StageSpec[] => Object.values(STAGES).filter(s => ROADS[s.road].place === place);
+/** Metres between start and finish. */
+export const metres = (s: StageSpec) => wayOf(stretchOf(ROADS[s.road].length, s.back, s.part));
 
 const KEY = 'trollvei84.stage';
 export const isStage = (v: unknown): v is StageId => typeof v === 'string' && Object.hasOwn(STAGES, v);

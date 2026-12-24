@@ -7,7 +7,7 @@ import { LINES, MAX_BODY, checkPost, cut, placeOf, tagOf } from '../src/net/rule
 import { onRequest } from '../functions/api/scores.ts';
 import { openDatabase } from '../tools/scores_server.ts';
 import { Scores, boardOf } from '../src/net/scores.ts';
-import { FINISH, SPLITS, START } from '../src/game/stage.ts';
+import { SPLITS } from '../src/world/course.ts'; import { FINISH, START } from './physics.lib.ts';
 import { checkRun } from '../src/game/check.ts';
 import { loadTrack } from './physics.lib.ts';
 import { STYLES, planFor } from './physics.drivers.ts';
@@ -47,7 +47,7 @@ env = await make('', 'x'); r = await call(env, 'POST', '', P); test('without the
 test('only the first hundred are shown', r.top.length === 100 && r.n > 100, [r.top.length, r.n]); test('place below the table', placeOf(r, 200000) === r.n + 1, placeOf(r, 200000)); const kept = await env.DB.prepare('SELECT COUNT(*) AS n FROM records').first(); test('records only of the first hundred', kept.n === 100, kept);
 
 // ------------------------------------------------------------------ the game's side: what is sent, what waits
-{ const store = new Map(); Object.defineProperty(globalThis, 'localStorage', { value: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) }, configurable: true }); env = await make(); let there = true, posts = 0, gets = 0;
+{ const store = new Map(); Object.defineProperty(globalThis, 'localStorage', { value: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) }, configurable: true }); env = await make(); let there = true, posts = 0, gets = 0;
   const from = { get: async b => { gets++; return there ? call(env, 'GET', '?board=' + b) : null; }, post: async run => { if (!there) return null; posts++; const a = await call(env, 'POST', '', run); return a.status === 200 ? a : a.status === 400 ? 'refused' : null; }, remove: async id => there && (await call(env, 'DELETE', '', { id })).status === 200 };
   const S = new Scores(from), me = id(3), go = (q, name = 'Åse') => S.send(q.r, me, name, 'auto', .5), by = [...runs].sort((a, b) => a.r.time - b.r.time), [quick, second, , last] = by; test('no board, no question', await S.load() === null && gets === 0 && !S.any); test('number of the board from the record', boardOf(quick.r.record) === B);
   let t = await go(last); test('the first run is sent', posts === 1 && t.n === 1 && S.best('Åse') === last.post.time && S.any, t); t = await go(second); test('a better one too', posts === 2 && t.n === 1 && t.top[0].time === second.post.time && t.top[0].tag === S.tag(me, 'Åse'), t); t = await go(last); test('a slower one is not, the table comes from the last minute', posts === 2 && gets === 0 && t.top[0].time === second.post.time);

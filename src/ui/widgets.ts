@@ -9,7 +9,7 @@ export interface Item { label: string; note?: string; run(): void }
 
 /** Vertical list; the chosen entry stands on a road sign. */
 export class List {
-  readonly el = h('div', 'list'); index = 0; private buttons: HTMLButtonElement[]; private plate: HTMLElement;
+  readonly el = h('div', 'list'); index = 0; /** told whenever the cursor stands on another entry */ moved: ((i: number) => void) | null = null; private buttons: HTMLButtonElement[]; private plate: HTMLElement;
   constructor(readonly items: Item[], width = 480, private row = 72) {
     this.plate = h('div', 'cursor'); this.plate.append(sign(width, row)); this.el.append(this.plate); this.el.style.setProperty('--row', row / 100 + 'rem'); this.el.style.width = width / 100 + 'rem';
     this.buttons = items.map((it, i) => { const b = h('button', 'item', h('span', '', it.label), it.note ? h('small', '', it.note) : null); b.type = 'button'; b.addEventListener('pointermove', () => this.select(i)); b.addEventListener('click', () => { this.select(i); it.run(); }); this.el.append(b); return b; });
@@ -17,7 +17,7 @@ export class List {
   }
   note(i: number, text: string) { const b = this.buttons[i]; let s = b.querySelector('small'); if (!s) b.append(s = h('small')); s.textContent = text; }
   label(i: number, text: string) { this.buttons[i].firstElementChild!.textContent = text; }
-  select(i: number, focus = true) { this.index = i; this.plate.style.transform = `translateY(${i * this.row / 100}rem)`; this.buttons.forEach((b, k) => { b.classList.toggle('sel', k === i); b.tabIndex = k === i ? 0 : -1; }); if (focus) this.buttons[i].focus({ preventScroll: true }); }
+  select(i: number, focus = true) { this.index = i; this.moved?.(i); this.plate.style.transform = `translateY(${i * this.row / 100}rem)`; this.buttons.forEach((b, k) => { b.classList.toggle('sel', k === i); b.tabIndex = k === i ? 0 : -1; }); if (focus) this.buttons[i].focus({ preventScroll: true }); }
   nav(n: Nav): boolean {
     const k = this.items.length; if (n === 'up') this.select((this.index + k - 1) % k); else if (n === 'down') this.select((this.index + 1) % k); else if (n === 'ok') this.items[this.index].run(); else return false; return true;
   }

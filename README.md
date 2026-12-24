@@ -1,10 +1,10 @@
 # Rally Nation
 
-**Rally stages of 1.5 km in your browser: a wet forest road and an open moor. Nothing to install: open it and drive.**
+**Rally stages of 1.5 and 3 km in your browser: a wet forest road and the open moors of Skye. Nothing to install: open it and drive.**
 
 ![From the seat beside the driver: helmet, hands on the wheel, the wiper on its way, puddles on a road through an autumn forest](docs/pictures/cockpit.jpg)
 
-**Play: <https://rallynation.vercel.app>** · Made from [Trollvei 84](https://github.com/matthewthedude/rallybench) by [Matthew Abides](https://x.com/matthewabides), with a second car and a second stage · [The film it comes from](https://github.com/matthewthedude/rallybench-film) · [How it works](#how-it-works)
+**Play: <https://rallynation.vercel.app>** · Made from [Trollvei 84](https://github.com/matthewthedude/rallybench) by [Matthew Abides](https://x.com/matthewabides), with a second car and more stages · [The film it comes from](https://github.com/matthewthedude/rallybench-film) · [How it works](#how-it-works)
 
 ## Run it yourself
 
@@ -39,7 +39,7 @@ VARG, KESTREL, NORDLYS and all other brands on the car, the names on its windows
 
 *Pictures of the running game, nothing is retouched.*
 
-Two roads, two cars. Trollvei goes through a wet forest, Skye over an open moor with mountains behind it, and both can be driven in both directions. No rivals on the road, but a board with the best times of the world, and you can watch your run again from outside. The first visit loads about 220 MB; after that the browser has everything, and Skye adds 37 MB the first time you choose it. Before the first start the entry form asks for a name.
+Ten stages on three roads, two cars. Trollvei in Norway goes through a wet forest. On the Isle of Skye there is an old moor road and a longer one, Quiraing: 3 km along a loch and over a pass, as a whole or in two halves. All of them can be driven in both directions. No rivals on the road, but a board with the best times of the world, and you can watch your run again from outside. The first visit loads about 220 MB; after that the browser has everything, and the roads on Skye add 37 MB (Skye) and 67 MB (Quiraing) the first time you choose them. Before the first start the entry form asks for a name.
 
 ## What you need
 

@@ -5,6 +5,8 @@ import path from 'node:path';
 import { parsePack } from '../src/core/pack.ts';
 import { Track } from '../src/world/track.ts';
 
+/** the lines of Trollvei, the first road */
+export const START = 10, FINISH = 1500;
 const dir = path.join(import.meta.dirname, '../public/assets/stage/');
 export const loadTrack = async (): Promise<Track> => Track.from(parsePack(new Uint8Array(fs.readFileSync(dir + 'track.pack'))), parsePack(new Uint8Array(fs.readFileSync(dir + 'run.pack'))));
 export const deg = (x: number) => x * 180 / Math.PI;

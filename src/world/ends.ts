@@ -1,9 +1,9 @@
-/** The stage has two ends, the world has none: behind the start and behind the finish it goes on as its own mirror image. The mirrors are upright planes across the road, at s = 0 and at s = LENGTH.
+/** The stage has two ends, the world has none: behind the start and behind the finish it goes on as its own mirror image. The mirrors are upright planes across the road, at s = 0 and at s = LENGTH, the length of the road that is in use.
  *
  *  A reflection keeps every height, every distance and the side of the road: the place (s, d) with s < 0 is the image of (-s, d), the place with s > LENGTH the image of (2 LENGTH - s, d).
  *  So everything that is known about the stage (ground, water, light, sun, fog) is known behind its ends too: look it up at the folded place. The same functions for shaders: src/render/wgsl/ends.wgsl; they get the finish of the road as numbers.
  *  Nothing of the stage reaches over the planes. At both of them the road is level and straight, so there is no edge to be seen. */
-export const LENGTH = 1604;
+export let LENGTH = 1604;
 /** metres of world behind each end */
 export const REACH = 300;
 export type End = 0 | 1 | 2;
@@ -11,9 +11,9 @@ interface Plane { x: number; y: number; /** unit vector that points away from th
 /** [1] behind the start, [2] behind the finish */
 const FINISH: Plane = { x: -777.021627, y: 907.321729, tx: -.9495666026, ty: -.3135654114 };
 export const PLANES: readonly [null, Plane, Plane] = [null, { x: 0, y: 0, tx: 0, ty: -1 }, { ...FINISH }];
-/** The finish of another road: x, y and the direction in which the road leaves it (track.pack). Without numbers that of Trollvei. All roads begin at 0, 0 towards +Y and have the same length. */
-export function setFinish(p?: readonly number[]) { Object.assign(PLANES[2], p ? { x: p[0], y: p[1], tx: p[2], ty: p[3] } : FINISH); }
-/** The same numbers for the shaders (AmbientParams.finish in ambient.wgsl). */
+/** The end of another road: x, y, the direction in which the road leaves it (track.pack), and its length. Without numbers those of Trollvei. All roads begin at 0, 0 towards +Y. */
+export function setFinish(p?: readonly number[], length = 1604) { LENGTH = length; Object.assign(PLANES[2], p ? { x: p[0], y: p[1], tx: p[2], ty: p[3] } : FINISH); }
+/** The same numbers for the shaders (AmbientParams.finish in ambient.wgsl; the length is d.w there). */
 export const finishRow = (): number[] => { const q = PLANES[2]; return [q.x, q.y, q.tx, q.ty]; };
 
 /** Distance along the stage of the original of s. */

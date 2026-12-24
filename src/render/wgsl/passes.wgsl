@@ -1,7 +1,7 @@
 // Full-screen passes of the world layer.
 struct FsOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f }
 @vertex fn fs_vertex(@builtin(vertex_index) i: u32) -> FsOut { let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u)); var o: FsOut; o.pos = vec4f(p.x * 2 - 1, 1 - p.y * 2, 0, 1); o.uv = p; return o; }
-@fragment fn sky(i: FsOut) -> @location(0) vec4f { return vec4f(sky_seen(ray_dir(i.uv - V.jitter.xy)), 1); }
+@fragment fn sky(i: FsOut) -> @location(0) vec4f { let dir = ray_dir(i.uv - V.jitter.xy); return vec4f(fogged_sky(sky_seen(dir), dir), 1); }
 
 @group(1) @binding(0) var color: texture_2d<f32>;
 @group(1) @binding(1) var depth: texture_depth_2d;

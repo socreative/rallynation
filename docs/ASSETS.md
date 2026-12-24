@@ -69,9 +69,9 @@ A = depth 0…1 over the diameter (1 = nearest). `imp_ao` R = sky visibility, G 
 
 ---
 
-## `skye/` - the second road
+## `skye/`, `quiraing/` - the roads on Skye
 
-Files of the same formats that take the place of those in `stage/`, `sky/` and `sun/` when Skye is driven; the list is `SKYE` in `src/stages.ts`. In the head of its `track.pack`, `meta.road_id` is `skye` and `meta.finish` = x, y and direction of its finish plane. Only this road has `hills.pack` with `hills_color`, `hills_shape` and `hills_light.avif`: the land from about 125 m to 7 km. Made by `pipeline/skye`, see [stage.md](stage.md).
+Files of the same formats that take the place of those in `stage/`, `sky/` and `sun/` when one of these roads is driven; the lists are `ROADS` in `src/stages.ts`. In the head of their `track.pack`, `meta.road_id` is `skye` or `quiraing`, `meta.finish` = x, y and direction of the finish plane, `meta.length` the length of the road, and `meta.jumps` all jumps when there is more than one. Only these roads have `hills.pack` with `hills_color`, `hills_shape` and `hills_light.avif`: the land from about 125 m to 7 km. Made by `pipeline/skye`, see [stage.md](stage.md).
 
 ## `stage/` – road, land, scatter, light, physics
 
@@ -79,7 +79,7 @@ Files of the same formats that take the place of those in `stage/`, `sky/` and `
 `h_road` i16 `[ns, nd]` height of the surface that the wheels feel above `z(s)`, units `meta.road.unit` m, grid `meta.road = {ds, d0, dd, unit}` (|d| ≤ 4, dd = 1/16 m, ds = 1/8 m).
 `h_land` i16 the same for the land (|d| ≤ 24, dd = .25, ds = .5). `surf` u8 `[ns, nd, 4]`, grid `meta.surf`: R = depth of standing water in 0.25 mm, G = loose dirt / gravel 0…255, B = 0 tarmac … 255 soft ground, A = patch.
 `solids` f32 `[n, 5]`: x, y, radius, top (z), type (`meta.solidTypes`: tree, boulder, stack, post, board, fence, tape …). From 10121 on they are the mirror images behind the start and behind the finish ([stage.md](stage.md)).
-`sdmap` i16 `[h, w, 2]` = round(s · 20), round(d · 200) of the nearest point of the centre line on a regular world grid, `meta.sdmap = {x0, y0, step, w, h}` (centre of texel [0, 0]; rows go up in y): stage coordinates of any place.
+`sdmap` 16 bit `[h, w, 2]` = round(s · 20) without sign (so a road may be 3276 m long), round(d · 200) with sign, of the nearest point of the centre line on a regular world grid, `meta.sdmap = {x0, y0, step, w, h}` (centre of texel [0, 0]; rows go up in y): stage coordinates of any place.
 `meta.pools`, `meta.zones` … as useful. `meta.length`.
 
 **`stage/run.pack`**: the drive of the film at 120 Hz, f32 `[n]`: all arrays of `run.npz` (`t s d x y yaw v ax ay slide steer wheel zb pitch roll gear rpm spinf spinr hyaw hpitch hroll acz`) and `wz` `[n, 4]`; `meta.hero = {t0, n, fps, ev…}` for each shot of the film; `cam_hero` f32 `[560, 16]` world matrices of the film camera (column-major).
@@ -93,7 +93,7 @@ Files of the same formats that take the place of those in `stage/`, `sky/` and `
 `water_vb` f32 `[n, 6]` (xyz, depth, s, d), `water_ib` u32: ditch water.
 
 **`stage/scatter.pack`**: `inst` u32/f32 words `[n, 4]` as u8 `[n, 16]`: x, y, z f32, then u32: bits 0–7 turn about Z (256 = full circle), 8–15 scale / 2.55 (`v / 100`), 16–19 tilt about X, 20–23 tilt about Y (`(v − 8) · 0.04` rad), 24–31 variant.
-`sd` i16 `[n, 2]`: round(s · 20), round(d · 200) of every instance. Sorted by class, inside a class by `s`. `meta.variants = [names]`, `meta.classes = [{name, first, count, cell: [start index of every 10 m of s, one more at the end]}]`, `meta.big` = names of tree classes (they reach out to 125 m).
+`sd` 16 bit `[n, 2]`: round(s · 20) without sign, round(d · 200) with sign, of every instance. Sorted by class, inside a class by `s`. `meta.variants = [names]`, `meta.classes = [{name, first, count, cell: [start index of every 10 m of s, one more at the end]}]`, `meta.big` = names of tree classes (they reach out to 125 m).
 The first cell begins at −300 m (`meta.firstCell` = −30, 221 cells of `meta.cellSize` = 10 m): behind both ends of the stage stand mirror images, their `sd` is that of the original.
 
 **`stage/props.pack`** + `props_base.avif` …: posts, tape, boards, signs, fences, culverts, timber: vertex format and atlas like a car set (world space, chunks of 50 m as nodes).

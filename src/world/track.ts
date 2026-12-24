@@ -9,7 +9,8 @@
  *
  *  Behind both ends the world goes on as its own mirror image (ends.ts): s < 0 and s > length are places like all others, for 300 m each. Only the drive of the film knows nothing of them. */
 import type { Pack } from '../core/pack.ts';
-import type { RoadId } from '../stages.ts';
+import { stageOf, type RoadId, type StageId, type StageSpec } from '../stages.ts';
+import { courseOf, stretchOf, type Course } from './course.ts';
 import { endAt, foldS, reflect, reflectDir, setFinish } from './ends.ts';
 import { cos, sin } from '../physics/num.ts';
 import { movedTo, ofRace } from './back.ts';
@@ -64,7 +65,7 @@ export interface RunPoint {
 
 interface GridMeta { ds: number; d0: number; dd: number; unit: number; ns: number; nd: number }
 export interface TrackMeta {
-  length: number; ds: number; n: number; halfWidth: number; jump: number; /** missing = Trollvei */ road_id?: RoadId; /** x, y and direction of the road where it ends; missing = Trollvei */ finish?: number[];
+  length: number; ds: number; n: number; halfWidth: number; jump: number; /** all of them, when there is more than one */ jumps?: number[]; /** missing = Trollvei */ road_id?: RoadId; /** x, y and direction of the road where it ends; missing = Trollvei */ finish?: number[];
   road: GridMeta; land: GridMeta; surf: { ds: number; d0: number; dd: number; ns: number; nd: number; waterUnit: number };
   sdmap: { x0: number; y0: number; step: number; w: number; h: number; sUnit: number; dUnit: number };
   solidTypes: string[]; solidInfo: { name: string; kind: SolidKind; mass: number }[];
@@ -112,13 +113,13 @@ export class Track {
   private gx = 0; private gy = 0; private gw = 1; private gh = 1; private start = new Int32Array(2); private items = new Int32Array(0); private rMax = 0;
 
   constructor(meta: TrackMeta, a: Record<string, any>, runMeta: RunMeta | null, r: Record<string, any>) {
-    setFinish(meta.finish); this.meta = meta; this.length = meta.length; this.ds = meta.ds; this.n = a.x.length; this.X = a.x; this.Y = a.y; this.Z = a.z; this.H = a.head; this.K = a.k; this.B = a.bank; this.EL = a.edgeL; this.ER = a.edgeR; this.OP = a.open; this.LD = a.line_d; this.LV = a.line_v;
+    setFinish(meta.finish, meta.length); this.meta = meta; this.length = meta.length; this.course = courseOf(0, meta.length); this.stage = stageOf(this.roadId, false); this.ds = meta.ds; this.n = a.x.length; this.X = a.x; this.Y = a.y; this.Z = a.z; this.H = a.head; this.K = a.k; this.B = a.bank; this.EL = a.edgeL; this.ER = a.edgeR; this.OP = a.open; this.LD = a.line_d; this.LV = a.line_v;
     this.road = a.h_road; this.land = a.h_land; this.surf = a.surf; this.map = a.sdmap; this.runMeta = runMeta; this.runTime = runMeta?.duration ?? 0;
     if (runMeta) { this.hz = runMeta.hz; this.runN = runMeta.n; this.wz = r.wz; for (const k of RUN_KEYS) this.run[k] = r[RUN[k]]; for (const k in r) if (/^(cam|fov|focus)_/.test(k)) this.cams[k] = r[k]; }
     this.indexSolids(a.solids); Track.last = this;
   }
   /** Two roads are loaded for a moment when the player looks at another stage: this one is the one that is driven and drawn. Everything that asks for the last track or for the mirror behind the finish gets it again. */
-  use() { setFinish(this.meta.finish); Track.last = this; }
+  use() { setFinish(this.meta.finish, this.meta.length); Track.last = this; }
 
   /** From packs that are read already (Node: read the files, then parsePack of core/pack.ts). Without the run, runAt and runAtS stay at zero. */
   static async from(track: Pack<TrackMeta>, run?: Pack<RunMeta>): Promise<Track> {
@@ -132,19 +133,30 @@ export class Track {
   }
 
   // ---------------------------------------------------------------- the other direction
-  /** true = s is counted from the end of the film's stage and d from the other side */
+  /** true = s is counted from the end of the road and d from the other side */
   readonly back: boolean = false;
-  private other: Track | null = null;
+  /** the stage that is driven here, and the stretch of the road that belongs to it, in the metres of this view */
+  readonly stage: StageId; readonly course: Course;
+  private other: Track | null = null; private views = new Map<StageId, Track>(); private whole: Track | null = null;
   /** The same road driven from its end to its beginning: a view of this track with s' = length - s and d' = -d. The world stays where it is, only the boards of the race change ends. The drive of the film is not in it. */
-  turned(): Track {
-    if (this.other) return this.other; const T = this, L = this.length, t: Track = this.other = Object.create(this), set = (o: object) => Object.assign(t, o), own = (q: StagePoint) => { q.s = L - q.s; q.d = -q.d; return q; };
-    set({ back: true, other: T, meta: { ...this.meta, jump: this.meta.jump && L - this.meta.jump }, runMeta: null, runTime: 0, runN: 0, run: {}, cams: {}, solids: [], rMax: 0 });
+  turned(): Track { return this.other ??= this.reversed(courseOf(0, this.length, true)); }
+  /** The road as this stage drives it: its direction, its start and finish, and the boards of the race where they belong. It must be called on the track as the data has it. */
+  on(q: StageSpec): Track {
+    if (!q.part) return q.back ? this.turned() : this; const old = this.views.get(q.id); if (old) return old; const w = stretchOf(this.length, q.back, q.part); let t: Track;
+    if (q.back) t = this.reversed(w); else { t = Object.create(this); Object.assign(t, { course: w, whole: this, solids: [], rMax: 0 }); this.put(t, w); } Object.assign(t, { stage: q.id }); this.views.set(q.id, t); return t;
+  }
+  /** The track as the data has it. */
+  get data(): Track { return this.whole ?? this; }
+  private put(t: Track, w: Course) { const a = new Float32Array(this.solids.length * 5); this.solids.forEach((q, i) => { const m = ofRace(this, i) ? movedTo(this, q.x, q.y, w) : null; a.set([m?.x ?? q.x, m?.y ?? q.y, q.r, q.top + (m?.z ?? 0), this.meta.solidInfo.findIndex(k => k.name === q.type)], i * 5); }); t.indexSolids(a); }
+  private reversed(w: Course): Track {
+    const T = this, L = this.length, t: Track = Object.create(this), set = (o: object) => Object.assign(t, o), own = (q: StagePoint) => { q.s = L - q.s; q.d = -q.d; return q; };
+    set({ back: true, other: T, whole: T, course: w, stage: stageOf(this.roadId, true), meta: { ...this.meta, jump: this.meta.jump && L - this.meta.jump, ...(this.meta.jumps ? { jumps: this.meta.jumps.map((s: number) => L - s).reverse() } : {}) }, runMeta: null, runTime: 0, runN: 0, run: {}, cams: {}, solids: [], rMax: 0 });
     set({
       sample(s: number, o: CentrePoint = centrePoint()) { T.sample(L - s, o); o.s = s; o.heading += Math.PI; o.slope = -o.slope; o.curvature = -o.curvature; o.bank = -o.bank; const l = o.edgeL; o.edgeL = o.edgeR; o.edgeR = l; o.lineD = -o.lineD; return o; },
       profile: (s: number) => T.profile(L - s), toWorld: (s: number, d: number, o?: Vec3) => T.toWorld(L - s, -d, o), project: (x: number, y: number, hint = NaN, o?: StagePoint) => own(T.project(x, y, L - hint, o)), origin: (s: number) => L - s,
       height: (s: number, d: number) => T.height(L - s, -d), normal: (s: number, d: number, o?: Vec3, e?: number) => T.normal(L - s, -d, o, e), surface: (s: number, d: number, o?: SurfacePoint) => T.surface(L - s, -d, o),
     });
-    const a = new Float32Array(this.solids.length * 5); this.solids.forEach((q, i) => { const m = ofRace(T, i) ? movedTo(T, q.x, q.y) : null; a.set([m?.x ?? q.x, m?.y ?? q.y, q.r, q.top + (m?.z ?? 0), this.meta.solidInfo.findIndex(k => k.name === q.type)], i * 5); }); t.indexSolids(a); return t;
+    this.put(t, w); return t;
   }
   /** The same place counted from the beginning of the film's stage: light, sun, sound and everything that is drawn is kept there. The other way round it is the same function. */
   origin(s: number): number { return s; }
@@ -179,7 +191,7 @@ export class Track {
   }
   private place = { x: 0, y: 0 };
   private find(x: number, y: number, hintS: number, out: StagePoint): StagePoint {
-    const m = this.meta.sdmap, mi = clamp(Math.round((x - m.x0) / m.step), 0, m.w - 1), mj = clamp(Math.round((y - m.y0) / m.step), 0, m.h - 1), q = 2 * (mj * m.w + mi), ms = this.map[q] * m.sUnit, md = Math.abs(this.map[q + 1] * m.dUnit);
+    const m = this.meta.sdmap, mi = clamp(Math.round((x - m.x0) / m.step), 0, m.w - 1), mj = clamp(Math.round((y - m.y0) / m.step), 0, m.h - 1), q = 2 * (mj * m.w + mi), ms = (this.map[q] & 0xffff) * m.sUnit, md = Math.abs(this.map[q + 1] * m.dUnit);
     const good = this.newton(x, y, hintS === hintS ? hintS : ms, out);
     if ((!good || Math.abs(out.d) > md + 3.5) && hintS === hintS) this.newton(x, y, ms, out);       // the hint belonged to another part of the road
     return out;

@@ -3,7 +3,9 @@ import type { CameraMode, CarState, Settings } from '../types.ts';
 import { centrePoint, type Solid, type StagePoint, type Track } from '../world/track.ts';
 import { turn } from '../physics/state.ts';
 import type { Jerk } from '../damage/model.ts';
-import { FINISH, START } from './stage.ts';
+import type { Course } from '../world/course.ts';
+import { ROADS, type RoadId } from '../stages.ts';
+import { paceNotes } from './stage.ts';
 import { carMatrix, clamp, lookAt, m4, mul, nudge, sst, vnoise, type M4 } from './mat.ts';
 
 export interface View {
@@ -84,33 +86,54 @@ export const SHOTS_SKYE: Shot[] = [
   { name: 'finish', kind: 'stand', from: 1436, to: 1538, s: 1549, d: 3.4, h: 1.5, fov: 22, fov2: 42, near: 14 },
 ];
 /** The car comes to rest in front of this one; s = 16 m behind the place where that happens (stopFor). */
-export const STOP: Shot = { name: 'stop', kind: 'stand', from: 1538, to: 9999, s: 1592, d: 2.7, h: .85, fov: 20, fov2: 34, near: 12 };
+export const stopOf = (c: Course): Shot => ({ name: 'stop', kind: 'stand', from: c.finish + 38, to: 1e9, s: c.finish + 92, d: 2.7, h: .85, fov: 20, fov2: 34, near: 12 });
 /** The last camera for somebody who crosses the finish line at v m/s. */
-export const stopFor = (v: number): Shot => ({ ...STOP, s: clamp(FINISH + 18 + v * v / 16.8, STOP.s!, 1603) });
+export const stopFor = (c: Course, v: number): Shot => { const q = stopOf(c); return { ...q, s: clamp(c.finish + 18 + v * v / 16.8, q.s!, c.finish + 103) }; };
 /** Cameras that fit everywhere, and the slow look at the car on the start line: x, y, z in car space, moving by d2, lead2, h2 in two seconds. It looks ahead: behind the start the land ends. */
 export const CHASE: Shot = { name: 'chase', kind: 'chase', from: 0, to: 0, fov: 60 }, CABIN: Shot = { name: 'cabin', kind: 'cockpit', from: 0, to: 0, fov: 66 }, LINE: Shot = { name: 'line', kind: 'line', from: 0, to: 0, x: 2.5, y: -5.0, z: .58, d2: -.5, h2: .18, lead2: 1.5, fov: 46, aim: [-.15, 1.0, .72] };
 
 /** Behind the menu: the car stands in the dark wood, its lamps shine on the wet road and into the mist. Place of the car (s, d) and how far its front wheels are turned (-1 ... 1). */
 export interface Park { s: number; d: number; steer: number }
 export const MENU: Park = { s: 388, d: .25, steer: -.45 };
-/** On Skye it stands in the open with the sun behind it, and the camera looks past it at the hills in the north. */
-const MENU_SKYE: Park = { s: 200, d: .3, steer: .3 };
-/** The other way round the car faces the first sun, on the long straight before the finish, with the same hills behind it. */
-const MENU_SKYE_BACK: Park = { s: 1362, d: .3, steer: .35 };
-export const menuOf = (T: Track): Park => T.roadId === 'skye' ? T.back ? MENU_SKYE_BACK : MENU_SKYE : MENU;
+/** Per road: forwards and from its end. On the moor the car stands in the open with the sun behind it, and the camera looks past it at the hills; the other way round it faces the first sun, with the same hills behind it. */
+const PARKS: Record<RoadId, [Park[], Park[]]> = { trollvei: [[MENU], [MENU]], skye: [[{ s: 200, d: .3, steer: .3 }], [{ s: 1362, d: .3, steer: .35 }]], quiraing: [[{ s: 2230, d: .3, steer: .3 }, { s: 330, d: .3, steer: .3 }], [{ s: 760, d: .3, steer: .35 }, { s: 2878, d: .3, steer: .35 }]] };
+/** The first one that lies on the stage. */
+export const menuOf = (T: Track): Park => { const all = PARKS[T.roadId][T.back ? 1 : 0], c = T.course; return all.find(q => q.s > c.from && q.s < c.to) ?? all[0]; };
 /** The cameras of the replay for a track. Against the direction of the film the places are passed the other way round: a tripod stands again a little before the end of its stretch, on the same side of the road. */
 export function shotsOf(T: Track): Shot[] {
-  const all = T.roadId === 'skye' ? SHOTS_SKYE : SHOTS; if (!T.back) return all; const L = T.length, first = all[0], ride = all[1], last = all[all.length - 1], list = all.slice(2, -1).reverse().map((q): Shot => ({ ...q, from: L - q.to, to: Math.min(L - q.from, last.from), s: q.kind !== 'stand' ? undefined : Math.abs(q.d!) > 5 ? L - q.s! : L - q.from - (q.to - q.s!), d: q.kind === 'drone' || q.d === undefined ? q.d : -q.d, x: q.kind === 'track' || q.x === undefined ? q.x : -q.x, aim: q.aim && [-q.aim[0], q.aim[1], q.aim[2]] }));
+  const all = T.roadId === 'trollvei' ? SHOTS : T.roadId === 'skye' ? SHOTS_SKYE : null; if (!all) return along(T); if (!T.back) return all; const L = T.length, first = all[0], ride = all[1], last = all[all.length - 1], list = all.slice(2, -1).reverse().map((q): Shot => ({ ...q, from: L - q.to, to: Math.min(L - q.from, last.from), s: q.kind !== 'stand' ? undefined : Math.abs(q.d!) > 5 ? L - q.s! : L - q.from - (q.to - q.s!), d: q.kind === 'drone' || q.d === undefined ? q.d : -q.d, x: q.kind === 'track' || q.x === undefined ? q.x : -q.x, aim: q.aim && [-q.aim[0], q.aim[1], q.aim[2]] }));
   return [first, { ...ride, to: list[0].from }, ...list, last];
+}
+/** What stands between the tripods, in turns: pictures from the car and beside it, as on the roads whose cameras were chosen by hand. */
+const BETWEEN: Shot[] = [
+  { name: 'cabin', kind: 'cockpit', from: 0, to: 0, fov: 66 },
+  { name: 'drone', kind: 'drone', from: 0, to: 0, lead: -13, lead2: -42, h: 6, h2: 19, fov: 58 },
+  { name: 'side', kind: 'track', from: 0, to: 0, lead: 1.8, lead2: -1.2, d: 4.9, h: .8, fov: 50, aim: [.5, .4, .62] },
+  { name: 'rear', kind: 'ride', from: 0, to: 0, lead: -8.2, lead2: -7.3, x: .6, y: 2, z: .8, fov: 44, aim: [.1, -1.5, .8] },
+  { name: 'front', kind: 'ride', from: 0, to: 0, lead: 12.6, lead2: 9, x: 1.4, y: -1.6, z: .5, fov: 32, aim: [0, 1.6, .74] },
+];
+/** Cameras for any stretch of road, found in its bends: a tripod on the outside of every bend and behind every jump, something that moves in between. */
+function along(T: Track): Shot[] {
+  const C = T.course, begin = C.from + 112, end = C.finish - 64, out: Shot[] = [
+    { name: 'start', kind: 'stand', from: -1e9, to: C.from + 46, s: C.from + 3.4, d: 3.0, h: .62, fov: 24, fov2: 54, near: 9 },
+    { name: 'chase', kind: 'ride', from: C.from + 46, to: begin, lead: -7.6, x: -.5, z: .95, fov: 46 },
+  ];
+  let at = begin, turn = 0; const fill = (to: number) => { const n = Math.max(1, Math.round((to - at) / 105)), step = (to - at) / n; for (let k = 0; k < n; k++) { out.push({ ...BETWEEN[turn++ % BETWEEN.length], from: at, to: at + step }); at += step; } };
+  for (const q of paceNotes(T)) {
+    const jump = !q.grade, tight = q.grade === 1, mid = (q.s0 + q.s1) / 2, long = Math.min(Math.max(q.s1 - q.s0 + 30, 74), 112), from = Math.max(at, jump ? mid - 44 : mid - long * .55), to = Math.min(from + (jump ? 100 : long), end); if (q.grade > 5 || to - from < 62 || from < at) continue;
+    if (from - at > 44) fill(from); else if (from > at) { out[out.length - 1].to = from; at = from; }
+    out.push(jump ? { name: 'jump', kind: 'stand', from, to, s: mid + 44, d: 3.4, h: .6, fov: 22, fov2: 42, near: 13 } : tight ? { name: 'hairpin', kind: 'stand', from, to, s: to - 12, d: -q.side * 8, h: 2.2, fov: 34, fov2: 50, near: 9 } : { name: q.text, kind: 'stand', from, to, s: from + (to - from) * .72, d: -q.side * 3.7, h: 1.4, fov: 24, fov2: 47, near: 11 }); at = to;
+  }
+  if (end - at > 44) fill(end); else out[out.length - 1].to = end; return [...out, { name: 'finish', kind: 'stand', from: end, to: C.finish + 38, s: C.finish + 49, d: 3.4, h: 1.5, fov: 22, fov2: 42, near: 14 }];
 }
 /** The camera of the menu: x, y, z = middle of its slow way, and aim, in car space. */
 export const POSTER: Shot = { name: 'poster', kind: 'poster', from: 0, to: 0, x: -3.6, y: 8.4, z: .62, fov: 40, aim: [0, .4, .66] };
 const POSTER_SKYE: Shot = { ...POSTER, x: -4.2, y: -7.6, z: .95, fov: 46, aim: [.6, .4, .9] }, POSTER_SKYE_BACK: Shot = { ...POSTER, x: -3.9, z: .8, fov: 44 };
-export const posterOf = (T: Track): Shot => T.roadId === 'skye' ? T.back ? POSTER_SKYE_BACK : POSTER_SKYE : POSTER;
+export const posterOf = (T: Track): Shot => ROADS[T.roadId].moor ? T.back ? POSTER_SKYE_BACK : POSTER_SKYE : POSTER;
 
 /** Place of the camera of a shot while the car is at s, d. Shots that are fixed to the car are not meant. The director of the replay uses it to look ahead. */
 export function shotPlace(T: Track, q: Shot, s: number, d: number, o: { x: number; y: number; z: number }) {
-  const a = Math.max(q.from, START), u = clamp((s - a) / Math.max(Math.min(q.to, FINISH + 60) - a, 1), 0, 1), e = sst(0, 1, u), mix = (p: number, r: number | undefined, t: number) => r === undefined ? p : p + (r - p) * t;
+  const a = Math.max(q.from, T.course.start), u = clamp((s - a) / Math.max(Math.min(q.to, T.course.finish + 60) - a, 1), 0, 1), e = sst(0, 1, u), mix = (p: number, r: number | undefined, t: number) => r === undefined ? p : p + (r - p) * t;
   if (q.kind === 'stand') { T.toWorld(q.s!, q.d!, o); o.z += q.h!; }
   else if (q.kind === 'drone') { const at = Math.max(s + mix(q.lead!, q.lead2, e), 1); T.toWorld(at, .3 + 1.7 * e, o); o.z = T.profile(at) + mix(q.h!, q.h2, e); }
   else if (q.kind === 'track') { const at = s + mix(q.lead!, q.lead2, u); T.toWorld(at, q.d!, o); o.z = T.profile(at) + q.h!; }
@@ -157,7 +180,7 @@ export class Cameras {
     // whoever looks back out of the car sees it from in front: the cabin has no picture behind the seats
     if (look.back && (mode === 'cockpit' || mode === 'bonnet')) mode = 'chase';
     const V = this.view, k = st.cameraShake; this.time += dt; V.mode = mode; V.cut = false; carMatrix(c.x, c.y, c.z, c.yaw, c.pitch, c.roll, V.car); this.zoom += (look.zoom - this.zoom) * (1 - Math.exp(-dt * 8)); let shot: Shot | null = null;
-    if (mode === 'trackside') { shot = this.shot ?? this.shots.find(q => c.s >= q.from && c.s < q.to) ?? STOP; if (shot.kind === 'cockpit' && this.outside) shot = CHASE; if (shot.kind === 'cockpit' || shot.kind === 'chase') mode = shot.kind; }
+    if (mode === 'trackside') { shot = this.shot ?? this.shots.find(q => c.s >= q.from && c.s < q.to) ?? stopOf(this.track.course); if (shot.kind === 'cockpit' && this.outside) shot = CHASE; if (shot.kind === 'cockpit' || shot.kind === 'chase') mode = shot.kind; }
     const name = shot ? shot.kind + shot.name + shot.from + '/' + (shot.s ?? 0) : mode, fresh = name !== this.last; if (fresh) { this.last = name; V.cut = true; this.shotTime = 0; } this.hit(); this.shotTime += dt; V.shot = shot?.name ?? ''; V.inCar = null;
     if (mode === 'cockpit' || mode === 'bonnet') this.onCar(c, mode, st, look, dt, fresh, k); else if (mode === 'chase') this.chase(c, st, look, dt, fresh, k); else if (mode === 'free') this.orbit(c, st, look, dt, fresh); else if (shot) this.trackside(c, shot, dt * Math.abs(rate), fresh, k, still, Math.sign(rate));
     if (fresh) this.sideNow = this.side; this.sideNow += (this.side - this.sideNow) * (1 - Math.exp(-dt * 3)); if (this.sideNow && shot && !V.inCar) nudge(V.matrix, 0, 0, 0, 0, Math.atan(this.sideNow * Math.tan(V.fov * Math.PI / 360)), 0);
@@ -230,7 +253,7 @@ export class Cameras {
   }
 
   private trackside(c: CarState, q: Shot, dt: number, fresh: boolean, k: number, still: boolean, way: number) {
-    const V = this.view, C = V.car, u = clamp((c.s - Math.max(q.from, START)) / (Math.min(q.to, FINISH + 60) - Math.max(q.from, START)), 0, 1), e = sst(0, 1, u), on = (x: number, y: number, z: number) => { const w = this.w; w.x = C[0] * x + C[4] * y + C[8] * z + C[12]; w.y = C[1] * x + C[5] * y + C[9] * z + C[13]; w.z = C[2] * x + C[6] * y + C[10] * z + C[14]; }, n = (f: number, s: number) => vnoise(this.time * f, s * 3.7, 60 + s), T = this.track, mixN = (a: number, b: number | undefined, t: number) => b === undefined ? a : a + (b - a) * t;
+    const V = this.view, C = V.car, line = this.track.course, first = Math.max(q.from, line.start), u = clamp((c.s - first) / (Math.min(q.to, line.finish + 60) - first), 0, 1), e = sst(0, 1, u), on = (x: number, y: number, z: number) => { const w = this.w; w.x = C[0] * x + C[4] * y + C[8] * z + C[12]; w.y = C[1] * x + C[5] * y + C[9] * z + C[13]; w.z = C[2] * x + C[6] * y + C[10] * z + C[14]; }, n = (f: number, s: number) => vnoise(this.time * f, s * 3.7, 60 + s), T = this.track, mixN = (a: number, b: number | undefined, t: number) => b === undefined ? a : a + (b - a) * t;
     if (q.kind === 'clamp') { const o = this.inCar; lookAt(q.x!, q.y!, q.z!, q.aim![0], q.aim![1], q.aim![2], 0, o); const h = 1 + 1.6 * Math.min(Math.abs(c.az), 16) / 16; nudge(o, .0012 * n(9, 1) * h, .0010 * n(8, 2) * h, .0022 * n(11, 3) * h, .0030 * n(12, 4) * h, .0022 * n(10, 6) * h + .025 * this.thrown[0] * k, .0030 * n(9, 7) * h - .05 * this.thrown[1] * k); mul(C, o, V.matrix); V.inCar = o; V.fov = q.fov; return; }
     if (q.kind === 'poster') {
       // to and fro on an arc around the car, never the same way twice, so slowly that one hardly sees it move

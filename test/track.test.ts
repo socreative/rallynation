@@ -36,7 +36,7 @@ near('project with hint: s', all(i => track.project(ref.x[i], ref.y[i], Math.min
 
 // behind the start and behind the finish: the same numbers everywhere, no step at the seams, images as high as their originals, solids in the right place (the end of a fallen trunk may reach over the plane)
 { const text = fs.readFileSync(path.join(here, '../src/render/wgsl/ends.wgsl'), 'utf8'), q = PLANES[2], a = track.sample(0), b = track.sample(LENGTH), m = Math.max;
-  ok('ends: shader and game have the same numbers', finishRow().join() === [q.x, q.y, q.tx, q.ty].join() && LENGTH === track.length && Number(/STAGE_LENGTH: f32 = (\d+)/.exec(text)![1]) === LENGTH);
+  ok('ends: shader and game have the same numbers', finishRow().join() === [q.x, q.y, q.tx, q.ty].join() && LENGTH === track.length && !/STAGE_LENGTH/.test(text));
   ok('ends: the mirrors stand across the road', m(Math.abs(a.x), Math.abs(a.y), Math.abs(a.heading), Math.abs(b.x - q.x), Math.abs(b.y - q.y), Math.abs(Math.sin(b.heading) - q.tx), Math.abs(Math.cos(b.heading) - q.ty)) < 5e-5);
   let step = 0, high = 0, place = 0, back = 0; for (const s0 of [0, LENGTH]) for (let d = -30; d <= 30; d += .37) step = m(step, Math.abs(track.height(s0 - 1e-3, d) - track.height(s0 + 1e-3, d)));
   for (let i = 0; i < 4000; i++) { const s = i & 1 ? -(i * .7319 % REACH) : LENGTH + (i * .7319 % REACH), d = (i * .377 % 24) - 12, p = track.toWorld(s, d), o = track.toWorld(foldS(s), d), r = reflect(endAt(p.x, p.y), { x: p.x, y: p.y }), k = track.project(p.x, p.y); place = m(place, Math.hypot(r.x - o.x, r.y - o.y)); high = m(high, Math.abs(track.height(s, d) - track.height(foldS(s), d))); back = m(back, Math.abs(k.s - s) + Math.abs(k.d - d)); }

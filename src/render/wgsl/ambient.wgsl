@@ -1,7 +1,7 @@
 // Soft light of the forest, sky and fog of the film. Data: pipeline/light (docs/light.md). Needs frame.wgsl and ends.wgsl in front of it (F, V, linearClamp, linearRepeat, world_fold, stage_fold).
 //
 // Group 0:  10 uniform AmbientParams  (from the meta of light.pack and evening.pack, see ambient.ts)
-//           11 ambientVolume  texture_3d  rgb9e5ufloat   [s, d, 6 x (h + 1)], the six sides stacked along the third axis: +X -X +Y -Y +Z -Z; last layer: sky light on the ground. Behind the end of the stage: the same for the evening, s 1040 .. 1604
+//           11 ambientVolume  texture_3d  rgb9e5ufloat   [s, d, 6 x (h + 1)], the six sides stacked along the third axis: +X -X +Y -Y +Z -Z; last layer: sky light on the ground. Behind the end of the stage: the same for the evening, from A.late.x to the end
 //           12 openMap        texture_2d  rg8unorm       how open the sky is, density of the banks of mist in the evening; world xy, 3 m
 //           13 skyMap         texture_2d  rgb9e5ufloat   upper half: sky of the film without sun, equirectangular; lower half: clouds of the evening on their plane
 //           14 groundMap      texture_2d  rgba8unorm     sky light on the ground / a number for the strip, square root, strips of (s, d); the last strip is for the evening
@@ -12,7 +12,7 @@
 
 struct AmbientParams {
   s: vec4f,          // volume: u = s * x + y; z = depth of one side; w = share of the ground mist that is left out, for the driver's view (sun.ts)
-  d: vec4f,          // v = .5 + asinh(d * x) * y; z = 1: open moor (another air, another tone of the grass), else 0; free
+  d: vec4f,          // v = .5 + asinh(d * x) * y; z = 1: open moor (another air, another tone of the grass), else 0; w = length of the road
   h: vec4f,          // slice = min(log2(1 + max(height - x, 0) * y) * z, w)
   hs: vec4f,         // depth coordinate = slice * x + y; z = light on the ground of the wood / light from above just over its plants, on average; free
   open: vec4f,       // x0, y0, 1 / width, 1 / height of the openness map in metres
@@ -154,10 +154,15 @@ fn horizon(dir: vec3f, w: f32) -> vec3f {
   let g = max(dot(d, F.sunDir), 0.0); let g2 = g * g; let g4 = g2 * g2; let e = (mix(vec3f(.36, .42, .51), vec3f(.72, .50, .31), g4 * g) * .80 + vec3f(1, .5701, .2272) * (.55 * g4 * g4 * g4 * g4)) * .315; return select(mix(c, e * F.sky, w), e * F.sky, w >= 1.0);
 }
 
+/** 0 = air as on every day, 1 = a day of fog (looks of src/game/stage.ts): nothing of the clouds is left, near and far have one colour. */
+fn fog_day() -> f32 { return select(smoothstep(2.4, 4.2, F.fog), smoothstep(8.0, 60.0, F.fog), A.d.z > 0.0); }
+/** The sky behind the fog. */
+fn fogged_sky(c: vec3f, dir: vec3f) -> vec3f { let t = fog_day(); return select(c, mix(c, vec3f(.60, .65, .70) * (.93 * F.sky * (.90 + .16 * sat(dir.z))), t * (1.0 - .25 * sat(dir.z))), t > 0.0); }
+
 /** Clear air after the rain over open moor, so that mountains can be seen from miles away: a thin haze that takes the colour of the sky behind them, more of it low over the sea. A shower (F.fog) hides them. */
 fn moor_fog(eye: vec3f, p: vec3f, dir: vec3f, len: f32, w: f32) -> Fog {
   let e0 = exp(max(p.z, -6.0) * -.05); let e1 = exp(max(eye.z, -6.0) * -.05); var depth = (.00010 + .00009 * (e0 + e1 + 4.0 * sqrt(e0 * e1)) / 6.0) * len; if (w > 0.0) { let l = min(len, 900.0); depth += ground_mist(eye + dir * l, dir, l) * (.22 * w * (1.0 - A.s.w)); }
-  let far = smoothstep(150.0, 1500.0, len); let c = max(dot(dir, F.sunDir), 0.0); let c2 = c * c; let c4 = c2 * c2; let c8 = c4 * c4; var f: Fog; f.amount = 1.0 - exp(-depth * F.fog);
+  let far = smoothstep(150.0, 1500.0, len) * (1.0 - fog_day()); let c = max(dot(dir, F.sunDir), 0.0); let c2 = c * c; let c4 = c2 * c2; let c8 = c4 * c4; var f: Fog; f.amount = 1.0 - exp(-depth * F.fog);
   f.sky = mix(mix(vec3f(.60, .65, .70), vec3f(.2728, .2376, .2068), w) * (.965 * F.sky), horizon(dir, w), far); f.sun = (sun_tint() * haze() + vec3f(.45, .279, .135) * w) * (c8 * c8 * c8 * c2 * 2.6 + c4 * c * .55 + .06) * (1.0 - far); return f;
 }
 
@@ -178,7 +183,7 @@ fn fog_apply(color: vec3f, rel: vec3f, shaft: f32) -> vec3f { let f = fog_betwee
 // ---------------------------------------------------------------- ground
 /** Sky light on road and ground, contact shadows of plants included, as irradiance / pi for the smooth surface: from the picture near the road, beyond 13 m from the last layer of the volume. lod = level of the picture (0 = 12.5 cm). */
 fn ground_light(sd: vec2f, lod: f32) -> vec3f {
-  let w = evening(); let a = abs(sd.y); let far = smoothstep(A.ground.w - 2.5, A.ground.w - .25, a); let s = min(stage_fold(sd.x), 1603.99); let l = min(lod, 4.0); let last = 1.0 - A.hs.y; var c = vec3f(0); var e = vec3f(0);
+  let w = evening(); let a = abs(sd.y); let far = smoothstep(A.ground.w - 2.5, A.ground.w - .25, a); let s = min(stage_fold(sd.x), A.d.w - .01); let l = min(lod, 4.0); let last = 1.0 - A.hs.y; var c = vec3f(0); var e = vec3f(0);
   if (far < 1.0) {
     let more = 1.0 + .046 * l * smoothstep(2.6, 4.0, a); let v = sd.y * A.groundUV.z + A.groundUV.w; let k = floor(s / A.ground.x);                                 // the levels are averages of square roots, too dark where light and shadow lie side by side
     if (w < 1.0 || s < A.lateGround.w) { let q = textureSampleLevel(groundMap, linearClamp, vec2f((s - k * A.ground.x) * A.groundUV.x + A.groundUV.y, (k + v) * A.ground.y), l).rgb; c = q * q * A.up.rgb * more; e = q * q * A.lateUp.rgb * more; }

@@ -11,7 +11,8 @@ import { GAME } from '../name';
 import './typeface.css';
 import './ui.css';
 import { CARS, type CarId, type CarSpec } from '../cars';
-import { STAGES, type StageId, type StageSpec } from '../stages';
+import { loadBest } from '../game/tape';
+import { metres, placeOf, PLACES, STAGES, stagesIn, type PlaceSpec, type StageId, type StageSpec } from '../stages';
 import type { HudState, Phase, Settings } from '../types';
 import { isHandheld } from './device';
 import { h } from './dom';
@@ -122,7 +123,7 @@ export class UI {
   private menuPage(s: HudState): Page {
     const list: List = new List([
       { label: 'Start stage', note: ' ', run: () => { if (this.test || this.driver.entered) this.on.start(); else this.open(this.entryPage(true)); } },
-      ...(this.on.stage ? [{ label: 'Stage', note: ' ', run: () => this.open(this.stagePage()) }] : []),
+      ...(this.on.stage ? [{ label: 'Stage', note: ' ', run: () => this.open(this.placePage()) }] : []),
       ...(this.on.car ? [{ label: 'Car', note: ' ', run: () => this.open(this.carPage()) }] : []),
       { label: 'Best times', note: ' ', run: () => this.open(this.timesPage()) }, { label: 'Driver', note: ' ', run: () => this.open(this.entryPage(!this.test && !this.driver.entered)) },
       { label: 'Settings', run: () => this.open(this.settingsPage()) }, { label: 'Controls', run: () => this.open(this.plain('controls plate', controlsPage())) }, { label: 'Credits', run: () => this.open(this.plain('credits plate', creditsPage())) }, { label: 'Full screen', run: () => this.on.fullscreen() }]);
@@ -131,10 +132,16 @@ export class UI {
     this.refresh = () => { const best = this.best === undefined ? s.best : this.best; line.textContent = stageLine(this.stage); warn.textContent = this.notice; note('Start stage', this.way); note('Stage', this.stage.name); note('Car', this.car.name + (this.work && ', ' + this.work)); note('Best times', best ? clock(best, 2, true) : ''); note('Driver', this.driver.entered ? this.driver.name : ''); };
     const fresh = this.refresh; page.open = () => { fresh(); open(); }; return page;
   }
-  /** One line per direction of the road. Another one is only marked, it is loaded when somebody starts. */
-  private stagePage(): Page {
-    const all = Object.values(STAGES), list = new List(all.map(c => ({ label: c.name, note: c === this.stage ? 'chosen' : '', run: () => { if (c === this.stage) this.close(); else { this.notice = ''; this.on.stage?.(c.id); this.close(); } } })));
-    list.index = Math.max(0, all.indexOf(this.stage)); return this.side('stages', h('header', '', h('h1', '', 'Stage'), ...all.map(c => h('p', '', `${c.name}: ${c.about}`))), list, () => this.close());
+  /** First the country, then its stages. */
+  private placePage(): Page {
+    const all = Object.values(PLACES), list = new List(all.map(q => ({ label: q.name, note: stagesIn(q.id).length + ' stages', run: () => this.open(this.stagePage(q)) }))), about = h('p');
+    list.moved = i => { about.textContent = all[i].about; }; list.index = all.indexOf(placeOf(this.stage)); return this.side('places', h('header', '', h('h1', '', 'Stage'), about), list, () => this.close());
+  }
+  /** One line per stage of a country, with its length and the best time in this car. Another one is only marked, it is loaded when somebody starts. */
+  private stagePage(place: PlaceSpec): Page {
+    const all = stagesIn(place.id), best = (c: StageSpec) => { const t = this.test ? null : loadBest(this.car.id, c.id)?.time; return t ? clock(t, 2, true) : ''; };
+    const list = new List(all.map(c => ({ label: c.name, note: [c === this.stage ? 'chosen' : best(c), distance(metres(c), this.s.units)].filter(Boolean).join('   '), run: () => { if (c !== this.stage) { this.notice = ''; this.on.stage?.(c.id); } this.close(); this.close(); } })), 640, all.length > 6 ? 62 : 72), about = h('p');
+    list.moved = i => { about.textContent = all[i].about; }; list.index = Math.max(0, all.indexOf(this.stage)); return this.side('stages', h('header', '', h('h1', '', place.name), about), list, () => this.close());
   }
   /** One line per car. Another one is loaded at once and has a table of its own; the menu says how far it is. */
   private carPage(): Page {

@@ -5,8 +5,9 @@ import type { Gpu } from '../core/gpu';
 import type { Loader } from '../core/loader';
 import { Renderer } from '../render/renderer';
 import type { FrameInput } from '../render/parts';
-import type { RoadId } from '../stages';
+import { ROADS } from '../stages';
 import { DashDisplay } from '../ui';
+import type { Course } from '../world/course';
 import type { Track } from '../world/track';
 import { FilmMoment } from './film';
 import { FrameBuilder, type Moment, type Overrides } from './frame';
@@ -16,9 +17,9 @@ import type { Loading } from './loading';
 import type { Preset } from './pace';
 
 /** A part of the picture that hooks itself into the renderer: `new C(renderer)`, `await load(loader)`. */
-interface Part { name: string; title: string; load: () => Promise<any>; cls: string; weight: number; /** the test picture is taken with sun */ sun?: boolean; /** only this road has it */ road?: RoadId }
+interface Part { name: string; title: string; load: () => Promise<any>; cls: string; weight: number; /** the test picture is taken with sun */ sun?: boolean; /** only roads on the moor have it */ moor?: boolean }
 const PARTS: Part[] = [
-  { name: 'hills', title: 'Land', load: () => import('../render/hills'), cls: 'Hills', weight: 1, road: 'skye' },   // the first one is drawn last: most of it is hidden behind the land
+  { name: 'hills', title: 'Land', load: () => import('../render/hills'), cls: 'Hills', weight: 1, moor: true },   // the first one is drawn last: most of it is hidden behind the land
   { name: 'ground', title: 'Road', load: () => import('../render/ground'), cls: 'Ground', weight: 3 },
   { name: 'props', title: 'Land', load: () => import('../render/props'), cls: 'Props', weight: 1 },
   { name: 'sun', title: 'Sun', load: () => import('../render/sun'), cls: 'Sun', weight: 2, sun: true },
@@ -52,7 +53,7 @@ export class Scene {
   async load(loader: Loader, loading: Loading, without: string[]) {
     const R = this.R, d = this.gpu.device, had = (n: string) => R.parts.some(p => p.name === n); this.look();
     inTurn(R.textures, d.queue, n => loading.part('Light', n / LIGHT)); await loading.run('Light', 4, () => R.load(loader)); this.canvas.width = 320; this.canvas.height = 180; R.resize({ width: 320, height: 180, scale: 1 }); this.width = this.height = this.wantW = this.wantH = 0; await this.checkCore(without);
-    this.without = without; for (const q of PARTS) if (!without.includes(q.name) && !had(q.name) && (!q.road || q.road === this.track.roadId)) await loading.run(q.title, q.weight, () => this.take(q, loader));
+    this.without = without; for (const q of PARTS) if (!without.includes(q.name) && !had(q.name) && (!q.moor || ROADS[this.track.roadId].moor)) await loading.run(q.title, q.weight, () => this.take(q, loader));
   }
   private without: string[] = [];
   private look() { this.probe = this.track.runMeta?.shots.hero ? new FilmMoment(this.track) : null; }
@@ -62,16 +63,16 @@ export class Scene {
     why ||= await this.test(q.sun); if (!why) return; undo(); this.parts.delete(q.name); this.missing.push(q.name); if (gone) console.warn(`${q.name}: not there yet: ${brief(why)}`); else console.error(`${q.name} is broken and stays out: ${brief(why)}`);
   }
   /** Puts something that stands in the world in front of what is there already; the hills behind the ground, which hides most of them. */
-  private stand(q: Part, p: any) { const L = this.R.parts; if (typeof p.draw === 'function' && !L.some(o => o.name === q.name)) L.splice(q.road ? L.findIndex(o => o.name === 'ground') + 1 : 0, 0, p); }
+  private stand(q: Part, p: any) { const L = this.R.parts; if (typeof p.draw === 'function' && !L.some(o => o.name === q.name)) L.splice(q.moor ? L.findIndex(o => o.name === 'ground') + 1 : 0, 0, p); }
 
   /** Another road in the place of the one that is there. Car, sound, rain and all shaders stay. Nothing may be drawn until it is done; when it throws, the picture is broken. */
   async change(track: Track, loader: Loader, loading: Loading) {
     const R = this.R, P = this.parts; this.track = track; this.frame = new FrameBuilder(track, this.over); this.look(); await loading.run('Light', 1, () => R.loadRoad(loader)); await loading.run('Road', 1, () => P.get('ground')?.load(loader));
-    await loading.run('Land', 1, async () => { await P.get('props')?.load(loader); for (const q of PARTS) if (q.road && q.road !== track.roadId && P.has(q.name)) { const at = R.parts.indexOf(P.get(q.name)); if (at >= 0) R.parts.splice(at, 1); P.get(q.name).leave(); } }); await loading.run('Sun', 1, () => P.get('sun')?.load(loader));
-    for (const q of PARTS) if (q.road === track.roadId && !this.without.includes(q.name)) { const p = P.get(q.name); if (!p) await this.take(q, loader); else { await p.load(loader); this.stand(q, p); } }
+    await loading.run('Land', 1, async () => { await P.get('props')?.load(loader); for (const q of PARTS) if (q.moor && P.has(q.name)) { const at = R.parts.indexOf(P.get(q.name)); if (at >= 0) R.parts.splice(at, 1); P.get(q.name).leave(); } }); await loading.run('Sun', 1, () => P.get('sun')?.load(loader));
+    for (const q of PARTS) if (q.moor && ROADS[track.roadId].moor && !this.without.includes(q.name)) { const p = P.get(q.name); if (!p) await this.take(q, loader); else { await p.load(loader); this.stand(q, p); } }
   }
-  /** The same road driven the other way round: only the boards of the race change ends. May be called while the game goes on. */
-  async turn(back: boolean, loader: Loader) { this.R.back = back; await this.parts.get('props')?.load(loader); }
+  /** Another stage on the same road, or the same one the other way round: only the boards of the race go to other places. May be called while the game goes on. */
+  async turn(course: Course, loader: Loader) { this.R.course = course; await this.parts.get('props')?.load(loader); }
   /** Two small pictures behind the loading screen, from the seat and from outside. Returns what the graphics card complains about. */
   private async test(sun = false): Promise<string> { const P = this.probe; if (!P) return ''; for (const mode of ['cockpit', 'trackside'] as const) { const why = await tryOut(this.gpu.device, () => { P.set(sun ? 560 : 150); if (mode === 'trackside') { P.view.mode = mode; P.view.inCar = null; P.view.matrix[14] += .9; } for (let k = 0; k < 2; k++) this.draw(P, P.hud, DEFAULT_SETTINGS, k / 60, 1 / 60, true); }); if (why) return why; } return ''; }
   /** The parts that the renderer loads by itself: film, car, plants. Whichever is broken goes. */

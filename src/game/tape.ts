@@ -46,9 +46,17 @@ export class Ghost {
 }
 
 const store = () => { try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; } };
+/** The ghost of a stage takes about 100 kB, its best time a hundred bytes. They are kept apart, so that a browser without room loses the ghost and never the time. */
+const GHOST = KEY + '.ghost';
+const unpack = (text: unknown): Ghost | null => { if (typeof text !== 'string' || !text) return null; const b = atob(text), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.length % (4 * N) === 0 && u.length > 8 * N ? new Ghost(new Float32Array(u.buffer)) : null; };
+const pack = (g: Ghost) => { let o = ''; const u = new Uint8Array(g.data.buffer, g.data.byteOffset, g.data.byteLength); for (let i = 0; i < u.length; i += 4096) o += String.fromCharCode(...u.subarray(i, i + 4096)); return btoa(o); };
 export function loadBest(car: CarId = 'varg', stage: StageId = 'trollvei'): Best | null {
-  try { const o = JSON.parse(store()?.getItem(ownKey(KEY, car, stage)) ?? 'null'); if (!o || !(o.time > 0) || !Array.isArray(o.splits)) return null; let ghost: Ghost | null = null; if (o.ghost) { const b = atob(o.ghost), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); if (u.length % (4 * N) === 0 && u.length > 8 * N) ghost = new Ghost(new Float32Array(u.buffer)); } return { time: o.time, splits: o.splits, ghost }; } catch { return null; }
+  try {
+    const o = JSON.parse(store()?.getItem(ownKey(KEY, car, stage)) ?? 'null'); if (!o || !(o.time > 0) || !Array.isArray(o.splits)) return null;
+    let ghost: Ghost | null = null; try { const g = JSON.parse(store()?.getItem(ownKey(GHOST, car, stage)) ?? 'null'); ghost = unpack(g?.time === o.time ? g.data : o.ghost); } catch { /* a time without its ghost */ } return { time: o.time, splits: o.splits, ghost };
+  } catch { return null; }
 }
 export function saveBest(b: Best, car: CarId = 'varg', stage: StageId = 'trollvei') {
-  try { let g = ''; if (b.ghost) { const u = new Uint8Array(b.ghost.data.buffer, b.ghost.data.byteOffset, b.ghost.data.byteLength); for (let i = 0; i < u.length; i += 4096) g += String.fromCharCode(...u.subarray(i, i + 4096)); } store()?.setItem(ownKey(KEY, car, stage), JSON.stringify({ time: b.time, splits: b.splits, ghost: b.ghost ? btoa(g) : '' })); } catch { /* private window or no room left */ }
+  const s = store(), g = ownKey(GHOST, car, stage); if (!s) return; try { s.removeItem(g); s.setItem(ownKey(KEY, car, stage), JSON.stringify({ time: b.time, splits: b.splits })); } catch { return; }   // private window
+  if (b.ghost) try { s.setItem(g, JSON.stringify({ time: b.time, data: pack(b.ghost) })); } catch { /* no room left */ }
 }

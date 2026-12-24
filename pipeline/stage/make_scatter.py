@@ -62,7 +62,7 @@ def add(name, variants, p, rot, scale, pick, s, d, first_unit=None):
     p = np.round(p * GRID[name.startswith("litter")]) / GRID[name.startswith("litter")]                                             # the last bits of the floats are noise that no codec can pack
     w = np.empty((len(s), 4), np.uint32); w[:, :3] = p.astype(np.float32).view(np.uint32); w[:, 3] = turn.astype(np.uint32) | sc << 8 | tx << 16 | ty << 20 | v << 24
     n0 = sum(len(a) for a in words); edges = np.arange(-ends.REACH, R.L + ends.REACH + CELL, CELL); cell = n0 + np.searchsorted(there, edges); cell[0] = n0; cell[-1] = n0 + len(s)
-    classes.append(dict(name=name, first=n0, count=len(s), tilt=u, variants=base, cell=cell.tolist())); words.append(w); places.append(np.stack([np.clip(np.round(s * 20), -32767, 32767), np.clip(np.round(d * 200), -32767, 32767)], 1).astype(np.int16))
+    classes.append(dict(name=name, first=n0, count=len(s), tilt=u, variants=base, cell=cell.tolist())); words.append(w); places.append(np.stack([np.clip(np.round(s * 20), 0, 65535), np.clip(np.round(d * 200), -32767, 32767)], 1).astype(np.int32).astype(np.int16))
     back = np.stack([(tx.astype(float) - 8) * u, (ty.astype(float) - 8) * u], 1); err[name] = (len(s), u, np.abs(back - rot[:, :2]).mean(), np.abs(back - rot[:, :2]).max(), np.abs(sc / 100 - scale).max())
 
 
@@ -76,6 +76,6 @@ W = np.concatenate(words); assert len(names) < 256; print(f"{'class':14s}{'count
 for k, e in err.items(): print(f"{k:14s}{e[0]:8d}{e[1]:8.3f}  {e[2]:.4f} / {e[3]:.3f}   {e[4]:.4f}")
 note = ("inst: x y z f32 (world, foot of the thing), then one u32: bits 0-7 turn about Z (256 = full circle, counter-clockwise seen from above), 8-15 scale * 100, 16-19 tilt about X, 20-23 tilt about Y, 24-31 variant (index into variants). "
         "Tilt angle = (value - 8) * tilt[variant] rad; tilt[] is 0.04 for most, other steps for trees, logs, leaves and stones. World = p + Rz(turn) * Ry(tiltY) * Rx(tiltX) * (scale * v), Euler XYZ as in Blender. "
-        "sd: round(s * 20), round(d * 200), same order. classes: first, count = range in inst; inside a class sorted by the place along the road; cell[i] = index in inst (absolute) of the first thing with s >= 10 (firstCell + i), the last entry is the end of the class. "
+        "sd: round(s * 20) without a sign, round(d * 200), same order. classes: first, count = range in inst; inside a class sorted by the place along the road; cell[i] = index in inst (absolute) of the first thing with s >= 10 (firstCell + i), the last entry is the end of the class. "
         "Behind the start (s < 0) and behind the finish (s > 1604) stand the mirror images of the things beside the stage (pipeline/stage/ends.py); in `sd` they carry the s of their original, so that light and ground are looked up there. big: trees, |d| up to 125 m. litter: classes whose shapes are in litter.pack.")
 publish("scatter.pack", dict(variants=names, tilt=tilts, classes=classes, cellSize=CELL, firstCell=int(round(-ends.REACH / CELL)), big=list(BIG), litter=litter, sUnit=1 / 20, dUnit=1 / 200, note=note), dict(inst=W.view(np.uint8).reshape(-1, 16), sd=np.concatenate(places)), dict(inst="vertex", sd="vertex")); print(len(W), "instances,", len(names), "variants")

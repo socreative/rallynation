@@ -1,29 +1,50 @@
-/** Plan of the stage: start, finish, weather along the road, pace notes. */
-import type { RoadId } from '../stages.ts';
+/** Plan of the stage: weather along the road, pace notes. Start, finish and splits: src/world/course.ts. */
+import { ROADS, type RoadId } from '../stages.ts';
 import type { Weather } from '../types.ts';
 import { centrePoint, type Track } from '../world/track.ts';
 import { curve } from './mat.ts';
 
-/** Place of the car (its middle) at the start and where the clock stops. Behind the finish 104 m are left to brake. */
-export const START = 10, FINISH = 1500;
-/** Split times are taken at these fractions of the whole stage (s = 401, 802, 1203). */
-export const SPLITS = [.25, .5, .75];
-
 // ---------------------------------------------------------------- weather
-/** The film: closed clouds and rain; a first hole in the clouds behind the dark wood (hero shot), a second one, lower and warmer, over the open land at the end, where the rain has stopped. */
-const SUN = [[395, 0], [471, .75], [540, 1], [600, 1], [670, 0], [1085, 0], [1175, 1], [1604, 1]] as const;
-const RAIN = [[0, .80], [60, .92], [230, .86], [300, .62], [420, .70], [470, .60], [560, .34], [690, .45], [760, .85], [1040, .80], [1130, .42], [1200, .14], [1255, 0], [1604, 0]] as const;
-const FOG = [[0, 1], [300, 1.1], [360, 1.35], [420, 1.25], [500, 1], [1604, 1]] as const;
-const SKY = [[0, 1], [1604, 1]] as const;
-/** Skye: a shower that has just gone by, the first sun through the holes in the clouds, a second shower on the high moor, and then the evening over the sea.
- *  The first sun stands behind the driver, in the south-west, and lights the hills; the second one in the west, beside the end of the ridge. (Azimuths over 180 degrees: what is smaller than -58 is the second sun.) */
-const SKYE_SUN = [[0, .25], [60, .85], [150, 1], [420, 1], [520, .55], [610, 1], [700, .8], [780, 0], [880, 0], [990, 1], [1604, 1]] as const;
-const SKYE_RAIN = [[0, .12], [90, 0], [620, 0], [720, .22], [800, .42], [900, .3], [1000, .05], [1060, 0], [1604, 0]] as const;
+type Curve = readonly (readonly [s: number, v: number])[];
+/** Weather along a road, over the metres of its data. Each road has two suns, one after the other: `late` = from here on the second one, which stands in the west and brings the evening sky. They change behind closed clouds.
+ *  suns: azimuth and elevation in degrees. The azimuth of a second sun is smaller than -58, that of a first one is not (src/app/frame.ts); pipeline/skye has the same numbers for its hills and its light. */
+interface Air { sun: Curve; rain: Curve; fog: Curve; late: number; suns: readonly [readonly [number, number], readonly [number, number]] }
 const RAD = Math.PI / 180;
+const AIR: Record<RoadId, Air> = {
+  /** The film: closed clouds and rain; a first hole in the clouds behind the dark wood (hero shot), a second one, lower and warmer, over the open land at the end, where the rain has stopped. */
+  trollvei: {
+    sun: [[395, 0], [471, .75], [540, 1], [600, 1], [670, 0], [1085, 0], [1175, 1], [1604, 1]], fog: [[0, 1], [300, 1.1], [360, 1.35], [420, 1.25], [500, 1], [1604, 1]], late: 850, suns: [[-41, 9], [-76.5, 6.9]],
+    rain: [[0, .80], [60, .92], [230, .86], [300, .62], [420, .70], [470, .60], [560, .34], [690, .45], [760, .85], [1040, .80], [1130, .42], [1200, .14], [1255, 0], [1604, 0]],
+  },
+  /** A shower that has just gone by, the first sun through the holes in the clouds, a second shower on the high moor, and then the evening over the sea.
+   *  The first sun stands behind the driver, in the south-west, and lights the hills; the second one in the west, beside the end of the ridge. */
+  skye: {
+    sun: [[0, .25], [60, .85], [150, 1], [420, 1], [520, .55], [610, 1], [700, .8], [780, 0], [880, 0], [990, 1], [1604, 1]], fog: [[0, 1]], late: 850, suns: [[212, 13], [-100, 8]],
+    rain: [[0, .12], [90, 0], [620, 0], [720, .22], [800, .42], [900, .3], [1000, .05], [1060, 0], [1604, 0]],
+  },
+  /** Bright along the loch with one cloud in between, rain where the road begins to climb, the evening on the pass and behind it. */
+  quiraing: {
+    sun: [[0, .9], [420, 1], [560, .45], [700, 1], [1240, 1], [1420, .5], [1560, 0], [1800, 0], [1960, 1], [2460, 1], [2580, .5], [2700, 1], [3208, 1]], fog: [[0, 1]], late: 1690, suns: [[212, 13], [-100, 8]],
+    rain: [[0, 0], [1300, 0], [1440, .18], [1580, .45], [1760, .38], [1900, .1], [1980, 0], [3208, 0]],
+  },
+};
+/** Another day on the same road, for the rallies of a season (src/career): as the road has it, a storm, fog, or the evening from the start. Only the picture and the sound change, never the grip. */
+export type Look = 'own' | 'storm' | 'fog' | 'dusk';
+export const LOOKS: Record<Look, { name: string; about: string }> = {
+  own: { name: 'Changing skies', about: 'Showers and holes in the clouds' }, storm: { name: 'Storm', about: 'Heavy rain, hardly any light' }, fog: { name: 'Fog', about: 'The road comes out of nothing' }, dusk: { name: 'Evening', about: 'Low sun from start to finish' },
+};
+/** The evening is a matter of open land: in the wood its light is baked for the last part of the road alone. */
+export const looksOf = (road: RoadId): Look[] => ROADS[road].moor ? ['own', 'storm', 'fog', 'dusk'] : ['own', 'storm', 'fog'];
+/** Fog of a foggy day and of a storm. On the moor the eye reaches so much farther that the same picture needs other numbers. */
+const THICK = { storm: [1.5, 14], fog: [8.5, 95] };
 export const newWeather = (): Weather => ({ rain: .8, sun: 0, sunAzimuth: -41 * RAD, sunElevation: 9 * RAD, fog: 1, sky: 1 });
 /** s along the road as its data has it (Track.origin) */
-export function weatherAt(s: number, o: Weather, road: RoadId = 'trollvei') {
-  const late = s > 850, moor = road === 'skye'; o.sun = curve(moor ? SKYE_SUN : SUN, s); o.rain = curve(moor ? SKYE_RAIN : RAIN, s); o.fog = moor ? 1 : curve(FOG, s); o.sky = curve(SKY, s); o.sunAzimuth = (moor ? late ? -100 : 212 : late ? -76.5 : -41) * RAD; o.sunElevation = (moor ? late ? 8 : 13 : late ? 6.9 : 9) * RAD;
+export function weatherAt(s: number, o: Weather, road: RoadId = 'trollvei', look: Look = 'own') {
+  const A = AIR[road], late = s > A.late || look === 'dusk', [azimuth, elevation] = A.suns[late ? 1 : 0], moor = ROADS[road].moor ? 1 : 0, slow = .5 + .5 * Math.sin(s / 97) * Math.sin(s / 41 + 1);
+  o.sun = curve(A.sun, s); o.rain = curve(A.rain, s); o.fog = curve(A.fog, s); o.sky = 1; o.sunAzimuth = azimuth * RAD; o.sunElevation = elevation * RAD;
+  if (look === 'storm') { o.sun = 0; o.rain = .78 + .22 * slow; o.fog *= THICK.storm[moor] * (.8 + .4 * slow); o.sky = .72; }
+  else if (look === 'fog') { o.sun = 0; o.rain = .06; o.fog *= THICK.fog[moor] * (.75 + .5 * slow); o.sky = .94; }
+  else if (look === 'dusk') { o.sun = .7 + .3 * slow; o.rain = 0; }
 }
 
 // ---------------------------------------------------------------- pace notes
@@ -50,8 +71,9 @@ export function paceNotes(track: Track): Note[] {
     } i = j;
   }
   // what else a driver wants to hear
-  const jump = track.meta.jump; if (jump) out.push({ s0: jump - 6, s1: jump + 6, grade: 0, side: 0, radius: 0, text: 'jump, stay straight' });
+  const jumps: number[] = track.meta.jumps ?? (track.meta.jump ? [track.meta.jump] : []); for (const at of jumps) out.push({ s0: at - 6, s1: at + 6, grade: 0, side: 0, radius: 0, text: 'jump, stay straight' });
   const over = (s0: number, s1: number) => { let m = 0; for (let s = s0 - 12; s < Math.min(s1, s0 + 25); s += 2) m = Math.max(m, 2 * track.profile(s) - track.profile(s - 14) - track.profile(s + 14)); return m; };
   out.sort((a, b) => a.s0 - b.s0); for (let i = 0; i < out.length; i++) { const c = out[i]; if (!c.grade) continue; if (over(c.s0, c.s1) > .75) c.text += ' over crest'; const q = out[i + 1]; if (q && q.grade && q.s0 - c.s1 < 32) c.text += ` into ${q.grade === 1 ? 'hairpin' : q.grade} ${q.side < 0 ? 'left' : 'right'}`; }
-  return out;
+  // a stage that is only a part of the road: what lies before it and behind it is not read
+  const { from, to } = track.course; return to - from < track.length ? out.filter(q => q.s1 > from + 12 && q.s0 < to - 30) : out;
 }

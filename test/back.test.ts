@@ -7,7 +7,7 @@ import { STAGES, isStage, loadStageId, saveStageId, stageOf } from '../src/stage
 import { Game } from '../src/game/game.ts';
 import { checkRun } from '../src/game/check.ts';
 import { fingerprint } from '../src/game/record.ts';
-import { FINISH, START } from '../src/game/stage.ts';
+import { FINISH, START } from './physics.lib.ts';
 import { menuOf, shotsOf } from '../src/game/cameras.ts';
 import { centrePoint, Track } from '../src/world/track.ts';
 import { RACE as RACES } from '../src/world/back.ts';
@@ -16,7 +16,7 @@ import { addEntry, entries } from '../src/ui/results.ts';
 import { DEFAULT_SETTINGS } from '../src/types.ts';
 
 let bad = 0; const A = path.join(import.meta.dirname, '../public/assets'), ok = (what, good, more = '') => { if (!good) bad++; console.log(good ? 'ok   ' : 'WRONG', what, more); }, turn = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
-const store = new Map(); Object.defineProperty(globalThis, 'localStorage', { value: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) }, configurable: true });
+const store = new Map(); Object.defineProperty(globalThis, 'localStorage', { value: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) }, configurable: true });
 const pack = async f => { const p = path.join(A, f); return parsePack(new Uint8Array(fs.readFileSync(p)), p); }, boards = [], first = [];
 
 for (const road of ['trollvei', 'skye']) {
@@ -36,9 +36,9 @@ ok('the stage knows its road', B.roadId === road && B.back && STAGES[id].back &&
   ok('boards and tape stand at the same s and d as before', off < .01, `${(off * 1000).toFixed(1)} mm`); ok('nothing else moves', still < 1e-3); ok('the first direction keeps its boards', JSON.stringify(T.solids.slice(RACE.from, RACE.to)) === before);
   const wide = [...B.solids.slice(RACE.from, RACE.to)].flatMap(b => B.solidsNear(b.x, b.y, .12).filter(k => k.index < RACE.from || k.index >= RACE.to).map(k => `${b.index} in ${k.type}`)); ok('no board stands in a tree or a pole', !wide.length, wide.join(', ')); }
 { const p = await pack(dir + 'props.pack'), [vb, wh, ib, pc] = [(await p.bytes('vb')).slice(), (await p.bytes('wh')).slice(), (await p.get('ib')).slice(), (await p.get('pieces')).slice()], nodes = structuredClone(p.meta.nodes), row = pc.length / p.shape('pieces')[0], was = { vb: vb.slice(), ib: ib.slice() }, sum = n => n.reduce((a, k) => a + k.draws.reduce((b, d) => b + d.count, 0), 0), all = sum(nodes);
-  const pos = (n, v, i) => { const u = new DataView(v.buffer, v.byteOffset); return [0, 1, 2].map(k => n.lo[k] + n.size[k] * u.getUint16(i * 20 + 2 * k, true) / 65535); }, moved = turnRace(T, nodes, vb, wh, ib, pc, row), fresh = nodes.slice(p.meta.nodes.length), W = new DataView(wh.buffer, wh.byteOffset);
+  const pos = (n, v, i) => { const u = new DataView(v.buffer, v.byteOffset); return [0, 1, 2].map(k => n.lo[k] + n.size[k] * u.getUint16(i * 20 + 2 * k, true) / 65535); }, moved = turnRace(T, B.course, nodes, vb, wh, ib, pc, row), fresh = nodes.slice(p.meta.nodes.length), W = new DataView(wh.buffer, wh.byteOffset);
   let foot = 0, rows = 0; for (let i = 0; i < pc.length / row; i++) { const s = Math.round(pc[i * row + 3]); if (s < RACE.from || s >= RACE.to) continue; rows++; foot = Math.max(foot, Math.hypot(pc[i * row] - B.solids[s].x, pc[i * row + 1] - B.solids[s].y)); }
-  let far = 0, low = 0, code = 0; for (const n of fresh) for (const d of n.draws) for (let k = d.first; k < d.first + d.count; k++) { const v = ib[k], [x, y, z] = pos(n, vb, v), q = T.project(x, y), h = T.height(q.s, q.d); far = Math.max(far, Math.abs(Math.abs(q.d) - 4.1)); low = Math.max(low, z - h, h - z - .4); code = Math.max(code, Math.abs(W.getInt16(v * 8, true) / 20 - q.s), Math.abs(W.getInt16(v * 8 + 2, true) / 200 - q.d)); }
+  let far = 0, low = 0, code = 0; for (const n of fresh) for (const d of n.draws) for (let k = d.first; k < d.first + d.count; k++) { const v = ib[k], [x, y, z] = pos(n, vb, v), q = T.project(x, y), h = T.height(q.s, q.d); far = Math.max(far, Math.abs(Math.abs(q.d) - 4.1)); low = Math.max(low, z - h, h - z - .4); code = Math.max(code, Math.abs(W.getUint16(v * 8, true) / 20 - q.s), Math.abs(W.getInt16(v * 8 + 2, true) / 200 - q.d)); }
   ok('the picture of them goes along', rows === RACE.to - RACE.from && moved > 500 && sum(nodes) === all && foot < .05, `${moved} triangles in ${fresh.length} stretches, ${(foot * 1000).toFixed(0)} mm beside their solids`); ok('they stand on the ground beside the road, and their light is looked up there', far < 1.6 && low < 2 && code < .5, `${far.toFixed(2)} ${low.toFixed(2)} ${code.toFixed(2)}`);
   // edges keep their length: nothing is torn or mirrored
   { let worst = 0; for (const n of fresh) for (const d of n.draws) { if (d.kind === 'tape') continue; const home = p.meta.nodes.find(q => q.name + ' race' === n.name); for (let k = d.first; k < d.first + d.count; k += 3) { const a = [0, 1, 2].map(j => pos(n, vb, ib[k + j])), b = [0, 1, 2].map(j => pos(home, was.vb, ib[k + j])), vol = q => (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0]); worst = Math.max(worst, Math.abs(Math.hypot(...a[0].map((x, i) => x - a[1][i])) - Math.hypot(...b[0].map((x, i) => x - b[1][i]))), Math.abs(vol(a) - vol(b))); } } ok('nothing is bent or mirrored', worst < .004, `${(worst * 1000).toFixed(2)} mm`); }

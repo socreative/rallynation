@@ -15,7 +15,7 @@ import { Driver, newInput } from '../src/physics/driver.ts';
 import { Ai, PACE, Plan } from '../src/physics/ai.ts';
 import { newCarState } from '../src/physics/state.ts';
 import { CAR, DT, G, HZ } from '../src/physics/params.ts';
-import { FINISH, START } from '../src/game/stage.ts';
+import { FINISH, START } from './physics.lib.ts';
 import { Game } from '../src/game/game.ts';
 import { checkRun } from '../src/game/check.ts';
 import { fingerprint, read } from '../src/game/record.ts';
@@ -155,7 +155,7 @@ await part('replay', 'every picture of the replay after good and bad drives', ()
 
 // ------------------------------------------------------------------------------------------------------------------------
 await part('ghost', 'the best run drives along next time, also after the page was closed', () => {
-  const mem: Record<string, string> = {}, had = globalThis.localStorage; Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => mem[k] ?? null, setItem: (k: string, v: string) => { mem[k] = v; } } });
+  const mem: Record<string, string> = {}, had = globalThis.localStorage; Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => mem[k] ?? null, setItem: (k: string, v: string) => { mem[k] = v; }, removeItem: (k: string) => { delete mem[k]; } } });
   const r = playGame(track, planFor(track), STYLES.find(q => q.name === 'good')!, .5, 1), tape = r.g.tape, t0 = r.g.t0, time = r.g.hud.time, c = newCarState(); ok('a best run is kept', r.g.hud.result.best && JSON.stringify(mem).length < 200000, `${(JSON.stringify(mem).length / 1000).toFixed(0)} kB`);
   const g: any = new Game(track, null); g.input.poll = () => g.input.actions.clear(); ok('a new page knows its time', Math.abs(g.hud.best - r.g.hud.result.time) < 1e-6, `${g.hud.best.toFixed(2)} s`); g.start(); let worst = 0, n = 0, step = 0, x = 0, y = 0; for (let k = 0; k < 60 * (time + 7); k++) { g.update(1 / 60); if (!g.ghost || g.hud.time > time - .1) continue; tape.at(t0 + g.hud.time, c); worst = Math.max(worst, Math.hypot(c.x - g.ghost.x, c.y - g.ghost.y)); if (n++) step = Math.max(step, Math.hypot(g.ghost.x - x, g.ghost.y - y)); x = g.ghost.x; y = g.ghost.y; }
   ok('the ghost is there the whole time', Math.abs(n / 60 - time) < .3, `${(n / 60).toFixed(1)} of ${time.toFixed(1)} s`); range('farthest from the real run', worst, 0, .5, 'm', 3); range('largest step between two pictures', step, .3, .8, 'm'); ok('gone after its finish', g.ghost === null);

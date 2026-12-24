@@ -65,8 +65,8 @@ export class Changes {
   /** Map, length and table of the stage that is chosen, before anything else of it is there. */
   private async look() { const n = ++this.asked, { stage } = this.want; if (stage.road === this.app.track.roadId) return; try { const t = await this.track(stage); if (n === this.asked) this.show(t); } catch (e) { console.warn('no map:', String(e)); } }
   show(track: Track) {
-    const { car, stage } = this.want, A = this.app, ui = A.ui, way = (q: ArrayLike<number>) => stage.back ? Array.from(q).reverse() : q, l = track.line; if (!ui) return; ui.setTrack(way(l.x), way(l.y), way(l.z), track.length);
-    ui.board = () => { track.use(); try { return fingerprint(stage.back ? track.turned() : track, car.p); } finally { A.track.use(); } };
+    const { car, stage } = this.want, A = this.app, ui = A.ui, l = track.line, T = track.on(stage), { from, to } = T.course, n = l.x.length - 1, at = (s: number) => Math.round(s / track.length * n), way = (q: Float32Array) => stage.back ? q.slice(n - at(to), n - at(from) + 1).reverse() : q.subarray(at(from), at(to) + 1); if (!ui) return; ui.setTrack(way(l.x), way(l.y), way(l.z), to - from);
+    ui.board = () => { track.use(); try { return fingerprint(T, car.p); } finally { A.track.use(); } };
   }
   private track(stage: StageSpec): Promise<Track> {
     const A = this.app; if (stage.road === A.track.roadId) return Promise.resolve(A.track); if (this.near?.road === stage.road) return this.near.track;

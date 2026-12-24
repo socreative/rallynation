@@ -1,19 +1,22 @@
 """Start, finish and stop of the rally stage. The film shows none of them, the game needs them: boards in the paints of the film's road signs, and tape that leads to the finish.
 
     python pipeline/stage/race.py out.png        a look at the pictures on the boards"""
-import sys
+import os, sys
 import numpy as np
+
+MORE = float(os.environ.get("STAGE_LENGTH", 1604)) - 1604                                  # a longer road: everything from the second half on moves along with its end
 
 # picture, s, d. Beside the car at rest (s = 10) the driver sees the first pair; the clock stops at s = 1500; the car comes to rest at s = 1576 .. 1587, and the last camera of the replay stands 16 m behind that place and looks back: STOP is at the end of the road, behind that camera at every speed
 SIGNS = [("start", 17.0, 3.3), ("start", 17.0, -3.3), ("ahead", 1402.0, 3.3), ("ahead", 1402.0, -3.3), ("finish", 1500.0, 3.3), ("finish", 1500.0, -3.3), ("stop", 1603.4, 3.3)]
 TAPES = [(1479.4, 1501.0, 4.9), (1479.4, 1501.0, -4.9)]                                    # from s, to s, d; one stake every 5.2 m as in the film
+if MORE: SIGNS = [(k, s + (MORE if s > 800 else 0), d) for k, s, d in SIGNS]; TAPES = [(a + MORE, b + MORE, d) for a, b, d in TAPES]
 WIDTH, LOW, TOP = .70, 1.00, 1.76                                                          # board: width, lower edge above the ground; upper end of its tube
 RED, YELLOW, BLACK, WHITE, DUST = ((.374, .024, .016), (.555, .338, .018), (.021, .021, .019), (.575, .588, .556), (.13, .105, .075))
 
 
 def stakes(run):
     """(n, 2) places s, d of the stakes of a tape."""
-    a, b, d = run; r = np.random.default_rng([int(a), 1 if d > 0 else 0]); s = np.arange(a, b, 5.2); return np.stack([s + r.uniform(-.25, .25, len(s)), d + r.uniform(-.15, .15, len(s))], 1)
+    a, b, d = run; r = np.random.default_rng([int(a - MORE), 1 if d > 0 else 0]); s = np.arange(a, b, 5.2); return np.stack([s + r.uniform(-.25, .25, len(s)), d + r.uniform(-.15, .15, len(s))], 1)
 
 
 # ---------------------------------------------------------------- pictures: x to the right, y up, centimetres from the lower left corner

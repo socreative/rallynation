@@ -15,9 +15,11 @@ fn hill_noise(p: vec2f) -> f32 {
   return mix(mix(hash1(k), hash1(k + 1u), u.x), mix(hash1(k + 65536u), hash1(k + 65537u), u.x), u.y);
 }
 
-/** Loch and sea: dark water that shows the sky; at this distance the waves are only roughness, and they lift the mirrored ray. */
+fn water_height(p: vec2f) -> f32 { let t = F.time; return hill_noise(p / 2.9 + vec2f(.31, .22) * t) * 1.5 + hill_noise(vec2f(p.x * .8 - p.y * .6, p.x * .6 + p.y * .8) / 1.1 + vec2f(-.35, .5) * t) * .55; }
+/** Loch and sea: dark water that shows the sky; far away the waves are only roughness, and they lift the mirrored ray. Beside the road one sees them, driven by the wind. */
 fn hill_water(rel: vec3f, dist: f32) -> vec3f {
-  let v = rel / dist; let r = normalize(vec3f(v.xy, abs(v.z) + .10)); let f = .02 + .98 * pow(1 - sat(-v.z + .11), 5.0); var c = mix(vec3f(.010, .017, .020) * F.sky, sky_color(r), f);
+  let v = rel / dist; let near = 1 - smoothstep(40.0, 420.0, dist); var m = vec2f(0); if (near > 0) { let p = rel.xy + V.cam.xy; let h = water_height(p); let e = .35; m = vec2f(water_height(p + vec2f(e, 0)) - h, water_height(p + vec2f(0, e)) - h) * (near * .22 / e); }
+  var r = normalize(vec3f(v.xy, abs(v.z) + .10)); r = normalize(r - vec3f(m * (2 * abs(v.z) + .35), 0)); let f = .02 + .98 * pow(1 - sat(-v.z + .11 + dot(v.xy, m) * -1.2), 5.0); var c = mix(vec3f(.010, .017, .020) * F.sky, sky_color(r), f);
   if (F.sun > 0) { let h = normalize(F.sunDir - v); let a = h.xy / max(h.z, .02); let s2 = .034; c += F.sunColor * F.sun * sun_glitter() * f * exp(-dot(a, a) / s2) / (4 * PI * s2 * max(-v.z, .04) * sq(sq(h.z))) * .5; }
   return c;
 }
