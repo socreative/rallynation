@@ -109,6 +109,49 @@ export const CAR2: CarParams = {
   drag: .60, liftFront: .32, liftRear: .50,
 };
 
+const NONE = { preload: 0, ramp: 0, viscous: 0 };
+/** The third car: a turbo coupé of the eighties with all of its drive on the rear wheels. Heavy nose, a turbo that wakes up late, a tail that is steered with the throttle. In the bends as fast as the others, out of them slower. */
+export const CAR3: CarParams = {
+  ...CAR,
+  bodyMass: 1130, Ipitch: 1780, Iyaw: 1980, cgY: .06, cgZ: .46,
+  spring: [33e3, 31e3], damperBump: [1500, 1400], damperRebound: [2900, 2700], bar: [900, 0],
+  loadRef: 3100, rearGrip: 1.08,
+  tarmac: { mu: .99, peakX: .115, peakY: .185, shape: 1.30, roll: .014 }, dirt: { mu: .76, peakX: .22, peakY: .28, shape: 1.15, roll: .040 }, soft: { mu: .66, peakX: .28, peakY: .32, shape: 1.10, roll: .110 },
+  engineInertia: .15, torque: [0, 100, 165, 260, 380, 420, 410, 375, 320, 210], noBoost: .46,
+  top: [13.0, 18.4, 23.8, 29.4, 35.4, 42.0],
+  frontShare: 0, centre: NONE, front: NONE, rear: { preload: 60, ramp: .42, viscous: 10 },
+  brakeFront: 2350, brakeRear: 1550, handbrakeRear: 2700,
+  drag: .54, liftFront: .12, liftRear: .34,
+};
+
+/** The fourth car: a saloon of the nineties with a flat four, low and even on its wheels, drive on all of them. The easiest one to be fast with. */
+export const CAR4: CarParams = {
+  ...CAR,
+  bodyMass: 1195, Ipitch: 1840, Iyaw: 2060, cgY: .08, cgZ: .43,
+  spring: [36e3, 35e3], damperBump: [1650, 1550], damperRebound: [3150, 3000], bar: [700, 350],
+  loadRef: 3200,
+  tarmac: { mu: .98, peakX: .102, peakY: .165, shape: 1.36, roll: .014 }, dirt: { mu: .78, peakX: .20, peakY: .26, shape: 1.18, roll: .040 },
+  engineInertia: .16, torque: [0, 110, 210, 340, 440, 455, 425, 365, 290, 190], noBoost: .52,
+  top: [11.8, 16.8, 22.0, 27.4, 33.4, 40.0],
+  frontShare: .40, centre: { preload: 45, ramp: .16, viscous: 11 }, front: { preload: 15, ramp: .15, viscous: 4 }, rear: { preload: 30, ramp: .28, viscous: 8 },
+  brakeFront: 2400, brakeRear: 1850, handbrakeRear: 3000,
+  drag: .57, liftFront: .16, liftRear: .32,
+};
+
+/** The fifth car: a small hatchback, 900 kg with two people, two litres without a turbo, front-wheel drive. The slowest out of a bend, but it forgives nearly everything. */
+export const CAR5: CarParams = {
+  ...CAR,
+  bodyMass: 905, cornerMass: 27, Ipitch: 1330, Iroll: 400, Iyaw: 1480, cgY: .20, cgZ: .43,
+  spring: [31e3, 27e3], damperBump: [1350, 1150], damperRebound: [2600, 2250], bar: [200, 2600],
+  loadRef: 2500, rearGrip: .90,
+  tarmac: { mu: 1.07, peakX: .100, peakY: .155, shape: 1.36, roll: .014 }, dirt: { mu: .80, peakX: .19, peakY: .25, shape: 1.18, roll: .040 }, soft: { mu: .74, peakX: .28, peakY: .32, shape: 1.10, roll: .095 },
+  engineInertia: .11, torque: [0, 100, 158, 206, 238, 260, 278, 278, 254, 190], noBoost: 1,
+  top: [11.4, 16.0, 20.8, 25.8, 31.2, 37.4],
+  frontShare: 1, centre: NONE, front: { preload: 40, ramp: .24, viscous: 7 }, rear: NONE,
+  brakeFront: 1950, brakeRear: 1150, handbrakeRear: 2300,
+  drag: .50, liftFront: .16, liftRear: .20,
+};
+
 /** What a dry road does to the tyres, as factors of the wet numbers above: more grip, found at a smaller slip and lost a little faster beyond it. Loose stones and soft ground gain much less. The puddles have run away down to `drain` metres of water, so only ditches still carry some. */
 export const DRY = { tarmac: { mu: 1.16, peakX: .92, peakY: .90, shape: 1.02, roll: .95 }, dirt: { mu: 1.05, peakX: 1, peakY: 1, shape: 1, roll: .92 }, soft: { mu: 1.10, peakX: .95, peakY: .95, shape: 1, roll: .80 }, drain: .045 };
 const other = new WeakMap<CarParams, CarParams>();
@@ -136,6 +179,10 @@ export const HANDS = {
   rate: 4.6, lag: .024,
   /** how much of the wheelspin the help takes away, and how much less while a steering key is pressed; how much more a rear wheel may lock then. A stab of the brake lets the tail come round; a foot that stays on the brake for longer than `stab` seconds does not: `sure` = how much of `dare` it takes away */
   spinHelp: .8, spinTurn: .85, lockTurn: .5, stab: .3, sure: 1,
+  /** a car with two driven wheels has less grip for its power: `spinHelp`, `spinTurn` for it, and the slip that the foot allows, as a share of what it allows with four */
+  spinHelpTwo: 1.3, spinTurnTwo: .2, spinTwo: .62,
+  /** drive on the rear wheels alone: from this slip angle of the tail on (rad) the help lifts the right foot, per rad, at most by the third number. So a slide can be held with the throttle and does not become a spin */
+  loose: .24, lift: 3.4, liftMost: .9,
   // ---- pedals: seconds from nothing to full and back
   gas: .12, gasOff: .06, brake: .12, brakeOff: .06,
 };

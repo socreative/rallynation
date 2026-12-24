@@ -46,7 +46,7 @@ A key is not an angle of the wheels. The front wheels point by themselves where 
 
 **Into a slide:** foot off the throttle and a key, a stab of the brake and a key (a brake that stays down for longer than .3 s keeps the car straight), a flick to the other side first, or the handbrake (it opens the clutch, the rear wheels stop at once, the engine keeps its revs). **Out of it:** let the key go or press the other one. The rear tyres push the tail back by themselves, so hard that the car would swing over to the other side; the front axle holds against that (`HANDS.hold`, `back`), and the tail stands still when it is in line.
 
-The **steering help** (0 … 1) catches a tail that comes round too far, calms the car and lets it follow the road a little while no key is pressed; it also takes away a part of the wheelspin. The brakes never lock for long, each axle has a foot of its own.
+The **steering help** (0 … 1) catches a tail that comes round too far, calms the car and lets it follow the road a little while no key is pressed; it also takes away a part of the wheelspin. The brakes never lock for long, each axle has a foot of its own. A car with two driven wheels (`frontShare` 0 or 1) gets more help against wheelspin, also in a bend (`spinHelpTwo` …), and with the drive on the rear wheels the foot comes up while the tail goes far out (`loose`, `lift`): a slide can be held with the throttle and seldom becomes a spin. In such a car nothing is handed from one axle to the other when the foot or the handbrake asks for it.
 
 | help .5, key held 1 – 1.5 s | 60 | 80 | 100 km/h |
 |---|---|---|---|

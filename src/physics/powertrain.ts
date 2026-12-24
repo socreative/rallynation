@@ -29,7 +29,9 @@ export class Powertrain {
   private turbo = .34; private pressure = 0; private cut = 0; private load = 0; private lastFoot = 0; private popLeft = 0; private popWait = 0; private seed = 1; private centre = 1; private grab = 1; private coast = 0; private shock = 0;
   private P = new Float64Array(8); private ratio = new Float64Array(8);
 
-  constructor(p: CarParams = CAR) { this.p = p; for (let g = 1; g <= 6; g++) this.ratio[g] = 8200 / RPM / (p.top[g - 1] / p.tyreR); this.ratio[7] = -8200 / RPM / (p.topReverse / p.tyreR); }
+  /** one axle has all of the drive: there is nothing to hand from one to the other */ private two: boolean;
+
+  constructor(p: CarParams = CAR) { this.p = p; this.two = p.frontShare === 0 || p.frontShare === 1; for (let g = 1; g <= 6; g++) this.ratio[g] = 8200 / RPM / (p.top[g - 1] / p.tyreR); this.ratio[7] = -8200 / RPM / (p.topReverse / p.tyreR); }
 
   reset(rpm = 1050, gear = 1) { this.w = rpm / RPM; this.gear = this.target = this.from = gear; this.throttle = this.boost = this.pressure = this.load = this.lastFoot = this.cut = this.pop = this.popLeft = this.popWait = 0; this.turbo = .34; this.shiftTime = 9; this.shiftDir = 0; this.centre = this.grab = 1; this.coast = this.shock = 0; this.limiter = false; this.clutch = 0; this.seed = 1; this.P.fill(0); }
 
@@ -71,7 +73,7 @@ export class Powertrain {
     const hold = 1 - pedal, start = Math.abs(this.gear) === 1 ? foot : 0, soft = G === 0 ? 0 : sst(p.idle * .95 + 1700 * start, p.idle + 2100 + 1500 * start, rpm), cap = p.clutchTorque * engaged * hold * this.grab * this.grab * (this.gear === 0 ? 0 : soft); this.clutch = 1 - engaged * hold * this.grab * (this.gear === 0 ? 0 : Math.min(1, soft * 3));
     // ---- speeds without couplings
     const iE = 1 / p.engineInertia, iW = 1 / p.wheelInertia; let we = this.w + T * iE * dt, w0 = wheel[0] + road[0] * iW * dt, w1 = wheel[1] + road[1] * iW * dt, w2 = wheel[2] + road[2] * iW * dt, w3 = wheel[3] + road[3] * iW * dt;
-    this.centre += ((release > .1 ? 0 : 1) - this.centre) * (1 - exp(-dt / (release > .1 ? .012 : .11))); const c = this.centre, back = this.gear > 0 ? clamp(-this.clutchTorque / 40, 0, 1) * (1 - clamp((brake[0] - 40) / 300, 0, 1)) : 0; this.coast += (back - this.coast) * (1 - exp(-dt / .03)); const sF = (p.frontShare + (1 - p.frontShare) * (1 - c) + (COAST.front - p.frontShare) * this.coast * c) * .5, sR = .5 - sF;
+    this.centre += ((release > .1 ? 0 : 1) - this.centre) * (1 - exp(-dt / (release > .1 ? .012 : .11))); const c = this.centre, back = this.gear > 0 ? clamp(-this.clutchTorque / 40, 0, 1) * (1 - clamp((brake[0] - 40) / 300, 0, 1)) : 0; this.coast += (back - this.coast) * (1 - exp(-dt / .03)); const sF = (this.two ? p.frontShare : p.frontShare + (1 - p.frontShare) * (1 - c) + (COAST.front - p.frontShare) * this.coast * c) * .5, sR = .5 - sF;
     const P = this.P, axle = Math.abs(this.clutchTorque * G), lock = (d: { preload: number; ramp: number; viscous: number }, share: number, dw: number) => (d.preload + d.ramp * axle * share + d.viscous * Math.abs(dw)) * dt;
     const cC = lock(p.centre, 1, (w0 + w1 - w2 - w3) * .5) * c * (1 - (1 - COAST.lock) * this.coast), cF = lock(p.front, 2 * sF, w0 - w1), cR = lock(p.rear, 2 * sR, w2 - w3), cE = cap * dt, kE = 1 / (iE + G * G * 2 * (sF * sF + sR * sR) * iW);
     // warm start

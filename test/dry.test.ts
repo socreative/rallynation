@@ -57,6 +57,7 @@ if (part('computer')) for (const rid of Object.keys(ROADS)) { const R = await ro
 } }
 
 if (part('lists')) {
+  store.clear();      // the people above have left their best times
   ok('the wet numbers are what they always were', CAR.dry === 0 && CAR.tarmac.mu === .95 && CAR.soft.mu === .60); ok('the same car dries only once', dried(CAR) === dried(CAR) && onDry(CARS.varg) === onDry(CARS.varg) && onDry(onDry(CARS.varg)) === onDry(CARS.varg));
   const w = worn(CAR, { engine: .5, suspension: 0, steering: 0, brakes: .5, body: 0 }); ok('a worn car dries as well', dried(w).dry === 1 && dried(w).torque[4] === w.torque[4] && dried(w).brakeFront === w.brakeFront && dried(w).tarmac.mu > w.tarmac.mu);
   const all = []; for (const rid of Object.keys(ROADS)) { const R = await road(rid); for (const s of Object.values(STAGES)) if (s.road === rid) for (const id of CAR_IDS) for (const c of [CARS[id], onDry(CARS[id])]) { const T = R.on(s), n = fingerprint(T, c.p); all.push(n); if (carOf(T, n) !== c) ok(`${s.id} ${id}: the number leads back`, false, n); } } ok('every stage, car and surface has a table of its own', new Set(all).size === all.length && all.length === 4 * Object.keys(STAGES).length, all.length);
