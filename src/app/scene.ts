@@ -100,7 +100,7 @@ export class Scene {
   /** One picture. */
   draw(g: Moment, hud: HudState, st: Settings, time: number, dt: number, calm = false): FrameInput {
     if (this.dash.draw(g.car, hud) || this.stale) { this.R.car.setScreen(this.dash.canvas); this.stale = false; }
-    const i = this.frame.build(g, st, time, dt, this.aspect, this.lod, calm); this.R.render(i, this.context.getCurrentTexture().createView()); return i;
+    this.frame.raise = this.R.car.car.own?.sink ?? 0; const i = this.frame.build(g, st, time, dt, this.aspect, this.lod, calm); this.R.render(i, this.context.getCurrentTexture().createView()); return i;
   }
   /** A new run or a jump of the car: the glass is as wet as it has to be there, the air behind the car is clear. */
   restart(g: Moment) { this.parts.get('rain')?.restart?.(g.weather.rain, g.car.speed); this.parts.get('fx')?.reset?.(); }
