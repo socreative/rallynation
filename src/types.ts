@@ -90,6 +90,8 @@ export interface Weather {
   fog: number;
   /** brightness of the sky, 1 = film */
   sky: number;
+  /** 1 = the road is wet and has puddles, 0 = it has dried; always what the tyres feel (CarParams.dry) */
+  wet: number;
 }
 
 export type CameraMode = 'cockpit' | 'bonnet' | 'chase' | 'trackside' | 'free';
@@ -123,7 +125,7 @@ export const DEFAULT_SETTINGS: Settings = {
 
 /** Times of a run, seconds. */
 /** driver: who drove, missing = the player; a run of the computer (demo, tests) never is a best time and has no previousBest */
-export interface RunResult { time: number; splits: number[]; penalties: number; best: boolean; previousBest: number | null; topSpeed: number; driver?: 'player' | 'computer'; /** the run as inputs of the driver, a text of 2 to 20 kB; src/game/check.ts drives it again and finds the time by itself */ record?: string }
+export interface RunResult { time: number; splits: number[]; penalties: number; best: boolean; previousBest: number | null; topSpeed: number; /** driven on a dry road */ dry?: boolean; driver?: 'player' | 'computer'; /** the run as inputs of the driver, a text of 2 to 20 kB; src/game/check.ts drives it again and finds the time by itself */ record?: string }
 
 /** What the interface shows; passed every frame. */
 export interface HudState {

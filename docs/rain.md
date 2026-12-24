@@ -30,6 +30,8 @@ Water on the windscreen that moves by itself, the wiper that clears it, drops on
 3. `rain.prepare(encoder, picture, w, h, world)`: `picture` = everything behind the glass (world, bonnet, wiper), `world` = the same size, its alpha tells where the world was drawn. Makes blurred levels, then the light in the drops.
 4. `glass_shade()` in the pass that draws the pane, with `rain.bind(picture, cube)` as group 2; then `rain.sides(pass, formats)`.
 
+On a dry day (`RainInput.dry`) no drops fall, no beads hang on the side windows, and the water that is baked into the wiper does not show (`WiperView.dry`). A ditch with water in it can still throw some onto the pane; then the wiper goes over it once.
+
 After `reset()` the first `update()` with rain runs nine seconds of weather at once, so the first picture is wet already. `cube` is the surroundings of the car, level = 6 x roughness.
 
 ## Simulation

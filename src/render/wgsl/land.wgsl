@@ -64,7 +64,7 @@ fn land_ground(i0: LandIn) -> Ground {
     c = mix(c, mix(gc, mc, u), b); g = mix(g, M.slope * mix(.75, 1, u), b); c = mix(c, mc, u * .5); vs = mix(vs, .056, b); a *= 1 - b;
   }
   // wet ground at the water, damp patches everywhere
-  c = mix(c, saturate_color(c, 1.1) * .42, wet * .7); c *= mix(1, .78, cov(big.y, .35, .75, 0)) * 1.44; let damp = cov(fine.z, .42, .68, vf.z); let bu = b * u; let gloss = max(wet, bu * (1 - .8 * A.d.z));
+  c = mix(c, saturate_color(c, 1.1) * .42, wet * mix(.35, .7, F.wet)); c *= mix(1, .78, cov(big.y, .35, .75, 0)) * 1.44; let damp = cov(fine.z, .42, .68, vf.z); let bu = b * u; let gloss = max(wet, bu * (1 - .8 * A.d.z)) * mix(.25, 1, F.wet);
   let kept = .5 * (keep(lg, vec4f(1.35), vec4f(-7.6), vec4f(-6.3)).x + keep(lg, vec4f(1.35), vec4f(-6.3), vec4f(-7.6)).x); let lost = vs * (1 - kept) * near;
   var o: Ground; var s = surface_default(); let east = world_image_dir(vec3f(1, 0, 0), i.end); let T = normalize(east - geo * dot(geo, east)); let B = cross(geo, T) * hand(i.end); s.geo = geo; s.albedo = c * mix(shot_tone(.9), 1, smoothstep(.1, .7, edge) * b); s.normal = seen(normalize(tilt(geo, g, T, B) - screen_slope(i0.rel, geo, a) * (.020 * near)), geo, normalize(-i.rel), 1); s.rough = mix(.85, .62, damp); s.f0 = .034 * 2 * mix(.16, .20, gloss);
   s.coatNormal = normalize(mix(s.normal, geo, .4)); s.coat = gloss; s.coatRough = mix(.34, .18, wet); s.ao = 1 - .5 * min(lost, .5); o.s = s; o.sheet = 0; o.sheetNormal = vec3f(0, 0, 1); o.lost = lost; o.coatLost = lost * .36; o.glitter = 1 - .85 * A.d.z; return o;

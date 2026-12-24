@@ -426,6 +426,9 @@
 .clock.go b { color: var(--green); font-size: 1.15rem; }
 .startkeys { left: min(50%, calc(100% - 9.6rem)); bottom: .5rem; transform: translateX(-50%); display: flex; gap: .34rem; padding: .13rem .24rem; font-size: .2rem; font-weight: 500; text-shadow: none; background: var(--ink); opacity: 0; transition: opacity .25s; }
 .startkeys.on { opacity: 1; }
+/* under the clock: what the road is like today */
+.startroad { left: 50%; top: 3.52rem; transform: translateX(-50%); padding: .08rem .24rem .1rem; font-size: .26rem; font-weight: 500; white-space: nowrap; text-shadow: none; background: var(--ink); opacity: 0; transition: opacity .25s; }
+.startroad.on { opacity: 1; }
 
 .replay { left: 0; right: 0; bottom: 0; padding: 1rem 4.9rem .5rem .6rem; display: flex; align-items: center; gap: .34rem; font-size: .2rem; font-weight: 500; background: linear-gradient(0deg, rgba(6, 9, 8, .7), rgba(6, 9, 8, 0)); opacity: 0; transition: opacity .4s; }
 .replay.on { opacity: 1; }

@@ -30,6 +30,7 @@ if (dash.draw(car, hud)) upload(dash.canvas);
 ## Choosing a stage
 
 * *Stage* opens the countries (`PLACES` in `src/stages.ts`), a country its stages with length and best time. The line below the title says something about the one that is chosen: `List.moved` in `widgets.ts` tells the page when that changes.
+* *Weather* lists the kinds of day that the road of the chosen stage knows, and *Random*. The line below the name of the game says what the road is like ("dry tarmac"), or "random weather" while nobody can know. At the start line the road stands below the clock, and the time card, the list of best times and the copied result name it too. Without `sky` among the events there is no such entry.
 * The page opens on the country and the stage of now. A new stage needs a row in `STAGES`, nothing here.
 
 ## The championship
@@ -110,6 +111,6 @@ python src/ui/build/still.py FRAME.png public/assets/ui/still.avif 50           
 ## Test
 
 * `test/ui.html?screen=menu` shows every page with invented data, without the game; the parameters are listed in the file. `&bg=` puts any picture behind it. It keeps its data in the session storage, away from the best times of the game.
-* `node test/ui_keys.ts [folder for pictures]` goes through all pages with the keyboard only, then with a pretended gamepad and with the mouse, and checks 96 steps, entry form and best times among them. Both need the dev server.
+* `node test/ui_keys.ts [folder for pictures]` goes through all pages with the keyboard only, then with a pretended gamepad and with the mouse, and checks about 110 steps, entry form, weather and best times among them. Both need the dev server.
 * `node test/career_keys.ts [folder for pictures]`: the same for the championship, half a minute. `test/ui.html?career=3` is a season in which three stages are over, `&hurt=1` adds a worn car, `&level=`, `&share=` (own times as a part of the computer's) and `&news=` change more; `?career=` has no season yet.
 * `node test/scores.test.ts`: the leaderboard, without a browser.

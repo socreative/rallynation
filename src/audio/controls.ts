@@ -29,9 +29,10 @@ export const C = {
   /** four wheels each: water thrown against the floor, wet road, loose dirt, soft ground, load (1 = standing car), contact, trembling of the load */
   pool: 28, wet: 32, dirt: 36, soft: 40, load: 44, touch: 48, shake: 52,
   /** speed of the pictures: 1, less in slow motion */ rate: 56,
+  /** 1 = the road is wet, 0 = it has dried: tyres hiss less, and squeal when they slide */ road: 57,
   /** what is broken, 0 … 1: loose bonnet; a part that drags over the road, and on which side; holes for the wind left and right (rear window and windscreen: both); cracks in the windscreen (2 = it is out); steam from the radiator */
-  flap: 57, drag: 58, dragSide: 59, holeL: 60, holeR: 61, cracks: 62, steam: 63,
-  size: 64,
+  flap: 58, drag: 59, dragSide: 60, holeL: 61, holeR: 62, cracks: 63, steam: 64,
+  size: 65,
 } as const;
 /** Columns that jump instead of sliding from one row to the next. */
 export const STEPS: readonly number[] = [C.gear, C.limiter, C.cut, C.shot, C.jump, C.inside, C.still, C.wiperUp];
@@ -83,7 +84,7 @@ export class Controls {
     for (const e of events) if (e.type === 'shiftUp') this.up = true; else if (e.type === 'shiftDown') this.up = false; r[C.cut] = car.shifting && this.up ? 1 : 0;
     // loose things in the car answer to the jolts of the body
     const jolt = Math.max(Math.abs(car.az) / 7, Math.abs(car.az - this.az) / dt / 200); if (this.rat[0] > .62 && this.rat[0] >= this.rat[1] && this.rat[0] > jolt) ev.push(EV.rattle, Math.min(this.rat[0], 2.2), 0, -1); this.rat[1] = this.rat[0]; this.rat[0] = jumped ? 0 : jolt; this.az = car.az; r[C.jolt] = clamp(car.az, -12, 14);
-    r[C.rain] = clip01(weather.rain); this.wiper(view.wiperPhase ?? (weather as Weather & { wiperPhase?: number }).wiperPhase, weather.rain, dt);
+    r[C.rain] = clip01(weather.rain); r[C.road] = clip01(weather.wet); this.wiper(view.wiperPhase ?? (weather as Weather & { wiperPhase?: number }).wiperPhase, weather.rain, dt);
     if (this.open) { const q = clamp((this.back ? this.back - car.s : car.s) / this.openStep, 0, this.open.length - 1.001), i = q | 0; r[C.open] = this.open[i] + (this.open[i + 1] - this.open[i]) * (q - i); } else r[C.open] = .3;
     this.broken(damage); this.listener(car, view, dt); r[C.master] = this.volumes[0]; r[C.engine] = this.volumes[1]; r[C.effects] = this.volumes[2];
     for (const e of events) { const k = EV[e.type]; if (k === undefined) continue; if (e.type === 'bang' && e.wheel >= 0) this.quiet[e.wheel] = .07; const blow = k === EV.hit || k === EV.scrape || k === EV.crunch; ev.push(k, clamp(k === EV.crunch && e.strength >= 1 ? this.lost(e.t, damage) : e.strength, 0, 2), clamp(e.side, -1, 1), blow ? madeOf(e, car.d, this.solids) + (e.top ? ROOF : 0) : e.part ?? e.wheel); }

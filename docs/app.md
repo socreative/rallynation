@@ -33,6 +33,7 @@ The page stays; only what differs is loaded. `App.spec` and `App.stage` are what
 * **Stage**: only marked. The menu shows its name, map, length and times (`track.pack` and `run.pack` are enough for that), the picture stays. The rest is loaded behind the loading page when the player starts, and not at all when it is there already.
 * **The same road the other way round**: at once. Only the props are read again, because the boards of the race change ends.
 * Everything happens one after another, and the last choice counts. Whoever starts while a car is still loading gets both behind the loading page.
+* **Another weather** (`sky()`) only needs a new game and is there at once. The choice is kept in `trollvei84.weather`; `random` is drawn in `start()`, so only a start from the menu brings another day.
 * A file that does not come changes nothing: the old car or stage stays, the menu says so, the next try asks for it again. When something breaks in the middle of a change, the page starts again with the choice.
 * **The championship** brings a car and a stage of its own with `visit()`. They are not stored as the player's choice, which comes back with `home()` when the pages of the season are left. When the season's car does not arrive, the stage does not start.
 * A part of the picture that belongs to a road or a car must be able to `load(loader)` a second time and give the old buffers and textures back (`Owned` in `src/core/gpu.ts`). `View` in `src/core/loader.ts` puts the files of a car and a stage in the place of those of the first ones, so the parts always ask for the same names.
@@ -68,7 +69,7 @@ Time of a picture = `fixed + output · size² + world · (size · scale)²`. `si
 | `stage=back` | the road from its end to its beginning, `s` counts from there |
 | `stage=skye` `stage=skyeback` | the second road, over the open moor of Skye, and the same from its end |
 | `stage=quiraing` `staffin` `flodigarry`, with `back` behind it reversed | the long road on Skye, its first and its second half |
-| `look=storm fog dusk` | another day than the usual one ([stage.md](stage.md)); `dusk` only on the moor |
+| `look=dry storm fog dusk random` | another day than the usual one ([stage.md](stage.md)); `dusk` only on the moor |
 | `s=300` | car standing on the road at 300 m; `cam=cockpit bonnet chase trackside free` |
 | `auto=1` | the computer drives, starts at once (with `s=` from there) |
 | `keys=ArrowUp:0-9,KeyC:4` | scripted keys, seconds after the start |
@@ -90,7 +91,7 @@ Unless it says otherwise, they need the development server (or `BASE=` address o
 * `node tools/bench.mjs [on=local] [hz=60] [s=10] [w= h= dpr=] [quality=] [scale=1]`: the computer drives, prints rate, 1 % low, late and longest pictures with their place, time of every pass. `hz=0` = as fast as possible. Times are only worth something when nobody else uses the graphics card. On Apple the passes overlap, there only `(gpu)` counts.
 * `node test/pace.test.ts` (no server, no browser): the speed control with a pretended graphics card, heavy places and other programs that take their share.
 * `node tools/drive.mjs [stage keys sizes tabs pad pages memory]`: a robot with real key events plays from the menu to the finish and back, tries wild keys, sizes of the window, other tabs, a gamepad that is pulled out, missing WebGPU, missing files, a lost driver, five restarts. Pictures in `shots/app/`, exit code 1 when a check fails. `skip=1250` shortens the stage; `slow=6 "more=&step=40"` for a computer that draws only a few pictures a second.
-* `node tools/change.mjs [lost quick early keys memory]`: other cars and stages while the page stays: lost connection, quick choices, a start while a car is loading, keys only, and whether the number of buffers and textures is the same after a round through everything.
+* `node tools/change.mjs [lost quick early keys weather memory]`: other cars and stages while the page stays: lost connection, quick choices, a start while a car is loading, keys only, dry and random weather beside the weather of a season, and whether the number of buffers and textures is the same after a round through everything.
 * `node tools/career.mjs [first later away]`: plays the championship ([career.md](career.md)).
 * `BUILD_DIR=… python tools/compare.py world 150 270`: film | game | difference with the same exposure and numbers per region.
 * `node tools/manifest.mjs dist/assets`: part of the build, see below.

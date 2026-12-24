@@ -4,9 +4,9 @@
 
 | File | Content |
 | --- | --- |
-| `season.ts` | the calendar: stages of every rally, the kind of day, where the service is; points, number of restarts |
+| `season.ts` | the calendar: stages of every rally, the ways its weather can go, where the service is; points, number of restarts |
 | `rivals.ts` | the nine other drivers, the three levels, their times |
-| `pace.ts` | made by `tools/rivals.mjs`, do not edit: times of the computer on every stage, in both cars, at nine paces |
+| `pace.ts` | made by `tools/rivals.mjs`, do not edit: times of the computer on every stage, in both cars, wet and dry, at nine paces |
 | `wear.ts` | damage becomes wear, wear becomes other numbers of the car; the service |
 | `state.ts` | the season as it stands, the steps from one stage to the next, the tables, the browser's store |
 
@@ -18,21 +18,27 @@
 * No crash ends a rally. The penalty for being put back on the road is the usual one.
 * The car is new at the start of every rally.
 
+## Weather
+
+Every rally has three or four ways for its weather to go (`days` in `RALLIES`), one kind of day per stage: rain that comes in, fog that lifts, a storm that dries up. `newSeason()` draws one per rally from the seed and writes all of them into the season (`sky`), so the timetable is a forecast that comes true. A season has 2 to 8 dry stages of 19; the Autumn Rally never has one, the Rally of the Isles has at least two. What the player has chosen for single stages does not count here.
+
+Seasons that were begun before there was a dry road have no `sky`. They keep the weather of the calendar (`look` in `RALLIES`), always ask `stagesOf(S)` for it.
+
 ## Times of the others
 
-Nobody drives them while the stage runs. The computer has driven every stage beforehand at paces from 0.45 to 1.25 (180 runs), and a time between two of these belongs to a pace between them, with its splits. So every time in the table could be driven.
+Nobody drives them while the stage runs. The computer has driven every stage beforehand at paces from 0.45 to 1.25, on the wet road and on the dry one (360 runs), and a time between two of these belongs to a pace between them, with its splits. So every time in the table could be driven.
 
-A time is: usual time of the computer × share of the level × the driver (place in the field, form of the year, of the weekend and of the stage, what suits them: storm, fog, evening, open land), and in one stage of 25 a mistake of 3 to 14 s, seldom a minute. Everything accidental comes from `seed`, the number that a season begins with. The times are written down when the player has finished the stage, so later versions of the game do not change a season that is running.
+A time is: usual time of the computer × share of the level × the driver (place in the field, form of the year, of the weekend and of the stage, what suits them: a dry road, storm, fog, evening, open land), and in one stage of 25 a mistake of 3 to 14 s, seldom a minute. Everything accidental comes from `seed`, the number that a season begins with. The times are written down when the player has finished the stage, so later versions of the game do not change a season that is running.
 
-| Level | Best of the others | Slowest | Wins Trollvei in about |
-| --- | --- | --- | --- |
-| Clubman | 1.13 | 1.42 | 1:04 |
-| National | 1.02 | 1.20 | 0:58 |
-| World | 0.945 | 1.06 | 0:53 |
+| Level | Best of the others | Slowest | Wins Trollvei in about | dry |
+| --- | --- | --- | --- | --- |
+| Clubman | 1.13 | 1.42 | 1:04 | 1:00 |
+| National | 1.02 | 1.20 | 0:58 | 0:54 |
+| World | 0.945 | 1.06 | 0:53 | 0:50 |
 
-These shares were chosen with the simulated drivers of `test/physics.drivers.ts`: a good one at the keyboard needs about 1.0 on every road, a careful one 1.2.
+These shares were chosen with the simulated drivers of `test/physics.drivers.ts`: a good one at the keyboard needs about 1.0 on every road, a careful one 1.2. On a dry road the computer and these drivers gain about the same, so the shares fit there too.
 
-**When the physics of a car or a road changes:** `node tools/rivals.mjs` (30 s) measures again, `node tools/rivals.mjs check` says whether that is needed.
+**When the physics of a car or a road changes:** `node tools/rivals.mjs` (40 s) measures again, `node tools/rivals.mjs check` says whether that is needed.
 
 ## Wear
 
@@ -60,7 +66,7 @@ In single stages damage never changes how the car drives, and that stays so. In 
 
 ## Another country
 
-Stages in `src/stages.ts`, their paces with `node tools/rivals.mjs`, a rally in `RALLIES`. A season that is running holds as many rallies as the calendar had when it was begun; after a change of the calendar `v` in `Season` has to go up.
+Stages in `src/stages.ts`, their paces with `node tools/rivals.mjs`, a rally with its `days` in `RALLIES`. A season that is running holds as many rallies as the calendar had when it was begun; after a change of the calendar `v` in `Season` has to go up.
 
 ## Tests
 

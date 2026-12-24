@@ -6,7 +6,7 @@
  * that are left and the mask 0. Numbers of steps have seven bits per byte, low ones first, the eighth bit says that more follows. */
 import type { DriveInput } from '../types.ts';
 import type { Track } from '../world/track.ts';
-import { CARS, CAR_IDS, type CarSpec } from '../cars.ts';
+import { CARS, CAR_IDS, onDry, type CarSpec } from '../cars.ts';
 import { CAR, type CarParams } from '../physics/params.ts';
 import { Car } from '../physics/car.ts';
 import { Driver, newInput, type DriverMode } from '../physics/driver.ts';
@@ -24,8 +24,8 @@ export function fingerprint(track: Track, p: CarParams = CAR): number {
   if (track.course.from || track.course.to !== track.length) for (const x of [track.course.from, track.course.to]) h = (Math.imul(h ^ Math.round(x), 0x9e35) ^ (h >>> 7)) & 0xffff;       // parts of one road are stages of their own
   all.set(p, h); return h;
 }
-/** The car that a run was driven with, null = none of this version of the game. */
-export function carOf(track: Track, physics: number): CarSpec | null { for (const id of CAR_IDS) if (fingerprint(track, CARS[id].p) === physics) return CARS[id]; return null; }
+/** The car that a run was driven with, and whether the road was dry (onDry() of src/cars.ts); null = none of this version of the game. */
+export function carOf(track: Track, physics: number): CarSpec | null { for (const id of CAR_IDS) for (const c of [CARS[id], onDry(CARS[id])]) if (fingerprint(track, c.p) === physics) return c; return null; }
 
 const STEER = 1, GAS = 2, BRAKE = 4, HAND = 8, UP = 16, DOWN = 32, BACK = 64, MODE = 128;
 

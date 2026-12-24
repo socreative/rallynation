@@ -9,7 +9,7 @@ struct WiperU {
   envZ: vec3f, count: u32,
   sunDir: vec3f, sway: f32,                // way of the arm during the exposure, rad
   sunColor: vec3f, dense: f32,           // texels of the layer per pixel of the picture
-  pivot: vec4f, up: vec4f, right: vec4f, axis: vec4f,        // frame of the spindle
+  pivot: vec4f, up: vec4f, right: vec4f, axis: vec4f,        // frame of the spindle; pivot.w = 1 on a dry day
   turn: vec4f,                             // cosine and sine of the angle of the arm; scales of the two shapes
   parts: array<Part, 4>,
 }
@@ -36,8 +36,8 @@ fn place(v: In) -> Out {
 /** Light from outside; towards the pane it is only what the glass mirrors and the dark cabin. */
 fn around(d: vec3f, lod: f32) -> vec3f { let open = smoothstep(-0.35, 0.25, dot(d, W.axis.xyz)); return textureSampleLevel(env, smp, W.envX * d.x + W.envY * d.y + W.envZ * d.z, lod).rgb * mix(0.22, 1.0, open); }
 @fragment fn paint(i: Out) -> @location(0) vec4f {
-  let base = textureSample(tBase, smp, i.uv).rgb; let q = textureSample(tNrm, smp, i.uv).rgb; let m = textureSample(tOrm, smp, i.uv).rgb; let v = normalize(W.eye - i.p); let g = normalize(i.n); let t = normalize(i.t.xyz - g * dot(g, i.t.xyz)); let b = cross(g, t) * i.t.w;
-  let k = q.xy * 2.0 - 1.0; var n = normalize(t * k.x + b * k.y + g * sqrt(max(1.0 - dot(k, k), 0.02))); if (dot(n, v) < 0.02) { n = normalize(n + v * (0.03 - dot(n, v))); } let ao = q.z; let c = max(dot(n, v), 0.02); let f0 = mix(vec3f(0.04), base, m.b); let rough = clamp(m.g, 0.05, 1.0);
+  let base = textureSample(tBase, smp, i.uv).rgb; let q = textureSample(tNrm, smp, i.uv).rgb; var m = textureSample(tOrm, smp, i.uv).rgb; let dry = W.pivot.w; m = mix(m, vec3f(0.0, max(m.g, 0.62), m.b), dry); let v = normalize(W.eye - i.p); let g = normalize(i.n); let t = normalize(i.t.xyz - g * dot(g, i.t.xyz)); let b = cross(g, t) * i.t.w;
+  let k = (q.xy * 2.0 - 1.0) * (1.0 - 0.75 * dry); var n = normalize(t * k.x + b * k.y + g * sqrt(max(1.0 - dot(k, k), 0.02))); if (dot(n, v) < 0.02) { n = normalize(n + v * (0.03 - dot(n, v))); } let ao = q.z; let c = max(dot(n, v), 0.02); let f0 = mix(vec3f(0.04), base, m.b); let rough = clamp(m.g, 0.05, 1.0);
   let f5 = pow(1.0 - c, 5.0); let r = reflect(-v, n); var o = base * (1.0 - m.b) * around(n, 5.0) * ao + around(r, rough * 6.0) * (f0 + (max(vec3f(1.0 - rough), f0) - f0) * f5) * mix(ao, 1.0, 0.25);
   let gc = max(dot(g, v), 0.02); let fc = (0.02 + 0.98 * pow(1.0 - gc, 5.0)) * m.r; o = mix(o, around(reflect(-v, g), 0.6) * mix(ao, 1.0, 0.2), fc);
   let l = W.sunDir; let nl = dot(n, l); if (nl > 0.0) { let h = normalize(l + v); let nh = max(dot(n, h), 0.0); let a2 = max(rough * rough * rough * rough, 0.0004); let d = nh * nh * (a2 - 1.0) + 1.0; o += W.sunColor * nl * ao * (base * (1.0 - m.b) * 0.3183 + f0 * min(a2 / (3.1416 * d * d) * 0.25 / max(c * nl, 0.05), 40.0)); let gh = max(dot(g, h), 0.0); let e = gh * gh * (0.0016 - 1.0) + 1.0; o += W.sunColor * nl * m.r * 0.02 * min(0.0016 / (3.1416 * e * e) * 0.25 / max(gc * nl, 0.05), 80.0); }

@@ -1,18 +1,25 @@
-/** The calendar of a championship: which stages make up a rally, on which kind of day each is driven, and where the car may be repaired. No DOM: the tests read this too. Another country is another entry here (docs/career.md). */
+/** The calendar of a championship: which stages make up a rally, how the weather can go, and where the car may be repaired. No DOM: the tests read this too. Another country is another entry here (docs/career.md). */
 import { ROADS, STAGES, type PlaceId, type StageId } from '../stages.ts';
 import type { Look } from '../game/stage.ts';
 
-export interface RallyStage { stage: StageId; look: Look; /** the mechanics wait before this stage */ service?: true }
-export interface Rally { id: string; name: string; place: PlaceId; /** one line for the pages */ about: string; /** the last one is the Power Stage */ stages: readonly RallyStage[] }
+export interface RallyStage { stage: StageId; /** the kind of day: in the calendar the one that seasons from before the forecast have, in a season its own (stagesOf in state.ts) */ look: Look; /** the mechanics wait before this stage */ service?: true }
+export interface Rally { id: string; name: string; place: PlaceId; /** one line for the pages */ about: string; /** the last one is the Power Stage */ stages: readonly RallyStage[]; /** ways the weather can go, one look per stage: a season draws one of them when it begins */ days: readonly (readonly Look[])[] }
 
 const on = (stage: StageId, look: Look = 'own'): RallyStage => ({ stage, look }), service = (stage: StageId, look: Look = 'own'): RallyStage => ({ stage, look, service: true });
 /** A new road takes some seconds to load, so a rally changes its road at most once, and only at a service. */
 export const RALLIES: readonly Rally[] = [
-  { id: 'trollvei', name: 'Rally Trollvei', place: 'norway', about: 'Four short stages between the trees', stages: [on('back'), on('trollvei', 'storm'), service('back', 'fog'), on('trollvei')] },
-  { id: 'isles', name: 'Rally of the Isles', place: 'skye', about: 'Five stages over the open moor', stages: [on('skye'), on('skyeback'), service('staffin'), on('flodigarry', 'storm'), on('quiraing')] },
-  { id: 'autumn', name: 'Autumn Rally', place: 'norway', about: 'The forest again, in the worst week of the year', stages: [on('trollvei', 'fog'), on('back', 'storm'), service('trollvei', 'storm'), on('back', 'fog')] },
-  { id: 'quiraing', name: 'Quiraing Rally', place: 'skye', about: 'Six stages, and the title is decided at dusk', stages: [on('skyeback', 'storm'), on('skye', 'fog'), service('staffinback'), on('flodigarryback', 'fog'), service('flodigarry', 'dusk'), on('quiraingback', 'dusk')] },
+  { id: 'trollvei', name: 'Rally Trollvei', place: 'norway', about: 'Four short stages between the trees', stages: [on('back'), on('trollvei', 'storm'), service('back', 'fog'), on('trollvei')],
+    days: [['dry', 'dry', 'own', 'storm'], ['storm', 'own', 'dry', 'dry'], ['fog', 'dry', 'own', 'own'], ['own', 'storm', 'fog', 'own']] },
+  { id: 'isles', name: 'Rally of the Isles', place: 'skye', about: 'Five stages over the open moor', stages: [on('skye'), on('skyeback'), service('staffin'), on('flodigarry', 'storm'), on('quiraing')],
+    days: [['dry', 'dry', 'own', 'storm', 'own'], ['storm', 'own', 'dry', 'dry', 'dry'], ['fog', 'dry', 'dry', 'own', 'dry'], ['dry', 'dry', 'dry', 'dry', 'own']] },
+  { id: 'autumn', name: 'Autumn Rally', place: 'norway', about: 'The forest again, in the worst week of the year', stages: [on('trollvei', 'fog'), on('back', 'storm'), service('trollvei', 'storm'), on('back', 'fog')],
+    days: [['fog', 'storm', 'storm', 'fog'], ['storm', 'storm', 'fog', 'own'], ['own', 'fog', 'storm', 'storm']] },
+  { id: 'quiraing', name: 'Quiraing Rally', place: 'skye', about: 'Six stages, and the title is decided at dusk', stages: [on('skyeback', 'storm'), on('skye', 'fog'), service('staffinback'), on('flodigarryback', 'fog'), service('flodigarry', 'dusk'), on('quiraingback', 'dusk')],
+    days: [['storm', 'fog', 'own', 'fog', 'dusk', 'dusk'], ['dry', 'dry', 'own', 'storm', 'dusk', 'dusk'], ['fog', 'own', 'dry', 'dry', 'dusk', 'dusk']] },
 ];
+
+/** The weather of a whole season; dice(rally) = 0 … 1. */
+export const forecast = (dice: (rally: number) => number): Look[][] => RALLIES.map((r, i) => [...r.days[Math.min(Math.floor(dice(i) * r.days.length), r.days.length - 1)]]);
 
 export const roadOf = (q: RallyStage) => STAGES[q.stage].road;
 /** Is this the last stage, the one with points of its own? */

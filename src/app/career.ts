@@ -45,6 +45,8 @@ export class Career implements Desk {
     const S = this.season, A = this.app; if (!this.active || !S || A.spec.id !== S.car) return null; const q = nextStage(S), here = !!q && q.stage === A.stage.id, p = worn(A.spec.p, S.wear);
     return { spec: p === A.spec.p ? A.spec : { ...A.spec, p }, look: here ? q.look : null, run: g => { const best = here ? leaderNow(S) : { time: 0, splits: [] }; g.enter({ kept: S.kept, worn: p !== A.spec.p, time: best.time, splits: best.splits }); this.before = read(g.wreck); } };
   }
+  /** The weather of the next stage of the rally; null = no stage of a rally is on. */
+  get look(): Look | null { return this.active && this.season ? nextStage(this.season)?.look ?? null : null; }
   /** The loop tells every change of the phase: the clock has started, the car has crossed the line. */
   phase(ph: Phase) {
     const S = this.season, G = this.app.game; if (!this.active || !S || !G?.rally) return; if (ph === 'drive' && !S.running && nextStage(S)?.stage === G.stage) { begin(S); this.save(); } else if (ph === 'finish' && S.running && G.hud.result) { finish(S, G.hud.result.time, G.wreck, this.before); this.save(); }

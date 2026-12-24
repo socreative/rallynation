@@ -1,4 +1,4 @@
-/** Everything that is not the engine: tyres on the wet road, water, stones, suspension, loose trim, wind, rain, wiper, scrapes (blows: crash.ts). The formulas are those of sound_road.py of the film, but the car is driven live.
+/** Everything that is not the engine: tyres on the wet or dry road, water, stones, suspension, loose trim, wind, rain, wiper, scrapes (blows: crash.ts). The formulas are those of sound_road.py of the film, but the car is driven live.
  *  Every source goes to places in the cabin, or to places on the car for a listener outside, or (for the 80 ms of a camera change) to both. */
 import { Biquad, BLOCK, design, Partials, Rand, type Sampler, Slow, type SoundSet, SR, Tape, Voice } from './dsp.ts';
 import { C, EV, MADE } from './controls.ts';
@@ -9,11 +9,11 @@ export const BUS = { clatter: 0, bang: 1, fl: 2, fr: 3, rl: 4, rr: 5, floor: 6, 
 
 const DT = BLOCK / SR, TREAD = 38 / (2 * Math.PI * .325), LATE = 330;
 /** Loudness of what the film did not have; everything else comes from the film's mix. */
-export const OWN: Record<'mud' | 'grass' | 'scrape' | 'shift' | 'lever' | 'clod' | 'wind', number> = { mud: .030, grass: .024, scrape: .10, shift: .18, lever: .17, clod: .45, wind: .30 };
+export const OWN: Record<'mud' | 'grass' | 'scrape' | 'shift' | 'lever' | 'clod' | 'wind' | 'squeal', number> = { mud: .030, grass: .024, scrape: .10, shift: .18, lever: .17, clod: .45, wind: .30, squeal: .034 };
 
 /** Low pass of first or second order for curves that move once per block. */
 const curve = (f: number, order: 1 | 2) => { const k = Math.tan(Math.PI * f * DT), q = Math.SQRT2, d = 1 / (1 + q * k + k * k); return new Biquad(order === 1 ? [k / (1 + k), k / (1 + k), 0, (k - 1) / (1 + k), 0] : [k * k * d, 2 * k * k * d, k * k * d, 2 * (k * k - 1) * d, (1 - q * k + k * k) * d]); };
-const zero = (x: number) => (x > 1e-4 ? x : 0);
+const zero = (x: number) => (x > 1e-4 ? x : 0), clip = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
 /** One wheel in water: the jet against the floor, what still runs off, the first slap. */
 class Splash {
@@ -32,7 +32,7 @@ export class Road {
   private hiss: Voice[]; private roar: Voice[]; private cave: Voice[]; private wash: Voice[][]; private patter: Voice[]; private mud: Voice[]; private grass: Voice[]; private oHiss: Voice[]; private oRoar: Voice[]; private oCave: Voice[]; private oWash: Voice[][]; private oMud: Voice[]; private oGrass: Voice[];
   private scrub: Voice; private oScrub: Voice[]; private tremble: Voice; private drum: Voice; private wind: Voice[]; private roofFine: Voice; private glassFine: Voice; private rub: Voice[]; private motor: Voice; private scrape: Voice[]; private oScrape: Voice; private leaf: Voice[]; private breeze: Voice[];
   private tread = [new Partials([70, 120, 170], .05, 61), new Partials([70, 120, 170], .05, 62)]; private tone = new Float32Array(BLOCK); private ring = [new Float32Array(1024), new Float32Array(1024)]; private at = 0; private toneG = new Float64Array(6); private U = new Float64Array(4);
-  private wet = new Float64Array(4).fill(.55); private splash = [0, 1, 2, 3].map(() => new Splash()); private tear = curve(6, 1); private judder = 0; private rasp = 0; private raspSide = 0; private rain = 0;
+  private wet = new Float64Array(4).fill(.55); private splash = [0, 1, 2, 3].map(() => new Splash()); private tear = curve(6, 1); private judder = 0; /** two pairs of tyres that squeal on a dry road, each at its own pitch; how loud they were at the end of the last block */ private cry = [new Partials([16, 24, 38, 60], .55, 171), new Partials([18, 26, 40, 64], .55, 172)]; private cried = new Float64Array(4); private slid = [curve(9, 1), curve(9, 1)]; private rasp = 0; private raspSide = 0; private rain = 0;
   private K: Record<string, SoundSet> = {};
 
   constructor(kit: Kit, sampler: Sampler) {
@@ -71,13 +71,13 @@ export class Road {
 
   /** One block, `at` samples into the frame. x = the row of controls at the end of the block. */
   block(x: Float64Array, at: number) {
-    const G = this.G, r = this.r, n = this.n.v, v = Math.max(x[C.speed], 0), V = v / 28, V2 = V * V, V14 = Math.pow(V, 1.4), V15 = Math.pow(V, 1.5), V16 = Math.pow(v / 27, 1.6), stoneRate = Math.pow(v / 27, 1.3) * DT, stoneGain = Math.pow(v / 27, 1.2), inn = this.cabin, out = this.outside, U = this.U; this.n.next(); let shake = 0, mudOut = 0;
+    const G = this.G, r = this.r, n = this.n.v, v = Math.max(x[C.speed], 0), V = v / 28, V2 = V * V, V14 = Math.pow(V, 1.4), V15 = Math.pow(V, 1.5), V16 = Math.pow(v / 27, 1.6), stoneRate = Math.pow(v / 27, 1.3) * DT, stoneGain = Math.pow(v / 27, 1.2), inn = this.cabin, out = this.outside, U = this.U, road = x[C.road]; this.n.next(); let shake = 0, mudOut = 0;
     for (let a = 0; a < 2; a++) {
       let hiss = 0, roar = 0, cave = 0, tone = 0, w0 = 0, w1 = 0, w2 = 0, soft2 = 0; const back = a ? .7 : 1, gHiss = (a ? G.hiss1 : G.hiss0) * G.tyres, gRoar = (a ? G.roar1 : G.roar0) * G.tyres;
       for (let i = 2 * a; i < 2 * a + 2; i++) {
-        const c = x[C.touch + i], ld = Math.min(x[C.load + i], 2.2), dirt = x[C.dirt + i], soft = x[C.soft + i], hard = c * (1 - .85 * soft); this.wet[i] += (Math.sqrt(.0011 + x[C.wet + i]) / .06 - this.wet[i]) * .09;
+        const c = x[C.touch + i], ld = Math.min(x[C.load + i], 2.2), dirt = x[C.dirt + i], soft = x[C.soft + i], hard = c * (1 - .85 * soft); this.wet[i] += (Math.sqrt(.0011 * road + x[C.wet + i]) / .06 - this.wet[i]) * .09;
         // ---- film of water, tread, air in the tyre
-        const h = V2 * (.45 + .55 * this.wet[i]) * hard * (1 + .12 * n[a]), o = V15 * (.35 + .65 * Math.pow(ld, .7)) * c * (1 + .9 * dirt) * (1 - .3 * soft) * (1 + .16 * n[2 + a]), q = V * ld * hard; U[i] = V14 * Math.pow(ld, .6) * hard * Math.max(0, 1 + .3 * n[6 + a]); hiss += h; roar += o; cave += q; tone += U[i];
+        const h = V2 * (.45 * (.45 + .55 * road) + .55 * this.wet[i]) * hard * (1 + .12 * n[a]), o = V15 * (1.18 - .18 * road) * (.35 + .65 * Math.pow(ld, .7)) * c * (1 + .9 * dirt) * (1 - .3 * soft) * (1 + .16 * n[2 + a]), q = V * ld * hard; U[i] = V14 * Math.pow(ld, .6) * hard * Math.max(0, 1 + .3 * n[6 + a]); hiss += h; roar += o; cave += q; tone += U[i];
         if (inn) { this.hiss[i].to(at, h * gHiss); this.roar[i].to(at, o * gRoar); this.cave[i].to(at, q * gRoar); }
         // ---- standing water
         const S = this.splash[i]; S.next(x[C.pool + i] * V16); const lump = Math.exp(.14 * n[8 + i]), b = S.body * lump, t = S.top * lump, p0 = b, p1 = .8 * b + .3 * t, p2 = .4 * b + .9 * t; w0 += p0; w1 += p1; w2 += p2;
@@ -93,8 +93,9 @@ export class Road {
       this.hum(a, v * TREAD * (1 + .003 * n[4 + a]), at, .5 * tone, inn, out);
     }
     this.at = (this.at + BLOCK) & 1023; shake = Math.sqrt(shake); if (inn) { this.tremble.to(at, zero(shake) * G.drum); this.drum.to(at, 2.2 * .8 * zero(shake) * G.drum); }
-    // ---- tyres that slide: no squeal on the wet road, a dull tearing. Wheels that spin tear as well
+    // ---- tyres that slide: no squeal on the wet road, a dull tearing. Wheels that spin tear as well. A dry road adds the squeal
     const e = zero(this.tear.step(Math.min(1.5, x[C.scrub] + .8 * x[C.spin]))) * Math.exp(.14 * n[12]) * Math.pow(Math.max(v, 6 * x[C.spin]) / 22, .8); if (inn) this.scrub.to(at, e * G.scrub); if (out) { this.oScrub[0].to(at, e * G.oScrub0); this.oScrub[1].to(at, e * G.oScrub1); }
+    for (let a = 0; a < 2; a++) this.squeal(a, road < 1 ? (1 - road) * (1 - .5 * (x[C.soft + 2 * a] + x[C.soft + 2 * a + 1])) * (1 - .35 * (x[C.dirt + 2 * a] + x[C.dirt + 2 * a + 1])) * Math.min(1, x[C.scrub] + (a ? .9 : .5) * x[C.spin]) * Math.min(1, Math.max(v, 8 * x[C.spin]) / 9) * Math.min(1, .5 * (x[C.load + 2 * a] + x[C.load + 2 * a + 1])) : 0, at, inn, out);
     // ---- metal along wood or stone
     this.rasp *= Math.exp(-DT / .10); const z = zero(this.rasp * Math.max(.1, 1 + .55 * n[23]) * Math.min(1, .25 + v / 15)) * OWN.scrape; if (inn) for (let i = 0; i < 4; i++) this.scrape[i].to(at, z * (1 + (i & 1 ? 1 : -1) * .85 * this.raspSide) * (i < 2 ? .6 : .5)); if (out) this.oScrape.to(at, z * 2);
     // ---- wind: outside only for a microphone on the car
@@ -107,6 +108,14 @@ export class Road {
     const y = this.tone, P = this.tread[a], R = this.ring[a], w = this.at, G = this.G, g = (a ? G.hum1 : G.hum0) * G.tyres, h = this.toneG, o = 3 * a; P.next(); y.fill(0); if (f > 12) { const k = (q: number) => this.kit.curve('bay', q); P.add(0, f, k(f), y, 0); P.add(1, 2 * f, .7 * k(2 * f), y, 0); P.add(2, 3 * f, .45 * k(3 * f), y, 0); }
     const l0 = h[o], r0 = h[o + 1], m0 = h[o + 2], l1 = inn ? this.U[2 * a] * g : l0, r1 = inn ? this.U[2 * a + 1] * g : r0, m1 = out ? mean * (a ? G.oHum1 : G.oHum0) : m0; h[o] = l1; h[o + 1] = r1; h[o + 2] = m1; const dl = (l1 - l0) / BLOCK, dr = (r1 - r0) / BLOCK, dm = (m1 - m0) / BLOCK; for (let j = 0; j < BLOCK; j++) R[(w + j) & 1023] = y[j];
     if (inn) { const L = this.bus[BUS.fl + 2 * a], Q = this.bus[BUS.fr + 2 * a]; for (let j = 0; j < BLOCK; j++) { L[at + j] += y[j] * (l0 + dl * j); Q[at + j] += R[(w + j - LATE) & 1023] * (r0 + dr * j); } } if (out) { const B = this.bus[BUS.front + a]; for (let j = 0; j < BLOCK; j++) B[at + j] += y[j] * (m0 + dm * j); }
+  }
+
+  /** Rubber that slides over dry tarmac: it sticks and lets go some 800 times a second. The harder it slides, the louder and the higher; on the edge of the grip it only chirps. */
+  private squeal(a: number, slide: number, at: number, inn: boolean, out: boolean) {
+    const e = zero(this.slid[a].step(clip(slide))), k = e * e * (3 - 2 * e), h = this.cried, o = 2 * a, g1 = inn ? k * OWN.squeal : 0, o1 = out ? k * OWN.squeal * 2.2 : 0; if (g1 + o1 + h[o] + h[o + 1] < 1e-7) return;
+    const y = this.tone, P = this.cry[a], n = this.n.v, f = (a ? 690 : 810) * (1 + .16 * e + .02 * n[4 + a] + .015 * n[6 + a]); P.next(); y.fill(0); P.add(0, f, 1, y, 0); P.add(1, 2 * f, .42, y, 0); P.add(2, 3.02 * f, .22, y, 0); P.add(3, 4.05 * f, .10, y, 0);
+    const g0 = h[o], o0 = h[o + 1], dg = (g1 - g0) / BLOCK, dO = (o1 - o0) / BLOCK; h[o] = g1; h[o + 1] = o1;
+    if (inn) { const L = this.bus[BUS.fl + 2 * a], Q = this.bus[BUS.fr + 2 * a]; for (let j = 0; j < BLOCK; j++) { const s = y[j] * (g0 + dg * j); L[at + j] += s; Q[at + j] += s; } } if (out) { const B = this.bus[BUS.front + a]; for (let j = 0; j < BLOCK; j++) B[at + j] += y[j] * (o0 + dO * j); }
   }
 
   /** Rain on roof and glass, the wiper; outside the wood: rain on leaves, drops falling into moss and puddles, a slow breath of wind. */

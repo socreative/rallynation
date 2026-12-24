@@ -1,9 +1,9 @@
 /**
  * Other cars and stages while the page stays (docs/app.md): clicks and keys in the real menu.
  *
- *   node tools/change.mjs [lost quick early keys memory]        BASE=address of the page, OUT=folder for pictures (shots/change)
+ *   node tools/change.mjs [lost quick early keys weather memory]        BASE=address of the page, OUT=folder for pictures (shots/change)
  *
- * lost = files do not come (needs a built game, `npm run build` and `node tools/serve.ts`: only that has the list of files which are fetched before anything is changed); quick = many choices at once; early = start while a car is loading; keys = without a mouse; memory = a round through everything leaves nothing behind on the graphics card. Exit code 1 when a check fails.
+ * lost = files do not come (needs a built game, `npm run build` and `node tools/serve.ts`: only that has the list of files which are fetched before anything is changed); quick = many choices at once; early = start while a car is loading; keys = without a mouse; weather = dry, random, and a season that has its own; memory = a round through everything leaves nothing behind on the graphics card. Exit code 1 when a check fails.
  */
 import fs from 'node:fs'; import path from 'node:path'; import { openBrowser } from './browser.mjs';
 
@@ -36,6 +36,13 @@ try {
   if (has('keys')) {
     const at = () => p.evaluate(() => document.activeElement?.innerText?.replace(/\s+/g, ' ') ?? ''), key = async k => { await p.keyboard.press(k); await sleep(120); }, to = async name => { for (let i = 0; i < 12 && !(await at()).startsWith(name); i++) await key('ArrowDown'); };
     await to('Stage'); await key('Enter'); await key('Enter'); await key('ArrowDown'); await key('Enter'); await sleep(400); await to('Start'); await key('Enter'); await line(); s = await state(); ok(s.want === s.car + ' ' + s.stage, 'another stage without a mouse: ' + s.stage); await menu();
+  }
+  if (has('weather')) {
+    const now = () => p.evaluate(() => { const g = window.__app.game; return { look: g.look, dry: g.dry, grip: g.spec.p.dry, wet: g.weather.wet, stage: g.stage, line: document.querySelector('.page:not(.under) header p')?.textContent ?? '', said: document.querySelector('.startroad.on')?.textContent ?? '' }; }), sky = async q => { await click('Weather'); await click(q); await sleep(250); }, right = q => q.dry === (q.look === 'dry') && q.grip === (q.dry ? 1 : 0) && q.wet === (q.dry ? 0 : 1), any = name => p.evaluate(name => [...document.querySelectorAll('.page button')].filter(e => !e.closest('.under')).find(e => e.textContent.startsWith(name)).click(), name);
+    await stage('trollvei'); await go(); await sky('Dry'); s = await now(); await shot('weather_dry'); ok(s.look === 'dry' && right(s) && /dry tarmac/.test(s.line), 'dry at once in the menu: ' + JSON.stringify(s)); await click('Start stage'); await line(); await sleep(300); s = await now(); ok(s.said === 'Dry tarmac', 'told at the line: ' + s.said); await until(() => window.__app.phase === 'drive'); await p.evaluate(() => window.__app.game.restart()); await line(); s = await now(); ok(s.look === 'dry' && right(s), 'driven again: still dry'); await menu();
+    await stage('skye'); await go(); s = await now(); ok(s.stage === 'skye' && s.look === 'dry' && right(s), 'dry on another road'); await sky('Evening'); s = await now(); ok(s.look === 'dusk' && right(s) && /wet tarmac, evening/.test(s.line), 'dusk: ' + s.line); await stage('trollvei'); await go(); s = await now(); ok(s.look === 'own' && right(s), 'the wood knows no dusk: ' + s.look);
+    await sky('Random'); s = await now(); ok(!/tarmac/.test(s.line), 'random: the menu does not tell, ' + s.line); const drawn = []; for (let i = 0; i < 6; i++) { await click('Start stage'); await line(); await sleep(150); s = await now(); drawn.push(s.look); if (!right(s) || !s.said) drawn.push('WRONG ' + JSON.stringify(s)); await menu(); } ok(!drawn.some((q, i) => q === drawn[i - 1] || q.startsWith('WRONG')) && new Set(drawn).size > 1, 'random: ' + drawn.join(', '));
+    await sky('Dry'); await any('Career'); await sleep(200); await any('Start season'); await sleep(300); await until(() => window.__app.changes.ready); const plan = await p.evaluate(() => window.__app.career.season.sky[0]); s = await now(); ok(s.look === plan[0] && right(s), `a season has its own weather: ${plan.join(', ')}`); await any('Main menu'); await sleep(300); await idle(); s = await now(); ok(s.look === 'dry' && right(s), 'and afterwards the chosen one is back'); await sky('Changing skies');
   }
   if (has('memory')) {
     const list = ['car2', 'varg', 'skyeback', 'staffinback', 'flodigarry', 'skye', 'back', 'quiraing', 'trollvei'], alive = () => p.evaluate(async () => { await window.__app.damaged; return { ...window.__alive }; }), round = async say => { for (const q of list) { t = Date.now(); if (CARS.includes(q)) { await car(q); await idle(); if (say) console.log('     ', q, secs(t)); } else { await stage(q); await sleep(300); const took = await go(); if (say) console.log('     ', q, took); } } await sleep(500); return alive(); }, CARS = ['varg', 'car2'];

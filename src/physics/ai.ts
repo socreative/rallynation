@@ -5,13 +5,18 @@
 import { centrePoint, type StagePoint, type Track } from '../world/track.ts';
 import type { Car, Controls } from './car.ts';
 import { newControls } from './car.ts';
-import { DT, G } from './params.ts';
+import { DT, G, type CarParams } from './params.ts';
 import { asin, atan, atan2, cos, exp, hypot, sin, tan } from './num.ts';
 
 const clamp = (x: number, a: number, b: number) => x < a ? a : x > b ? b : x;
 
+/** On a dry road he asks the tyres for more, in the same proportion as they have more to give. */
+const MORE = 1.16;
 export interface Pace { /** side, forward and braking acceleration that he dares to use, m/s² */ side: number; push: number; stop: number; top: number }
 export const PACE: Pace = { side: 6.1, push: 5.0, stop: 6.4, top: 33.6 };
+const EAGER: Pace = { side: 7.15, push: 5.6, stop: 7.5, top: 34.6 };
+/** The pace for a car on the road that it is on, and a share of it (tools, tests). */
+export const paceFor = (p: CarParams, k = 1): Pace => { const q = p.dry ? EAGER : PACE; return k === 1 ? q : { side: q.side * k, push: q.push * k, stop: q.stop * k, top: q.top * Math.min(1, Math.sqrt(k)) }; };
 /** Into a bend that is tighter than this radius (m) he pulls the handbrake for a moment, from so many metres before it to so many behind its beginning, until the tail is out by `slide` (rad). */
 const HAND = { radius: 50, before: 5, after: 9, slide: .24, slow: 11 };
 /** How he holds the tail: rad of the front wheels per rad/s of turning too much, and per rad of slide beyond `free`; share of the rear brakes; how much throttle a slide takes away. */
@@ -45,10 +50,10 @@ export class Ai {
   hold() { this.gas = 1; this.brake = 0; }
 
   step(): Controls {
-    const c = this.car, o = this.out, p = c.p, L = this.plan, v = Math.max(c.speed, 0), vx = c.vel[0], vy = c.vel[1], V = hypot(vx, vy);
+    const c = this.car, o = this.out, p = c.p, more = p.dry ? MORE : 1, L = this.plan, v = Math.max(c.speed, 0), vx = c.vel[0], vy = c.vel[1], V = hypot(vx, vy);
     // ---- steering
     const far = clamp(4.2 + V * .42, 5, 22) + 1.4 * Math.max(0, V - 32); c.track.toWorld(c.s + far, L.offset(c.s + far), this.aim); const course = V > 3 ? atan2(vx, vy) : c.yaw; let to = atan2(this.aim.x - c.pos[0], this.aim.y - c.pos[1]) - course; to = atan2(sin(to), cos(to));
-    const want = clamp(2 * V * V * sin(to) / far, -10.5, 10.5), side = c.sideSpeed - c.rot[2] * (p.yFront - p.cgY), free = V > 3 ? atan2(side, Math.max(v, 3)) : 0, k = clamp(want / (.97 * G * 1.02), -.985, .985), slip = V > 3 ? p.tarmac.peakY * tan(asin(k) / p.tarmac.shape) / tan(Math.PI / 2 / p.tarmac.shape) : atan(2 * p.wheelbase * sin(to) / far);
+    const want = clamp(2 * V * V * sin(to) / far, -10.5 * more, 10.5 * more), side = c.sideSpeed - c.rot[2] * (p.yFront - p.cgY), free = V > 3 ? atan2(side, Math.max(v, 3)) : 0, k = clamp(want / (.97 * G * 1.02 * more), -.985, .985), slip = V > 3 ? p.tarmac.peakY * tan(asin(k) / p.tarmac.shape) / tan(Math.PI / 2 / p.tarmac.shape) : atan(2 * p.wheelbase * sin(to) / far);
     // the tail: r = turning to the right, tail = slip angle of the rear axle (+ = the nose points to the right of the way that it goes). He calms the turning that the path does not need, and steers against a tail that comes round
     const r = -c.rot[2], tail = V > 5 ? atan2(r * (p.cgY - p.yRear) - c.sideSpeed, Math.max(v, 3)) : 0, much = Math.sign(tail) * Math.max(0, Math.abs(tail) - TAIL.free), calm = V > 5 ? TAIL.calm * (r - want / V) + TAIL.catch * much : 0;
     const goal = clamp(free + slip - calm, -p.steerMax, p.steerMax); o.steer += clamp((goal - o.steer) * (1 - exp(-DT / .035)), -2.4 * DT, 2.4 * DT);

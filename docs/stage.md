@@ -37,7 +37,15 @@ The film shows none of them. Boards: start s = 17, yellow warning 1402, finish 1
 * Start and finish of a part belong to the fingerprint of the physics (`src/game/record.ts`), so its times have a table of their own. Whole roads keep their old fingerprint.
 
 ## Weather (`src/game/stage.ts`)
-`AIR` holds the usual day of every road: sun, rain and fog over `s`, and its two suns. `Game.look` puts another day on the same road: `storm`, `fog`, and on the moor `dusk`, the evening from start to finish. `looksOf(road)` lists what a road can do; `?look=fog` shows it. A look changes picture and sound, never the grip, so times can be compared.
+`AIR` holds the usual day of every road: sun, rain and fog over `s`, and its two suns. `Game.look` puts another day on the same road: `dry`, `storm`, `fog`, and on the moor `dusk`, the evening from start to finish. `looksOf(road)` lists what a road can do; `?look=fog` shows it.
+
+Storm, fog and evening change picture and sound only: the road is as wet as on the usual day, so those times can be compared. A dry day is another road:
+
+* **Physics:** the car gets other numbers (`onDry(spec)` in `src/cars.ts`, [physics.md](physics.md)). `Game.dry` says so, and `Weather.wet` (1 or 0) always follows it, so picture, sound and grip cannot disagree.
+* **Times:** another `CarParams` means another fingerprint, so a dry run has its own table of the world, best time, ghost and list on this computer (`.dry` behind the names in the store). The wet ones are what they were.
+* **Picture:** standing water sinks by 45 mm, which empties the puddles and leaves the ditches full; the tarmac is rougher and loses its mirror; no rain, no drops on the panes, no spray. Loose ground gives dust ([fx.md](fx.md)).
+
+**Who chooses:** `src/game/day.ts`. The player takes one of the looks in the menu, or *Random*: then every start from the menu draws another one, never the same twice running, and "Drive again" keeps it. A look that a road does not know becomes the road's own. A rally has its own weather ([career.md](career.md)).
 
 ## The other direction (`src/stages.ts`, `src/world/back.ts`)
 "Trollvei reversed" and "Skye reversed" are the same roads from their end to their beginning; no file is made for them. `?stage=back`, `?stage=skyeback` or the menu chooses them; when the road is loaded already, the change takes a moment (docs/app.md).

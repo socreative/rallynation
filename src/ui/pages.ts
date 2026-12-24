@@ -9,6 +9,7 @@ import { clock, delta, distance, speed, type Units } from './format';
 import type { RallyCard } from './career';
 import type { Place, StageMap } from './map';
 import { paper } from './paper';
+import { isDry, LOOKS, type Look } from '../game/stage';
 import { asText } from './results';
 import { isHandheld } from './device';
 import { driveHints } from './hud';
@@ -24,7 +25,10 @@ export function authorLink(before = ''): HTMLAnchorElement { const a = h('a', 'a
 /** The same link as two lines, large enough for a picture of the screen. ui.ts leaves it on every page and during the drive. */
 export function madeBy(): HTMLAnchorElement { const a = authorLink(); a.classList.add('made'); a.replaceChildren(h('small', '', 'Made by'), h('span', 'line', ...a.childNodes)); return a; }
 
-export const stageLine = (s: StageSpec) => `Special stage ${s.number}${s.back ? ', reversed' : ''}, wet tarmac`;
+/** What a day does to the road: 'dry tarmac', 'wet tarmac, storm' */
+export const roadOn = (look: Look) => `${isDry(look) ? 'dry' : 'wet'} tarmac${look === 'own' || look === 'dry' ? '' : ', ' + LOOKS[look].name.toLowerCase()}`;
+/** look = null: the weather is not known before the start */
+export const stageLine = (s: StageSpec, look: Look | null) => `Special stage ${s.number}${s.back ? ', reversed' : ''}, ${look ? roadOn(look) : 'random weather'}`;
 /** The title of the game as a yellow direction sign, like those beside Norwegian roads. */
 export function titleSign(): HTMLElement { const e = h('div', 'titlesign'); e.append(sign(532, 108, 42), h('span', 'place', GAME)); return e; }
 
@@ -36,9 +40,9 @@ export interface LoadPage { el: HTMLElement; set(progress: number, step: string,
 
 const MAP_W = 1440, MAP_H = 560, EDGE = 30, PTS = 320;
 
-export function loadPage(stage: StageSpec): LoadPage {
+export function loadPage(stage: StageSpec, look: Look | null): LoadPage {
   const step = new Txt(), detail = new Txt(), pct = new Txt(), name = h('b', 'step'), more = h('span', 'detail'), num = h('b', 'pct'), box = h('div', 'bigmap'), unheard = h('p', 'unheard', isHandheld() ? 'Tap for sound' : 'Press any key for sound'); name.append(step.node); more.append(detail.node); num.append(pct.node, h('small', '', '%'));
-  const el = h('section', 'load', still(), h('header', '', titleSign(), p('sub', stageLine(stage))), box, h('div', 'state', num, h('div', '', name, more)),
+  const el = h('section', 'load', still(), h('header', '', titleSign(), p('sub', stageLine(stage, look))), box, h('div', 'state', num, h('div', '', name, more)),
     h('footer', 'hints', ...driveHints()), unheard);
   // the drawing: a straight road until the stage is known, then it bends into the real one
   const svg = markup(`<svg viewBox="0 0 ${MAP_W} ${MAP_H}" style="width:${rem(MAP_W)};height:${rem(MAP_H)}"><path class="case"/><path class="out"/><path class="road"/><path class="done"/><g class="marks"></g><g class="head"><circle class="ring" r="10"/><circle r="10"/></g></svg>`); box.append(svg);
@@ -104,7 +108,7 @@ export function card(s: HudState, map: StageMap | null, units: Units, driver = '
   r.splits.forEach((t, i) => { const d = s.splits[i]?.delta; row('', 'Split ' + (i + 1), map ? distance(map.splits[i] - map.start, units) : '', figures(clock(t, 2, true), n), d == null ? '' : delta(d)); }); if (r.penalties) row('red', 'Penalties', '', [inked(h('b', '', `+${r.penalties.toFixed(0)} s`), n)], h('small', '', 'in the time'));
   row('total', 'Finish', distance(way, units), figures(clock(r.time, 2, true), n), rally ? delta(rally.gap) : r.previousBest !== null ? delta(r.time - r.previousBest) : '');
   const foot = (a: string, b: string) => h('div', '', h('small', '', a), h('b', '', b)), mark = rally ? rally.stamp : r.best ? r.previousBest === null ? 'First time' : 'New best' : null, stamp = mark ? h('div', 'stamp', mark) : null; stamp?.style.setProperty('--n', String(n + 1)); const place = ranked && !rally ? [foot('Place in the world', ''), foot('To the first', ''), foot('To the next', '')] : [];
-  paper(document.documentElement); const el = h('div', 'paper card', head('Time card', driver ? h('span', 'who', 'Driver', inked(h('bdi', '', driver), 3)) : 'Special stage ' + stage.number, h('span', 'box', rally?.box ?? 'SS' + stage.number)), rows, h('div', 'foot', ...rally ? rally.foot.map(([a, b], i) => { const e = foot(a, ''); e.lastElementChild!.append(inked(h('span', '', b), i + 4)); return e; }) : [], foot('Top speed', `${speed(r.topSpeed, units)} ${units}`), foot('Average', whole ? `${speed(way / Math.max(1, r.time - r.penalties), units)} ${units}` : '–'), foot(rally ? 'Your best' : 'Best time', best === null ? '–' : clock(best, 2, true)), ...place), h('footer', '', rally ? `${rally.title}, ${stage.name}` : `${GAME}, special stage ${stage.number}${stage.back ? ' (reversed)' : ''}`, AUTHOR.badge ? authorLink('Made by') : null), stamp);
+  paper(document.documentElement); const el = h('div', 'paper card', head('Time card', driver ? h('span', 'who', 'Driver', inked(h('bdi', '', driver), 3)) : 'Special stage ' + stage.number, h('span', 'box', rally?.box ?? 'SS' + stage.number)), rows, h('div', 'foot', ...rally ? rally.foot.map(([a, b], i) => { const e = foot(a, ''); e.lastElementChild!.append(inked(h('span', '', b), i + 4)); return e; }) : [], foot('Top speed', `${speed(r.topSpeed, units)} ${units}`), foot('Average', whole ? `${speed(way / Math.max(1, r.time - r.penalties), units)} ${units}` : '–'), foot(rally ? 'Your best' : 'Best time', best === null ? '–' : clock(best, 2, true)), ...place), h('footer', '', rally ? `${rally.title}, ${stage.name}` : `${GAME}, special stage ${stage.number}${stage.back ? ' (reversed)' : ''}, ${r.dry ? 'dry' : 'wet'} road`, AUTHOR.badge ? authorLink('Made by') : null), stamp);
   const fill = (i: number, a: string, b: string) => { place[i].firstElementChild!.textContent = a; place[i].lastElementChild!.replaceChildren(...b ? [inked(h('span', '', b), i + 5)] : []); };
   return { el, text: asText(r, way, units, driver, car, stage), world(w, known = false) {
     if (!place.length) return; if (!w) { place[0].replaceChildren(h('small', 'later', 'The world table cannot be reached now, your best run is sent later.')); place[1].remove(); place[2].remove(); return; }

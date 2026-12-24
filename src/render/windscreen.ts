@@ -57,7 +57,7 @@ export class Windscreen {
 
   /** Once per picture, before anything is drawn. Seen from outside the glass is not visible, so its water rests. */
   private update(enc: GPUCommandEncoder, i: FrameInput) {
-    const trial = this.trial > 0 && this.trial-- % 2 === 1; this.bend(i.damage, i.cockpit); this.crack(i.damage, trial); this.burst(i.damage, trial); if (!i.cockpit) return; const s = i.state, q = this.step; q.dt = i.dt; q.rain = i.rain; q.speed = i.speed; q.ax = s?.ax ?? 0; q.ay = s?.ay ?? 0; q.az = s?.az ?? 0; q.splash = q.splashSide = 0; q.bare = this.out > .2;
+    const trial = this.trial > 0 && this.trial-- % 2 === 1; this.bend(i.damage, i.cockpit); this.crack(i.damage, trial); this.burst(i.damage, trial); if (!i.cockpit) return; const s = i.state, q = this.step; q.dt = i.dt; q.rain = i.rain; q.dry = i.wet === 0; q.speed = i.speed; q.ax = s?.ax ?? 0; q.ay = s?.ay ?? 0; q.az = s?.az ?? 0; q.splash = q.splashSide = 0; q.bare = this.out > .2;
     for (const e of i.events ?? []) if (e.type === 'splash' && e.strength > q.splash!) { q.splash = e.strength; q.splashSide = e.side; }
     const t = this.R.timer; this.rain.update(enc, q, 0, { sim: t.pass('rain sim') as GPUComputePassTimestampWrites | undefined, splat: t.pass('rain drops'), mips: t.pass('rain levels') as GPUComputePassTimestampWrites | undefined });
   }
@@ -84,7 +84,7 @@ export class Windscreen {
   prepare(enc: GPUCommandEncoder, i: FrameInput, width: number, height: number, cube: GPUTextureView) {
     const m = i.car, c = i.camera, v = this.view, turn = (x: number, y: number, z: number): Vec3 => [x * m[0] + y * m[1] + z * m[2], x * m[4] + y * m[5] + z * m[6], x * m[8] + y * m[9] + z * m[10]];
     v.pos = this.R.car.eye; v.right = turn(c[0], c[1], c[2]); v.up = turn(c[4], c[5], c[6]); v.forward = turn(-c[8], -c[9], -c[10]); v.tanX = i.tanX; v.tanY = i.tanY; v.width = width; v.height = height; v.envX = [m[0], m[1], m[2]]; v.envY = [m[4], m[5], m[6]]; v.envZ = [m[8], m[9], m[10]];
-    v.sunDir = turn(i.sunDir[0], i.sunDir[1], i.sunDir[2]); for (let k = 0; k < 3; k++) v.sunColor[k] = i.sunColor[k] * i.sun; this.rain.view(v); this.wiper.prepare(enc, this.rain.wiper, v, cube, i.shutter, true, this.R.timer.pass('wiper'));
+    v.sunDir = turn(i.sunDir[0], i.sunDir[1], i.sunDir[2]); for (let k = 0; k < 3; k++) v.sunColor[k] = i.sunColor[k] * i.sun; this.rain.view(v); this.wiper.dry = i.wet === 0 ? 1 : 0; this.wiper.prepare(enc, this.rain.wiper, v, cube, i.shutter, true, this.R.timer.pass('wiper'));
   }
   /** Is this place (car space) on the outer side of the glass? */
   inFront(eye: ArrayLike<number>) { const a = carOfPlane(0, 400), n = normalOfPlane(0, 400); return n.reduce((s, x, k) => s + x * (eye[k] - a[k]), 0) > 0; }

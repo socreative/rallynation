@@ -2,7 +2,7 @@
  *
  * The leaderboard knows a car by the fingerprint of its physics (game/record.ts). Every number changed in a car that is already on the web begins a new, empty table for it. */
 import type { StageId } from './stages.ts';
-import { CAR, CAR2, type CarParams } from './physics/params.ts';
+import { CAR, CAR2, dried, type CarParams } from './physics/params.ts';
 
 export type CarId = 'varg' | 'car2';
 /** How the cylinders follow each other. */
@@ -20,6 +20,9 @@ export const CARS: Record<CarId, CarSpec> = {
   car2: { id: 'car2', name: 'RONIN RS', about: 'Four cylinders, more grip and downforce', p: CAR2, beat: { order: [0, 2, 3, 1], trim: [1.00, .97, 1.03, .99], shake: [[2, 1.3, 1.9], [4, .3, .7], [1, .25, .4], [.5, .12, 0]], overrun: .24 }, files: Object.fromEntries(['exterior.pack', 'hurt.pack', 'driver_base.avif', ...['base', 'nrm', 'orm', 'emit', ...[0, 1, 2, 3, 4, 5, 6, 7].map(k => 'prt' + k)].map(x => `exterior_${x}.avif`)].map(f => ['car/' + f, 'car2/' + f])) },
 };
 export const CAR_IDS = Object.keys(CARS) as CarId[];
+const dry = new WeakMap<CarSpec, CarSpec>();
+/** The same car on a road that has dried: other tyres' numbers, so another fingerprint and tables of its own. For the same car always the same object. */
+export function onDry(c: CarSpec): CarSpec { let q = dry.get(c); if (!q) dry.set(c, q = c.p.dry ? c : { ...c, p: dried(c.p) }); return q; }
 
 const KEY = 'trollvei84.car';
 export const isCar = (v: unknown): v is CarId => typeof v === 'string' && Object.hasOwn(CARS, v);
@@ -27,5 +30,5 @@ export const isCar = (v: unknown): v is CarId => typeof v === 'string' && Object
 export function loadCarId(): CarId { try { const v = localStorage.getItem(KEY); return isCar(v) ? v : 'varg'; } catch { return 'varg'; } }
 /** false = this browser keeps nothing */
 export function saveCarId(id: CarId): boolean { try { localStorage.setItem(KEY, id); return true; } catch { return false; } }
-/** Name of an entry of the browser's store that every car has for itself on every stage. The first car on the first stage keeps the names from the time when it was the only one. */
-export const ownKey = (key: string, id: CarId, stage: StageId = 'trollvei') => key + (id === 'varg' ? '' : '.' + id) + (stage === 'trollvei' ? '' : '.' + stage);
+/** Name of an entry of the browser's store that every car has for itself on every stage, wet and dry apart. The first car on the first stage, in the wet, keeps the names from the time when nothing else was there. */
+export const ownKey = (key: string, id: CarId, stage: StageId = 'trollvei', dry = false) => key + (id === 'varg' ? '' : '.' + id) + (stage === 'trollvei' ? '' : '.' + stage) + (dry ? '.dry' : '');

@@ -28,22 +28,26 @@ const AIR: Record<RoadId, Air> = {
     rain: [[0, 0], [1300, 0], [1440, .18], [1580, .45], [1760, .38], [1900, .1], [1980, 0], [3208, 0]],
   },
 };
-/** Another day on the same road, for the rallies of a season (src/career): as the road has it, a storm, fog, or the evening from the start. Only the picture and the sound change, never the grip. */
-export type Look = 'own' | 'storm' | 'fog' | 'dusk';
+/** Another day on the same road: as the road has it, dry, a storm, fog, or the evening from the start. The player chooses one in the menu, a rally has one for each stage (src/career). On a dry day the car has other tyres' numbers (onDry() of src/cars.ts), between the others only picture and sound differ. */
+export type Look = 'own' | 'dry' | 'storm' | 'fog' | 'dusk';
 export const LOOKS: Record<Look, { name: string; about: string }> = {
-  own: { name: 'Changing skies', about: 'Showers and holes in the clouds' }, storm: { name: 'Storm', about: 'Heavy rain, hardly any light' }, fog: { name: 'Fog', about: 'The road comes out of nothing' }, dusk: { name: 'Evening', about: 'Low sun from start to finish' },
+  own: { name: 'Changing skies', about: 'Showers and holes in the clouds' }, dry: { name: 'Dry', about: 'The road has dried: more grip, later braking' }, storm: { name: 'Storm', about: 'Heavy rain, hardly any light' }, fog: { name: 'Fog', about: 'The road comes out of nothing' }, dusk: { name: 'Evening', about: 'Low sun from start to finish' },
 };
 /** The evening is a matter of open land: in the wood its light is baked for the last part of the road alone. */
-export const looksOf = (road: RoadId): Look[] => ROADS[road].moor ? ['own', 'storm', 'fog', 'dusk'] : ['own', 'storm', 'fog'];
+export const looksOf = (road: RoadId): Look[] => ROADS[road].moor ? ['own', 'dry', 'storm', 'fog', 'dusk'] : ['own', 'dry', 'storm', 'fog'];
+export const isLook = (v: unknown): v is Look => typeof v === 'string' && Object.hasOwn(LOOKS, v);
+/** Has the road dried on such a day? */
+export const isDry = (look: Look) => look === 'dry';
 /** Fog of a foggy day and of a storm. On the moor the eye reaches so much farther that the same picture needs other numbers. */
 const THICK = { storm: [1.5, 14], fog: [8.5, 95] };
-export const newWeather = (): Weather => ({ rain: .8, sun: 0, sunAzimuth: -41 * RAD, sunElevation: 9 * RAD, fog: 1, sky: 1 });
+export const newWeather = (): Weather => ({ rain: .8, sun: 0, sunAzimuth: -41 * RAD, sunElevation: 9 * RAD, fog: 1, sky: 1, wet: 1 });
 /** s along the road as its data has it (Track.origin) */
 export function weatherAt(s: number, o: Weather, road: RoadId = 'trollvei', look: Look = 'own') {
   const A = AIR[road], late = s > A.late || look === 'dusk', [azimuth, elevation] = A.suns[late ? 1 : 0], moor = ROADS[road].moor ? 1 : 0, slow = .5 + .5 * Math.sin(s / 97) * Math.sin(s / 41 + 1);
-  o.sun = curve(A.sun, s); o.rain = curve(A.rain, s); o.fog = curve(A.fog, s); o.sky = 1; o.sunAzimuth = azimuth * RAD; o.sunElevation = elevation * RAD;
+  o.wet = isDry(look) ? 0 : 1; o.sun = curve(A.sun, s); o.rain = curve(A.rain, s); o.fog = curve(A.fog, s); o.sky = 1; o.sunAzimuth = azimuth * RAD; o.sunElevation = elevation * RAD;
   if (look === 'storm') { o.sun = 0; o.rain = .78 + .22 * slow; o.fog *= THICK.storm[moor] * (.8 + .4 * slow); o.sky = .72; }
   else if (look === 'fog') { o.sun = 0; o.rain = .06; o.fog *= THICK.fog[moor] * (.75 + .5 * slow); o.sky = .94; }
+  else if (look === 'dry') { o.rain = 0; o.fog = .6 * Math.min(o.fog, 1); }
   else if (look === 'dusk') { o.sun = .7 + .3 * slow; o.rain = 0; }
 }
 

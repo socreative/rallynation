@@ -5,7 +5,7 @@ The sound of the film, made live: a turbocharged five-cylinder engine heard from
 | File | Contents |
 |---|---|
 | `src/audio/index.ts` | `GameAudio`: loads, starts, gets the state of the car once per picture |
-| `src/audio/controls.ts` | page side: car, weather, camera and damage become one row of 64 numbers and a list of events |
+| `src/audio/controls.ts` | page side: car, weather, camera and damage become one row of 65 numbers and a list of events |
 | `src/audio/worklet.ts` | audio thread: hands rows to the synthesiser, blocks of 128 samples to the browser |
 | `src/audio/synth.ts` | the synthesiser: clock, mix, cabin, recorder, master. Runs in Node too |
 | `src/audio/engine.ts` | exhaust, intake, shaking of the block, gears, turbo, shots in the exhaust |
@@ -49,6 +49,8 @@ audio.update(car, events, weather, view, dt, damage);         // every picture; 
 *Engine.* The cylinders, their order, the shaking of the block and the readiness to bang on the overrun belong to the car (`beat` in `src/cars.ts`): four cylinders fire a fifth less often at the same revs and shake at twice the speed of the crankshaft. What follows describes the five of the VARG. Every firing is an event: order 1-2-4-5-3, small differences from cylinder to cylinder and from cycle to cycle, gas flow through the valve, five runners of unequal length, a pressure wave that gets steeper on its way down the pipe, hiss of the jet. That gives the half orders that make such an engine growl. Unburnt mixture explodes after the ignition cut of a gear change, on the overrun and on the limiter. The film never went below 5300 rpm; below that the gas flow lasts nearly the same time instead of the same angle, otherwise the idle is only a hum.
 
 *Inside.* Each source goes from its place through sheet metal and cabin to a microphone beside the driver (ten places, impulse responses). Then comes the recorder of the film: one small microphone close to its limit, so loud things push each other away.
+
+*Dry road.* The column `road` is 1 on a wet road and 0 on a dry one: the hiss of the water goes, the tread roars a little more, and a tyre near its limit squeals (`squeal()` in `road.ts`, `OWN.squeal` is its level).
 
 *Outside.* Six sources in three bands with a direction each go into delay lines; two ears read them. The travel time alone makes the Doppler shift. Mirror image in the wet road, seven moving trees and two impulse responses (dense wood, clearing) make the echo. The "hand on the fader" is fitted to the eight outside shots of the film.
 

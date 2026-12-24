@@ -13,7 +13,7 @@ export type StageId = 'trollvei' | 'back' | 'skye' | 'skyeback' | 'quiraing' | '
 /** Where a rally is held. */
 export interface PlaceSpec { id: PlaceId; name: string; /** one line for the menu */ about: string }
 export const PLACES: Record<PlaceId, PlaceSpec> = {
-  norway: { id: 'norway', name: 'Norway', about: 'Narrow wet road through a dark forest' },
+  norway: { id: 'norway', name: 'Norway', about: 'Narrow road through a dark forest' },
   skye: { id: 'skye', name: 'Isle of Skye', about: 'Open moor under the mountains, hardly a tree' },
 };
 

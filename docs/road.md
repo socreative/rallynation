@@ -34,6 +34,8 @@ Port of `road_material()` of the film. Everything is a height in millimetres abo
 
 **Prefiltering.** The film averages hundreds of samples per pixel, the game has one. The textures are averaged first (mip levels), so every threshold gets wider by what the averaging has thrown away: `keep()` knows which share of the variance of a noise is left in a pixel of this size (fitted to the textures), `cov()` is the smoothstep averaged over the rest, slopes too small to be seen become roughness. Check: `ref=1` on the test page draws every pixel from random points without mip levels. The mean of 500 such pictures is what the normal version has to look like.
 
+**Dry.** `F.wet` = 0 (a dry day, [stage.md](stage.md)): the level of all standing water is 45 mm lower, stones and bitumen are rougher and hardly coated, the rubber of the driven line shows more, and the mirror picture counts for next to nothing. Ditches are deeper than that and keep their water.
+
 **Water film.** Cycles moves a bump normal whose mirrored ray would go into the ground back to the horizon. At flat angles this happens to nearly half of the stones, and a plain rough film would be far too dark there. `film_share()` is fitted to a simulation of that rule, `film_at()` (around.wgsl) looks at three rays, so that a pixel can mirror dark trunks and bright sky at once.
 
 **Low sun.** The moved normals all lie on one line in the plane of the slopes and send the sun the same way: the long bright band towards the sun. `sun_on_bumps()` is that band plus a normal distribution, as the sum of flat stone tops and steep flanks. A plain wide highlight was five times too dark on the axis.

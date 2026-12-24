@@ -4,13 +4,14 @@
  *   input → Game.update(dt) → cameras, weather → FrameInput → Renderer.render → interface → sound
  */
 import type { HudState, Phase, Settings } from '../types';
-import { CARS, loadCarId, type CarSpec } from '../cars';
+import { CARS, loadCarId, onDry, type CarSpec } from '../cars';
 import { loadStageId, ROADS, STAGES, type StageSpec } from '../stages';
 import { DEFAULT_SETTINGS } from '../types';
 import { initGpu, Unsupported, type Gpu } from '../core/gpu';
 import { View } from '../core/loader';
 import { mat4 } from '../core/math';
 import { Game } from '../game/game';
+import { isDry, type Look } from '../game/stage';
 import { UI, chosen, loadSettings, saveSettings } from '../ui';
 import { Track } from '../world/track';
 import { SETS } from '../render/car';
@@ -44,7 +45,7 @@ export class App {
   constructor(readonly canvas: HTMLCanvasElement, readonly p: Params) {
     this.stage = STAGES[p.film !== null ? 'trollvei' : p.stage ?? (p.ui && !p.test ? loadStageId() : 'trollvei')]; this.spec = CARS[p.film !== null ? 'varg' : p.drive ?? (p.ui && !p.test ? loadCarId() : 'varg')]; this.changes = new Changes(this); this.career = new Career(this); this.settings = p.ui && !p.test ? loadSettings() : { ...DEFAULT_SETTINGS }; if (p.quality) this.settings.quality = p.quality; if (p.grain !== null) this.settings.grain = p.grain;
     canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none;outline:none';
-    if (p.ui) this.ui = new UI(document.body, this.settings, { start: () => this.drive(() => this.game?.start()), restart: () => this.go(() => this.game?.restart()), resume: () => this.go(() => this.game?.resume()), menu: () => this.game?.toMenu(), replay: () => this.game?.replay(), settings: s => this.use(s), fullscreen: () => this.fullscreen(), car: id => this.changes.car(id), stage: id => this.changes.stage(id), career: this.career }, { test: p.test || undefined, car: this.spec, stage: this.stage });
+    if (p.ui) this.ui = new UI(document.body, this.settings, { start: () => this.drive(() => this.game?.start()), restart: () => this.go(() => this.game?.restart()), resume: () => this.go(() => this.game?.resume()), menu: () => this.game?.toMenu(), replay: () => this.game?.replay(), settings: s => this.use(s), fullscreen: () => this.fullscreen(), car: id => this.changes.car(id), stage: id => this.changes.stage(id), sky: v => this.changes.sky(v), career: this.career }, { test: p.test || undefined, car: this.spec, stage: this.stage, day: this.changes.day(this.stage) });
   }
 
   // ---------------------------------------------------------------- start
@@ -70,9 +71,10 @@ export class App {
   private get loaded(): Choice { return { car: this.spec, stage: this.stage }; }
   private view(c: Choice) { return new View(this.files, ownFiles(c)); }
   private hear() { this.sound.road(this.stage.back ? this.track.length : 0, ROADS[this.stage.road].moor); }
+  /** the weather of a single stage. When it is drawn at every start (changes.ts), that of the last draw */ day: Look = 'own';
   /** A new game with the car and the road that are loaded. */
   deal() {
-    const old = this.game, p = this.p, rally = this.career.setup, G = this.game = new Game(this.track.on(this.stage), null, this.settings, rally?.spec ?? this.spec, old?.input); G.counts = !p.test; G.look = rally?.look ?? p.look; rally?.run(G); if (old) { G.camera = old.camera; G.menuCamera = old.menuCamera; } else if (p.cam) G.camera = G.menuCamera = p.cam; this.shown = this.seen(G); if (old) this.scene.restart(this.shown);
+    const old = this.game, p = this.p, rally = this.career.setup, look = rally?.look ?? (this.day = this.changes.lookOn(this.stage)), car = rally?.spec ?? this.spec, G = this.game = new Game(this.track.on(this.stage), null, this.settings, isDry(look) ? onDry(car) : car, old?.input); G.counts = !p.test; G.look = look; rally?.run(G); if (old) { G.camera = old.camera; G.menuCamera = old.menuCamera; } else if (p.cam) G.camera = G.menuCamera = p.cam; this.shown = this.seen(G); if (old) this.scene.restart(this.shown);
   }
 
   // ---------------------------------------------------------------- another car, another road (changes.ts says when)

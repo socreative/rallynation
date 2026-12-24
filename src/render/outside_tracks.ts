@@ -25,12 +25,12 @@ export class Tracks {
 
   /** Before the world is drawn. */
   encode(enc: GPUCommandEncoder, i: FrameInput) {
-    const T = Track.last, st = i.state, u = this.data, s = i.sd[0]; if (!T || !st || i.dt <= 0) return; const jump = !(Math.abs(s - this.head) < 30), v = Math.abs(i.speed); if (jump) for (const o of this.old) o.on = false; let any = false;
+    const T = Track.last, st = i.state, u = this.data, s = i.sd[0], wet = i.wet ?? 1; if (!T || !st || i.dt <= 0) return; const jump = !(Math.abs(s - this.head) < 30), v = Math.abs(i.speed); if (jump) for (const o of this.old) o.on = false; let any = false;
     for (let k = 0; k < 4; k++) {
       const w = st.wheels[k], o = this.old[k], q = T.project(w.x, w.y, s, this.p), run = Math.hypot(q.s - o.s, q.d - o.d), way = o.on && w.contact && run < 6, angle = way && run > .01 ? Math.abs(Math.atan2(q.d - o.d, q.s - o.s)) : 0, slip = Math.hypot(w.slipLat, w.slipLong), load = Math.min(1.4, w.load / 3000);
       // a tyre that goes sideways leaves a wider mark
       const half = .5 * (Math.abs(Math.cos(angle)) * .19 + Math.abs(Math.sin(angle)) * .15) + .012, soft = Math.min(1, w.soft + .5 * w.dirt), scrape = (sst(1.2, 6, slip) * (.55 + .45 * soft) + .38 * sst(.3, .8, soft)) * load;
-      u.set([o.d, o.s, q.d, q.s, half, way ? sst(.4, 4, v) * Math.min(1, .5 + load) : 0, way ? sst(5, 20, v) * (.35 + .65 * sst(.0005, .006, w.water)) : 0, way ? Math.min(1, scrape) * sst(.3, 2, v) : 0], k * 8); any ||= way; o.s = q.s; o.d = q.d; o.on = w.contact;
+      u.set([o.d, o.s, q.d, q.s, half, way ? wet * sst(.4, 4, v) * Math.min(1, .5 + load) : 0, way ? wet * sst(5, 20, v) * (.35 + .65 * sst(.0005, .006, w.water)) : 0, way ? Math.min(1, scrape) * sst(.3, 2, v) : 0], k * 8); any ||= way; o.s = q.s; o.d = q.d; o.on = w.contact;
     }
     this.R.gpu.queue.writeBuffer(this.uniform, 0, u); const p = enc.beginRenderPass({ label: 'tyre tracks', colorAttachments: [{ view: this.view, loadOp: jump ? 'clear' : 'load', storeOp: 'store', clearValue: [0, 0, 0, 0] }], timestampWrites: this.R.timer.pass('tyre tracks') }); p.setBindGroup(0, this.group);
     // water flows back, foam bursts, mud and rubber stay

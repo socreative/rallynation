@@ -53,6 +53,8 @@ export const CAR = {
 
   /** grip of the rear tyres against the front ones */
   rearGrip: .94,
+  /** 0 = the road is wet, which is what all numbers here are for; 1 = it has dried, see dried() */
+  dry: 0,
 
   // ---- engine: five cylinders, 2.1 litres, turbo
   idle: 1050, limiter: 8180, engineInertia: .17,
@@ -106,6 +108,15 @@ export const CAR2: CarParams = {
   // positive = pressed onto the road
   drag: .60, liftFront: .32, liftRear: .50,
 };
+
+/** What a dry road does to the tyres, as factors of the wet numbers above: more grip, found at a smaller slip and lost a little faster beyond it. Loose stones and soft ground gain much less. The puddles have run away down to `drain` metres of water, so only ditches still carry some. */
+export const DRY = { tarmac: { mu: 1.16, peakX: .92, peakY: .90, shape: 1.02, roll: .95 }, dirt: { mu: 1.05, peakX: 1, peakY: 1, shape: 1, roll: .92 }, soft: { mu: 1.10, peakX: .95, peakY: .95, shape: 1, roll: .80 }, drain: .045 };
+const other = new WeakMap<CarParams, CarParams>();
+/** The same car on a dry road; for the same numbers always the same object. A worn car has numbers of its own and can be dried as well. */
+export function dried(p: CarParams): CarParams {
+  let q = other.get(p); if (q) return q; const set = (g: GripSet, k: GripSet): GripSet => ({ mu: g.mu * k.mu, peakX: g.peakX * k.peakX, peakY: g.peakY * k.peakY, shape: g.shape * k.shape, roll: g.roll * k.roll });
+  q = { ...p, dry: 1, tarmac: set(p.tarmac, DRY.tarmac), dirt: set(p.dirt, DRY.dirt), soft: set(p.soft, DRY.soft) }; other.set(p, q); return q;
+}
 
 /** Hands and feet of the driver, see driver.ts. "help" below is the steering help of the settings, 0 … 1. */
 export const HANDS = {

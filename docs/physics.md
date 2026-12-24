@@ -100,6 +100,8 @@ The **steering help** (0 … 1) catches a tail that comes round too far, calms t
 
 `node test/physics.test.ts [parts]` – more than 140 measurements with limits, about 15 s. Among them: ten minutes of random keys from random places, people made of code who play from the countdown to the time card, every picture of their replays, the ghost against its own run, records that are driven again. `test/drive.html` shows the car from above with all forces, for the keyboard.
 
+**Dry road.** `dried(p)` in `params.ts` makes the numbers of a dry road out of those of any car, also of a worn one: `mu` of tarmac x 1.16, of loose dirt x 1.05, of soft ground x 1.10; the peak of the tarmac curve comes at 8 to 10 % less slip and falls off a little faster; water below a tyre counts from 45 mm on. With these numbers the car leans about 1° more than in the wet, stays on its wheels, and its tail can be caught after the handbrake as before. `node test/dry.test.ts` holds it: 100 to 0 km/h in 38 m instead of 43 m (the RONIN 36 instead of 41), a steady circle at .91 g instead of .78 (.97 instead of .83), at most 6.2° of lean, and the computer 6 to 7 % quicker on every stage. The computer has a pace of its own for it (`paceFor(p)` in `ai.ts`).
+
 | | |
 |---|---|
 | 0–60, 0–100 km/h; top speed; 100–0 | 2.1 s, 3.7 s; 142 km/h; 43 m on the wet road |
