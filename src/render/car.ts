@@ -14,7 +14,7 @@ import carCode from './wgsl/car.wgsl?raw';
 export type DrawKind = 'opaque' | 'glass' | 'visor' | 'screen' | 'led' | 'emissive' | 'cutout' | 'mirror' | 'lamp' | 'print';
 export interface Draw { kind: DrawKind; first: number; count: number; hero?: number; lod?: number; name?: string; index?: number; color?: number[]; strength?: number; light?: string }
 interface NodeMeta { name: string; parent: string | null; lo: number[]; size: number[]; pivot?: number[]; axes?: number[][]; draws: Draw[] }
-interface SetMeta { nodes: NodeMeta[]; /** skeleton of the driver: the 4th value of the place of a vertex says which bone moves it */ body?: BodyMeta; morph?: { nodes: string[]; angles: number[]; scale: number; first?: number; count?: number; /** right glove: three more shapes */ grip?: { first: number; count: number } }; /** no light maps: every point is lit by the lobes it faces */ plain?: boolean; /** exterior: brings its own room behind the glass. Seen from outside the cabin is left out and the driver sits there, moved by so much; exhaust: its mouth in car space */ ownCabin?: { driver: number[]; exhaust: number[] }; prtScale: number[]; indScale?: number[]; fillScale?: number; emitScale?: number; [k: string]: any }
+interface SetMeta { nodes: NodeMeta[]; /** skeleton of the driver: the 4th value of the place of a vertex says which bone moves it */ body?: BodyMeta; morph?: { nodes: string[]; angles: number[]; scale: number; first?: number; count?: number; /** right glove: three more shapes */ grip?: { first: number; count: number } }; /** no light maps: every point is lit by the lobes it faces */ plain?: boolean; /** exterior: brings its own room behind the glass. Seen from outside the cabin is left out and the driver sits there, moved by so much; exhaust: its mouth in car space */ ownCabin?: { driver: number[]; exhaust: number[]; /** metres by which the body is lower while the driver looks over it, see CarLayer.prepare */ sink?: number }; prtScale: number[]; indScale?: number[]; fillScale?: number; emitScale?: number; [k: string]: any }
 
 export const SETS = ['cabin', 'driver', 'wheel', 'exterior'] as const; export type SetName = typeof SETS[number];
 /** numbers of the nodes: those of the sets, the bones of the driver, the parts of the damaged car (hurt.ts) */
@@ -78,6 +78,9 @@ export class Car {
       mat4.mul(this.tmp2, n.rest, m); mat4.mul(n.local, this.tmp2, n.inv);
     }
   }
+
+  /** The bodywork so many metres below its place; everything inside of the car stays where it is. */
+  lower(by: number) { const z = Math.fround(-by) || 0; for (const n of this.sets.get('exterior')?.nodes ?? []) if (n.meta.name === 'body' && n.local[14] !== z) { n.local[14] = z; this.prev.delete(n.id); } }
 
   /** Matrices of all nodes to the graphics card, and the step of each node since the last frame (now -> then) for the anti-aliasing. */
   upload() {

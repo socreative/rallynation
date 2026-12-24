@@ -79,6 +79,8 @@ export class CarLayer {
   prepare(i: FrameInput) {
     const R = this.R, c = this.car, s = i.state, q = R.gpu.queue, rad = Math.PI / 180; this.resize(R.opt.width, R.opt.height);
     if (s) {
+      // from the seat every car is seen through the windscreen of the first one: a bonnet that is higher goes down until one looks over it and not under its rear edge
+      c.lower(i.cockpit && c.own?.sink || 0);
       const turn = -s.steerWheel * rad; for (const n of ['hands', 'rim', 'screen_spin', 'paddle_l', 'paddle_r']) c.pose(n, 0, 0, turn);
       // gear lever, handbrake and pedals move only with the hand and the feet of the driver
       const b = this.body, h = b?.head ?? [0, 0, 0]; b?.step(s); c.pose('head', s.headPitch, s.headRoll, -s.headYaw, h[0], h[1], h[2]); c.pose('shifter', b ? b.lever : s.shifter); c.pose('handbrake', b ? b.handbrake : s.handbrake * .35); if (b) for (const k of ['gas', 'brake', 'clutch'] as const) c.pose('pedal_' + k, -PEDAL[k] * b.pedals[k]);
