@@ -16,7 +16,7 @@ const RATIO = array<vec2f, 8>(vec2f(1.1, 1.24), vec2f(1), vec2f(1), vec2f(1), ve
 const SUN_LOW = 2.6; const SUN_HIGH = 1.3; const SUN_WRAP = 0.3; const SUN_GLOSS = 1.6;
 fn sun_gain(low: f32) -> f32 { return mix(mix(SUN_HIGH, SUN_LOW, low), mix(1, 1.5, low), dusk()); }
 /** The leaves of the film are those of October. In the summer wood everything that is yellow, orange or red turns green, as light or dark as it was against its neighbours. k = 1 for leaves, 0 for wood */
-fn summer_leaf(c: vec3f, k: f32) -> vec3f { if (!summer()) { return c; } let l = lum(c); let g = mix(c, vec3f(.76, 1.07, .20) * (.088 * pow(l * 8, .55)), k * smoothstep(.70, 1.02, c.r / max(c.g, 1e-4))); return vec3f(max(g.r, .66 * g.g * k), g.g, g.b); }
+fn summer_leaf(c: vec3f, k: f32) -> vec3f { if (!summer()) { return c; } let l = lum(c); let g = mix(c, select(vec3f(.76, 1.07, .20), vec3f(.97, 1.0, .33), downs()) * (.088 * pow(l * 8, .55)), k * smoothstep(.70, 1.02, c.r / max(c.g, 1e-4))); return vec3f(max(g.r, .66 * g.g * k), g.g, g.b); }
 
 /** A leaf has two sides: the viewer sees the light on the side that looks at him, and what comes through from the other one. The change from one side to the other is soft, because one vertex stands for several leaves.
     Colour, sky visibility and translucency of the plants are fitted to renders of the film with exactly these formulas (pipeline/veg/build.py, shader()): changes here must go there too. */
@@ -36,10 +36,14 @@ fn leaf_light(albedo: vec3f, n: vec3f, rel: vec3f, sd: vec2f, height: f32, vis: 
   return c + g;
 }
 
+/** The low shrub is gorse on the downs (pipeline/dorset/setup.py): dark needles, and yellow flowers at the ends of the branches. twig = a number for each of them, open = how much of the sky it sees */
+fn is_gorse(T: Variant) -> bool { return downs() && abs(T.height - 1.76) < .1; }
+fn gorse(c: vec3f, id: u32, twig: u32, open: f32) -> vec3f { let much = .25 + .75 * hash1(id * 7u + 5u); let on = step(hash1(twig), much * smoothstep(.25, .75, open) * .95); return mix(vec3f(.060, .088, .022) * (.7 + 6 * lum(c)), vec3f(.80, .52, .015), on * .9); }
+
 struct LeafOut { @builtin(position) pos: vec4f, @location(0) color: vec3f }
 @vertex fn leaf_vertex(v: VegIn) -> LeafOut {
   let p = place(v); var o: LeafOut; o.pos = V.viewProj * vec4f(p.rel, 1);
-  let T = variants[p.variant]; let low = select(0.0, 1.0, T.height < 1.3); let base = summer_leaf(srgb_to_linear(v.color.rgb) * vary(p.id, T), smoothstep(.02, .10, v.light.y)) * shot_tone(mix(.5, 1, low)); o.color = leaf_light(base, p.normal, p.rel, p.sd, p.height, v.light.x, v.light.y, v.color.a, low);
+  let T = variants[p.variant]; let low = select(0.0, 1.0, T.height < 1.3); let cell = vec3u(v.pos.xyz * vec3f(17, 17, 13)); var base = summer_leaf(srgb_to_linear(v.color.rgb) * vary(p.id, T), smoothstep(.02, .10, v.light.y)) * (shot_tone(mix(.5, 1, low)) * downs_lift()); if (is_gorse(T)) { base = gorse(base, p.id, cell.x + cell.y * 31u + cell.z * 977u + p.id * 131u, v.light.x * step(.02, v.light.y)); } o.color = leaf_light(base, p.normal, p.rel, p.sd, p.height, v.light.x, v.light.y, v.color.a, low);
   return o;
 }
 @fragment fn leaf_fragment(i: LeafOut) -> @location(0) vec4f { return vec4f(i.color, 1); }
@@ -64,17 +68,17 @@ struct SolidOut { @builtin(position) pos: vec4f, @location(0) rel: vec3f, @locat
   return vec4f(o + g, 1);
 }
 
-struct ImpOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) rect: vec4f, @location(2) @interpolate(flat) views: vec3f, @location(3) @interpolate(flat) misc: vec4f, @location(4) e: vec3f, @location(5) g: vec4f, @location(6) rel: vec3f, @location(7) @interpolate(flat) tone: vec3f }
+struct ImpOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) rect: vec4f, @location(2) @interpolate(flat) views: vec3f, @location(3) @interpolate(flat) misc: vec4f, @location(4) e: vec3f, @location(5) g: vec4f, @location(6) rel: vec3f, @location(7) @interpolate(flat) tone: vec3f, @location(8) @interpolate(flat) gorse: u32 }
 @vertex fn imp_vertex(@builtin(vertex_index) vi: u32, @builtin(instance_index) at: u32) -> ImpOut {
   let id = list[at]; let I = inst[id]; let T = variants[I.w >> 24u]; let m = imps[u32(T.misc.z)]; let scale = f32((I.w >> 8u) & 255u) * .01; let yaw = f32(I.w & 255u) * (2 * PI / 256); let foot = vec3f(I.x, I.y, I.z) - V.cam;
   let q = vec2f(f32((0x1Au >> vi) & 1u), f32((0x34u >> vi) & 1u));         // 0 0, 1 0, 0 1, 1 0, 1 1, 0 1 -> two triangles
   let c = vec2f(q.x * 2 - 1, q.y); let to = normalize(vec2f(-foot.x, -foot.y)); let right = vec2f(-to.y, to.x);   // towards the camera, and to the right as seen from there
   let half = max(m.size.x, m.size.y) * .5 * scale; let h = m.lo.z + m.size.z * c.y;
   let p = vec3f(foot.xy + right * half * c.x + to * 0, foot.z + h * scale);
-  var o: ImpOut; o.pos = V.viewProj * vec4f(p + vec3f(to * half * .25, 0), 1); o.uv = vec2f(c.x * .5 + .5, 1 - c.y); o.rel = p; o.tone = vary(id, T) * shot_tone(select(.5, 1, T.height < 1.3)); o.rect = m.rect;
+  var o: ImpOut; o.pos = V.viewProj * vec4f(p + vec3f(to * half * .25, 0), 1); o.uv = vec2f(c.x * .5 + .5, 1 - c.y); o.rel = p; o.tone = vary(id, T) * (shot_tone(select(.5, 1, T.height < 1.3)) * downs_lift()); o.rect = m.rect;
   // direction from the tree to the camera in the space of the tree, as an index of the eight pictures
   let az = atan2(to.y, to.x) - yaw; let k = fract((az - m.azimuth0) / (2 * PI) + 2) * 8; o.views = vec3f(floor(k), fract(k), m.page); o.misc = vec4f(half, right, 0);
-  let sd = instSD[id]; let s = soft_fetch(vec2f(f32(sd & 0xffffu) / 20, f32(i32(sd) >> 16u) / 200), max(h * scale, .3)); o.e = s.e * select(1.0, 1.25, T.height < 5.5) * (1 + vec3f(s.tint.x, 0, s.tint.y) * .3); o.g = s.g; return o;
+  let sd = instSD[id]; let s = soft_fetch(vec2f(f32(sd & 0xffffu) / 20, f32(i32(sd) >> 16u) / 200), max(h * scale, .3)); o.e = s.e * select(1.0, 1.25, T.height < 5.5) * (1 + vec3f(s.tint.x, 0, s.tint.y) * .3); o.g = s.g; o.gorse = select(0u, id + 1u, is_gorse(T)); return o;
 }
 struct ImpHit { uv: vec2f, page: u32 }
 fn imp_pick(i: ImpOut) -> ImpHit {                                          // one of the two nearest pictures, mixed by noise over the pixels
@@ -84,7 +88,7 @@ fn imp_pick(i: ImpOut) -> ImpHit {                                          // o
   let size = vec2f(textureDimensions(impBase)); let ddx = dpdx(i.uv) * i.rect.zw * vec2f(.25, .5) / size; let ddy = dpdy(i.uv) * i.rect.zw * vec2f(.25, .5) / size; let h = imp_pick(i); let uv = h.uv / size;
   let b = textureSampleGrad(impBase, linearClamp, uv, h.page, ddx, ddy); if (sat((b.a - 0.06) * 1.25) < select(.5, clamp(noise4(i.pos.xy, F.frame + 3).x, .04, .96), V.kind == 0)) { discard; }
   let m = textureSampleGrad(impNormal, linearClamp, uv, h.page, ddx, ddy); let q = textureSampleGrad(impLight, linearClamp, uv, h.page, ddx, ddy); let nv = normalize(m.rgb * 2 - 1); let right = vec3f(i.misc.yz, 0); let to = vec3f(right.y, -right.x, 0); let n = normalize(right * nv.x + vec3f(0, 0, 1) * nv.y + to * nv.z);
-  let c = summer_leaf(b.rgb * i.tone, smoothstep(.02, .10, q.g));
+  var c = summer_leaf(b.rgb * i.tone, smoothstep(.02, .10, q.g)); if (i.gorse > 0) { let twig = vec2u(i.uv * vec2f(34, 30)); c = gorse(c, i.gorse - 1u, twig.x + twig.y * 61u + i.gorse * 131u, q.r); }
   var o = (c * (1 - q.g) * soft_eval(i.e, i.g, n) + c * LEAF_TINT * q.g * soft_eval(i.e, i.g, -n)) * q.r; let v = normalize(-i.rel); let NoV = max(dot(n, v), .08); let eb = env_brdf(q.b, NoV); let g = soft_eval(i.e, i.g, reflect(-v, n)) * ((.034 * eb.x + eb.y) * .8 * q.r);
   if (F.sun > 0) { let NoL = dot(n, F.sunDir); let e = F.sunColor * (F.sun * sun_visible(i.rel, n, i.pos.xy) * q.r * sun_gain(0) / PI); if (NoL > 0) { o += e * NoL * c * (1 - q.g); } else { o += e * -NoL * c * LEAF_TINT * q.g; } }
   return vec4f(o + g, 1);

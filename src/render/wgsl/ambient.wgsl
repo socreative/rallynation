@@ -3,7 +3,7 @@
 // Group 0:  10 uniform AmbientParams  (from the meta of light.pack and evening.pack, see ambient.ts)
 //           11 ambientVolume  texture_3d  rgb9e5ufloat   [s, d, 6 x (h + 1)], the six sides stacked along the third axis: +X -X +Y -Y +Z -Z; last layer: sky light on the ground. Behind the end of the stage: the same for the evening, from A.late.x to the end
 //           12 openMap        texture_2d  rg8unorm       how open the sky is, density of the banks of mist in the evening; world xy, 3 m
-//           13 skyMap         texture_2d  rgb9e5ufloat   upper half: sky of the film without sun, equirectangular; lower half: clouds of the evening on their plane
+//           13 skyMap         texture_2d  rgb9e5ufloat   upper half: sky of the film without sun, equirectangular; lower half: clouds of the evening on their plane; on the downs a panorama of theirs
 //           14 groundMap      texture_2d  rgba8unorm     sky light on the ground / a number for the strip, square root, strips of (s, d); the last strip is for the evening
 // All of it works in vertex, fragment and compute shaders (explicit levels). Light comes back as irradiance / pi in film units: multiply with the albedo.
 // F.sky scales everything; F.sun also dims the sky as in the film (x .75 when the first sun is fully out).
@@ -12,7 +12,7 @@
 
 struct AmbientParams {
   s: vec4f,          // volume: u = s * x + y; z = depth of one side; w = share of the ground mist that is left out, for the driver's view (sun.ts)
-  d: vec4f,          // v = .5 + asinh(d * x) * y; z = 1: open moor (another air, another tone of the grass), -1: gravel road through a summer wood (another surface, green leaves, a blue sky), else 0; w = length of the road
+  d: vec4f,          // v = .5 + asinh(d * x) * y; z = 1: open moor (another air, another tone of the grass), 2: green downs above the sea (the air of the moor, summer), -1: gravel road through a summer wood (another surface, green leaves, a blue sky), else 0; w = length of the road
   h: vec4f,          // slice = min(log2(1 + max(height - x, 0) * y) * z, w)
   hs: vec4f,         // depth coordinate = slice * x + y; z = light on the ground of the wood / light from above just over its plants, on average; free
   open: vec4f,       // x0, y0, 1 / width, 1 / height of the openness map in metres
@@ -33,8 +33,12 @@ struct AmbientParams {
 // ---------------------------------------------------------------- the last part of the stage: the evening of the film's last shot
 /** How much of the evening there is: strength of the second sun, 0..1. The two suns never shine at the same time, the direction tells which one it is. */
 fn evening() -> f32 { return select(0.0, F.sun, F.sunDir.x < -.8 || summer()); }
-/** The gravel road through the summer wood. Its clear day takes the place of the evening: when the sun is out, the second volume of light and the second sky count, and they are those of a blue day; without sun it lies under the closed sky of the film. */
-fn summer() -> bool { return A.d.z < 0.0; }
+/** Summer: the gravel road through the wood, the downs. Its clear day takes the place of the evening: when the sun is out, the second volume of light and the second sky count, and they are those of a blue day; without sun it lies under the closed sky of the film. */
+fn summer() -> bool { return A.d.z < 0.0 || A.d.z > 1.5; }
+fn gravel() -> bool { return A.d.z < 0.0; }
+fn downs() -> bool { return A.d.z > 1.5; }
+/** 1 in open country and in the summer wood, 0 in the wood of the film. */
+fn elsewhere() -> f32 { return min(abs(A.d.z), 1.0); }
 /** The evening alone, without the summer day: for everything that has to do with a low sun. */
 fn dusk() -> f32 { return select(evening(), 0.0, summer()); }
 /** Share of the sun that the wet ROAD mirrors. The film turns it down to .14 in its last shot, as if thin cloud stood before the sun, or half of the picture would burn out. Only for the mirror image of the sun in the road, not for its light. */
@@ -47,6 +51,8 @@ fn shot_tone(k: f32) -> f32 { return exp2(-.585 * k * dusk()); }
 struct AmbientCube { xp: vec3f, xn: vec3f, yp: vec3f, yn: vec3f, zp: vec3f, zn: vec3f }
 
 /** Brightness of the closed sky: 1 in the film, .75 when its sun is fully out. */
+/** Under a grey sky the green of the downs would sink into black beside a road that mirrors the clouds. */
+fn downs_lift() -> f32 { return select(1.0, mix(1.75, 1.0, clamp(F.sun, 0.0, 1.0)), downs()); }
 fn closed_gain() -> f32 { return 1.0 - .25 * (F.sun - evening()); }
 
 /** Light of the bright clouds around the first sun on the side c (sky closed) that looks at the sun with this cosine; open = the side's value on open land. Seen through the trees with the power 2.5 of the side's openness:
@@ -109,8 +115,8 @@ fn sky_color(dir: vec3f) -> vec3f {
   if (w > 0.0) { c = mix(c, evening_sky(dir), w); }
   return c * F.sky;
 }
-/** The sky as the camera sees it. Over the dark wood a clear sky would burn out to white: the camera gets it darker than it shines, as through a filter in front of the lens. */
-fn sky_seen(dir: vec3f) -> vec3f { return sky_color(dir) * select(1.0, 1.0 - .45 * F.sun, summer()) + low_sun(dir); }
+/** The sky as the camera sees it. Over the dark wood a clear sky would burn out to white: the camera gets it darker than it shines, as through a filter in front of the lens. Over open land hardly so. */
+fn sky_seen(dir: vec3f) -> vec3f { return sky_color(dir) * select(1.0, 1.0 - select(.45, .12, downs()) * F.sun, summer()) + low_sun(dir); }
 
 /** Bright clouds around the first sun, part of sky_color. */
 fn sun_glow(dir: vec3f) -> vec3f {
@@ -124,7 +130,7 @@ fn haze() -> f32 { return A.up.w * pow(max(F.sun - evening(), 0.0), .8); }
 
 /** Evening after the rain: torn clouds, cool grey-blue away from the sun, warm and hazy near the horizon under it, the thin edges of the clouds shine (ext_b_air.evening). Only the clouds are a picture, all the light is this formula. */
 fn evening_sky(dir: vec3f) -> vec3f {
-  if (summer()) { return summer_sky(dir); } let l = F.sunDir; let ahead = normalize(l.xy); let z = max(dir.z, .012); let q = clamp(vec2f(dir.x * ahead.y - dir.y * ahead.x, dot(dir.xy, ahead)) * (A.lateUp.w / (z + .055)), vec2f(-.999), vec2f(.999));
+  if (downs()) { return downs_sky(dir); } if (summer()) { return summer_sky(dir); } let l = F.sunDir; let ahead = normalize(l.xy); let z = max(dir.z, .012); let q = clamp(vec2f(dir.x * ahead.y - dir.y * ahead.x, dot(dir.xy, ahead)) * (A.lateUp.w / (z + .055)), vec2f(-.999), vec2f(.999));
   let den = textureSampleLevel(skyMap, linearClamp, vec2f(q.x * .5 + .5, q.y * .25 + .75), 0.0).r;
   let c = max(dot(dir, l), 0.0); let c2 = c * c; let c4 = c2 * c2; let c16 = c4 * c4 * c4 * c4; let lc = log2(max(c, 1e-4)); let near = exp2(110.0 * lc); let side = c4 * c; let low = exp(-10.0 * z);
   let light = vec3f(1, .7551, .4767) * (7.8 * exp2(500.0 * lc)) + vec3f(1, .6, .26) * (3.9 * near) + vec3f(1, .5701, .2272) * (.9 * c16);
@@ -139,6 +145,16 @@ fn summer_sky(dir: vec3f) -> vec3f {
   let c = max(dot(dir, l), 0.0); let c2 = c * c; let c4 = c2 * c2; let c8 = c4 * c4; let c64 = c8 * c8 * c8 * c8 * c8 * c8 * c8 * c8; let pale = exp(-4.2 * z);
   let blue = mix(vec3f(.040, .125, .375), vec3f(.195, .340, .560), pale) + vec3f(1, .95, .86) * (.05 * c4 + .24 * c8 * c8 + 1.1 * c64);
   let white = mix(vec3f(.80, .79, .77), vec3f(.38, .43, .51), den * den * .75) * (.92 + .5 * c8); return mix(blue, white, den * .92);
+}
+/** The blue over the sea, without its clouds: white with haze at the horizon. The same formulas are in pipeline/dorset/sky.py. */
+fn clear_sky(dir: vec3f) -> vec3f {
+  let z = max(dir.z, 0.0); let c = max(dot(dir, F.sunDir), 0.0); let c2 = c * c; let c4 = c2 * c2; let c8 = c4 * c4; let c64 = c8 * c8 * c8 * c8 * c8 * c8 * c8 * c8;
+  return mix(mix(vec3f(.038, .115, .345), vec3f(.135, .270, .520), exp(-2.6 * z)), vec3f(.415, .505, .590), .88 * exp(-11.0 * z)) + vec3f(1, .95, .86) * (.05 * c4 + .20 * c8 * c8 + 1.1 * c64);
+}
+/** Fair-weather clouds in front of it, a panorama of their own: red = how much they cover, green = how bright they are. */
+fn downs_sky(dir: vec3f) -> vec3f {
+  let up = 1.0 - sqrt(asin(clamp(dir.z, 0.0, 1.0)) * .63661977); let q = textureSampleLevel(skyMap, linearRepeat, vec2f(.5 - atan2(dir.y, dir.x) * .15915494, .5 + .5 * clamp(up, .0006, .9992)), 0.0).rg;
+  return mix(clear_sky(dir), mix(vec3f(.34, .40, .49), vec3f(.98, .96, .92), q.g), q.r);
 }
 /** The second sun itself with its aureole in the haze, for the camera alone: what road and car mirror of it is the light of the sun. */
 fn low_sun(dir: vec3f) -> vec3f {
@@ -162,7 +178,7 @@ fn ground_mist(p: vec3f, dir: vec3f, l: f32) -> f32 {
 
 /** The sky just over the horizon, without its single clouds: the colour that distant things fade into. */
 fn horizon(dir: vec3f, w: f32) -> vec3f {
-  let d = normalize(vec3f(dir.xy, .10)); if (summer() && w >= 1.0) { return summer_sky(d) * F.sky; } var c = vec3f(0); if (w < 1.0) { c = sky_color(d) / max(F.sky, 1e-3); } if (w <= 0.0) { return c * F.sky; }
+  let d = normalize(vec3f(dir.xy, .10)); if (summer() && w >= 1.0) { return select(summer_sky(d), clear_sky(normalize(vec3f(dir.xy, .03))), downs()) * F.sky; } var c = vec3f(0); if (w < 1.0) { c = sky_color(d) / max(F.sky, 1e-3); } if (w <= 0.0) { return c * F.sky; }
   let g = max(dot(d, F.sunDir), 0.0); let g2 = g * g; let g4 = g2 * g2; let e = (mix(vec3f(.36, .42, .51), vec3f(.72, .50, .31), g4 * g) * .80 + vec3f(1, .5701, .2272) * (.55 * g4 * g4 * g4 * g4)) * .315; return select(mix(c, e * F.sky, w), e * F.sky, w >= 1.0);
 }
 
@@ -173,9 +189,9 @@ fn fogged_sky(c: vec3f, dir: vec3f) -> vec3f { let t = fog_day(); return select(
 
 /** Clear air after the rain over open moor, so that mountains can be seen from miles away: a thin haze that takes the colour of the sky behind them, more of it low over the sea. A shower (F.fog) hides them. */
 fn moor_fog(eye: vec3f, p: vec3f, dir: vec3f, len: f32, w: f32) -> Fog {
-  let e0 = exp(max(p.z, -6.0) * -.05); let e1 = exp(max(eye.z, -6.0) * -.05); var depth = (.00010 + .00009 * (e0 + e1 + 4.0 * sqrt(e0 * e1)) / 6.0) * len; if (w > 0.0) { let l = min(len, 900.0); depth += ground_mist(eye + dir * l, dir, l) * (.22 * w * (1.0 - A.s.w)); }
+  let e0 = exp(max(p.z, -6.0) * -.05); let e1 = exp(max(eye.z, -6.0) * -.05); var depth = (.00010 + .00009 * (e0 + e1 + 4.0 * sqrt(e0 * e1)) / 6.0) * len; if (w > 0.0 && !summer()) { let l = min(len, 900.0); depth += ground_mist(eye + dir * l, dir, l) * (.22 * w * (1.0 - A.s.w)); }
   let far = smoothstep(150.0, 1500.0, len) * (1.0 - fog_day()); let c = max(dot(dir, F.sunDir), 0.0); let c2 = c * c; let c4 = c2 * c2; let c8 = c4 * c4; var f: Fog; f.amount = 1.0 - exp(-depth * F.fog);
-  f.sky = mix(mix(vec3f(.60, .65, .70), vec3f(.2728, .2376, .2068), w) * (.965 * F.sky), horizon(dir, w), far); f.sun = (sun_tint() * haze() + vec3f(.45, .279, .135) * w) * (c8 * c8 * c8 * c2 * 2.6 + c4 * c * .55 + .06) * (1.0 - far); return f;
+  f.sky = mix(mix(vec3f(.60, .65, .70), select(vec3f(.2728, .2376, .2068), vec3f(.27, .35, .44), summer()), w) * (.965 * F.sky), horizon(dir, w), far); f.sun = (sun_tint() * haze() + select(vec3f(.45, .279, .135), vec3f(.30, .275, .22), summer()) * w) * (c8 * c8 * c8 * c2 * 2.6 + c4 * c * .55 + .06) * (1.0 - far); return f;
 }
 
 /** Fog between an eye and a point: share of the light that it swallows, the light that it gives (sky and sun apart, so that the sun part can be shadowed). */

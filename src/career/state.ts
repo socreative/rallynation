@@ -8,7 +8,7 @@ import { isCar } from '../cars.ts';
 import { metres, STAGES } from '../stages.ts';
 import type { Damage } from '../damage/model.ts';
 import { looksOf, type Look } from '../game/stage.ts';
-import { forecast, GIVEN_UP, POINTS, POWER, RALLIES, RESTARTS, roadOf, type Rally, type RallyStage } from './season.ts';
+import { calendar, forecast, GIVEN_UP, POINTS, POWER, RALLIES, RESTARTS, roadOf, type Rally, type RallyStage } from './season.ts';
 import { chance, isLevel, rivalTime, RIVALS, type Driven, type LevelId } from './rivals.ts';
 import { GROUPS, healthy, late, mend, read, repaired, wearAfter, type Jobs, type Kept, type Wear } from './wear.ts';
 
@@ -16,7 +16,8 @@ import { GROUPS, healthy, late, mend, read, repaired, wearAfter, type Jobs, type
 export interface Result { times: number[]; out?: true }
 export interface Season {
   v: 1; seed: number; car: CarId; level: LevelId;
-  /** which rally is on (0 …); RALLIES.length = the season is over */ rally: number;
+  /** the rallies of this season by their ids, missing = the first four that there were */ cal?: string[];
+  /** which rally is on (0 …); as many as there are = the season is over */ rally: number;
   /** per rally, per stage that is over */ results: Result[][];
   /** seconds of penalty at the services, per rally */ late: number[];
   /** the service in front of the next stage is over */ served: boolean;
@@ -30,14 +31,15 @@ export const PLAYER = 0, FIELD = RIVALS.length + 1;
 const cut = (x: number) => Math.round(x * 100) / 100;
 
 export function newSeason(car: CarId, level: LevelId, seed = Math.floor(Math.random() * 2 ** 31)): Season {
-  return { v: 1, seed, car, level, rally: 0, results: [[]], late: [0], served: false, podium: false, restarts: RESTARTS, running: false, wear: healthy(), kept: null, sky: forecast(i => chance(seed, i, 71)) };
+  return { v: 1, seed, car, level, cal: RALLIES.map(r => r.id), rally: 0, results: [[]], late: [0], served: false, podium: false, restarts: RESTARTS, running: false, wear: healthy(), kept: null, sky: forecast(i => chance(seed, i, 71)) };
 }
 
 // ---------------------------------------------------------------- where the season stands
-export const isOver = (S: Season) => S.rally >= RALLIES.length;
-export const rallyOf = (S: Season): Rally => RALLIES[Math.min(S.rally, RALLIES.length - 1)];
+export const ralliesOf = (S: Season): Rally[] => calendar(S.cal);
+export const isOver = (S: Season) => S.rally >= ralliesOf(S).length;
+export const rallyOf = (S: Season): Rally => { const all = ralliesOf(S); return all[Math.min(S.rally, all.length - 1)]; };
 /** The stages of a rally with the weather that this season has. */
-export const stagesOf = (S: Season, rally = Math.min(S.rally, RALLIES.length - 1)): RallyStage[] => RALLIES[rally].stages.map((q, k) => ({ ...q, look: S.sky?.[rally][k] ?? q.look }));
+export const stagesOf = (S: Season, rally = Math.min(S.rally, ralliesOf(S).length - 1)): RallyStage[] => ralliesOf(S)[rally].stages.map((q, k) => ({ ...q, look: S.sky?.[rally][k] ?? q.look }));
 /** Number of the next stage in the rally, from 0; as many as there are stages = the rally is over. */
 export const stageAt = (S: Season) => S.results[S.rally]?.length ?? 0;
 export function nextStage(S: Season): RallyStage | null { return isOver(S) ? null : stagesOf(S)[stageAt(S)] ?? null; }
@@ -77,17 +79,17 @@ export const stageTable = (r: Result): Row[] => ranked(everyone(who => r.times[w
 /** The rally after so many stages, missing = after all that are over; with points as soon as it is over. */
 export function rallyTable(S: Season, rally = S.rally, stages = S.results[rally].length): Row[] {
   const R = S.results[rally].slice(0, stages), rows = ranked(everyone(who => R.reduce((sum, r) => sum + r.times[who], who === PLAYER ? S.late[rally] : 0)), byTime(R));
-  if (stages === RALLIES[rally].stages.length) { for (const r of rows) r.points = POINTS[r.place - 1] ?? 0; for (const p of stageTable(R[stages - 1])) rows.find(r => r.who === p.who)!.points += powerPoints(p, R[stages - 1]); } return rows;
+  if (stages === ralliesOf(S)[rally].stages.length) { for (const r of rows) r.points = POINTS[r.place - 1] ?? 0; for (const p of stageTable(R[stages - 1])) rows.find(r => r.who === p.who)!.points += powerPoints(p, R[stages - 1]); } return rows;
 }
 /** Whoever has given up the Power Stage gets nothing for it. */
 const powerPoints = (r: Row, of: Result) => r.who === PLAYER && of.out ? 0 : POWER[r.place - 1] ?? 0;
-export const bonus = (S: Season, rally: number, who: number) => { const r = S.results[rally][RALLIES[rally].stages.length - 1]; return r ? powerPoints(stageTable(r).find(q => q.who === who)!, r) : 0; };
+export const bonus = (S: Season, rally: number, who: number) => { const r = S.results[rally][ralliesOf(S)[rally].stages.length - 1]; return r ? powerPoints(stageTable(r).find(q => q.who === who)!, r) : 0; };
 
 export interface Standing { who: number; place: number; points: number; /** how often first, second … */ places: number[]; /** points of every rally that is over */ each: number[] }
 /** The championship: all rallies that are over. With equal points the one with more wins stands in front, then the one with more second places, and so on. */
 export function championship(S: Season): Standing[] {
-  const all: Standing[] = Array.from({ length: FIELD }, (_, who) => ({ who, place: 0, points: 0, places: Array(FIELD).fill(0), each: [] }));
-  S.results.forEach((R, i) => { if (R.length === RALLIES[i].stages.length) for (const r of rallyTable(S, i)) { const q = all[r.who]; q.points += r.points; q.each.push(r.points); q.places[r.place - 1]++; } });
+  const all: Standing[] = Array.from({ length: FIELD }, (_, who) => ({ who, place: 0, points: 0, places: Array(FIELD).fill(0), each: [] })), cal = ralliesOf(S);
+  S.results.forEach((R, i) => { if (R.length === cal[i].stages.length) for (const r of rallyTable(S, i)) { const q = all[r.who]; q.points += r.points; q.each.push(r.points); q.places[r.place - 1]++; } });
   all.sort((a, b) => b.points - a.points || a.places.reduce((d, n, i) => d || b.places[i] - n, 0) || a.who - b.who).forEach((q, i) => { q.place = i + 1; }); return all;
 }
 /** Stages won by the player so far. */
@@ -99,12 +101,13 @@ const num = (x: unknown, a = -1e9, b = 1e9): x is number => typeof x === 'number
 /** What was written, or null when it is damaged or comes from a calendar that is not known any more. */
 export function parse(text: string | null): Season | null {
   try {
-    const S = JSON.parse(text ?? 'null') as Season | null; if (!S || S.v !== 1 || !num(S.seed, 0, 2 ** 31) || !isCar(S.car) || !isLevel(S.level) || !num(S.rally, 0, RALLIES.length) || !Number.isInteger(S.rally) || !num(S.restarts, 0, RESTARTS)) return null;
-    const n = Math.min(S.rally + 1, RALLIES.length); if (!Array.isArray(S.results) || S.results.length !== n || !list(S.late, x => num(x, 0)) || S.late.length !== n) return null;
-    for (let i = 0; i < n; i++) { const most = RALLIES[i].stages.length; if (!list(S.results[i], r => list(r?.times, t => num(t, 1)) && r.times.length === FIELD) || S.results[i].length > most || i < S.rally && S.results[i].length !== most) return null; }
+    const S = JSON.parse(text ?? 'null') as Season | null; if (!S || S.v !== 1 || !num(S.seed, 0, 2 ** 31) || !isCar(S.car) || !isLevel(S.level) || S.cal !== undefined && !(list(S.cal, id => RALLIES.some(r => r.id === id)) && S.cal.length && new Set(S.cal).size === S.cal.length)) return null;
+    const cal = ralliesOf(S); if (!num(S.rally, 0, cal.length) || !Number.isInteger(S.rally) || !num(S.restarts, 0, RESTARTS)) return null;
+    const n = Math.min(S.rally + 1, cal.length); if (!Array.isArray(S.results) || S.results.length !== n || !list(S.late, x => num(x, 0)) || S.late.length !== n) return null;
+    for (let i = 0; i < n; i++) { const most = cal[i].stages.length; if (!list(S.results[i], r => list(r?.times, t => num(t, 1)) && r.times.length === FIELD) || S.results[i].length > most || i < S.rally && S.results[i].length !== most) return null; }
     if (!S.wear || !GROUPS.every(g => num(S.wear[g], 0, 1))) return null; const k = S.kept; if (k && !(rows(k.dents, 16) && rows(k.stars, 5) && rows(k.parts, 8) && k.parts.every(p => Number.isInteger(p[0]) && p[0] > 0 && p[0] < 32) && rows(k.bent, 3) && [0, 4].includes(k.bent.length) && num(k.leak, 0, 1))) return null;
-    if (S.sky !== undefined && !(Array.isArray(S.sky) && S.sky.length === RALLIES.length && RALLIES.every((r, i) => Array.isArray(S.sky![i]) && S.sky![i].length === r.stages.length && r.stages.every((q, j) => looksOf(roadOf(q)).includes(S.sky![i][j]))))) return null;
-    return { v: 1, seed: S.seed, car: S.car, level: S.level, rally: S.rally, results: S.results.map(R => R.map(r => ({ times: [...r.times], ...(r.out ? { out: true as const } : {}) }))), late: [...S.late], served: !!S.served, podium: S.rally < RALLIES.length && S.results[S.rally].length === RALLIES[S.rally].stages.length, restarts: S.restarts, running: !!S.running, wear: { ...S.wear }, kept: k ? { dents: k.dents, stars: k.stars, parts: k.parts, bent: k.bent, leak: k.leak } : null, ...(S.sky ? { sky: S.sky.map(r => [...r]) } : {}) };
+    if (S.sky !== undefined && !(Array.isArray(S.sky) && S.sky.length === cal.length && cal.every((r, i) => Array.isArray(S.sky![i]) && S.sky![i].length === r.stages.length && r.stages.every((q, j) => looksOf(roadOf(q)).includes(S.sky![i][j]))))) return null;
+    return { v: 1, seed: S.seed, car: S.car, level: S.level, ...(S.cal ? { cal: [...S.cal] } : {}), rally: S.rally, results: S.results.map(R => R.map(r => ({ times: [...r.times], ...(r.out ? { out: true as const } : {}) }))), late: [...S.late], served: !!S.served, podium: S.rally < cal.length && S.results[S.rally].length === cal[S.rally].stages.length, restarts: S.restarts, running: !!S.running, wear: { ...S.wear }, kept: k ? { dents: k.dents, stars: k.stars, parts: k.parts, bent: k.bent, leak: k.leak } : null, ...(S.sky ? { sky: S.sky.map(r => [...r]) } : {}) };
   } catch { return null; }
 }
 export function loadSeason(): Season | null { try { return parse(localStorage.getItem(KEY)); } catch { return null; } }

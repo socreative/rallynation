@@ -36,7 +36,7 @@ struct FsOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f }
     let t = t0 + (f32(k) + .5) * dt; let q = p0 + pd * t; let y = q.y - 1.1; let w = vec2f(.78 + 1.15 * (1 - exp(-y / 9)), .38 + .85 * (1 - exp(-y / 4.5))); let e = vec2f(q.x - X.veil.y * .5 * q.y * q.y, q.z - .10) / w; let n = noise3((V.cam + d * t) / 1.9);
     let r = smoothstep(0, 2.4, y) * smoothstep(X.veil.w - 1.1, (X.veil.w - 1.1) * .5, y) * exp(-y / (.55 * max(X.veil.z, 6.0)) - .5 * dot(e, e)) / (w.x * w.y) * max(1 + .9 * n.x + .5 * n.y, 0); let l = log2(t) - X.lens.z; sum += vec4f(d * t, 1) * r; way += vec2f(l, l * l) * r; if (F.sun > 0) { sun += r * sun_visible_vertex(d * t); }
   }
-  let m = X.veil.x * .31831 * dt * length(d); let tau = sum.w * m; if (tau < .0015) { discard; } let rel = sum.xyz / sum.w; let p = V.cam + rel; var o: BlobSum; o.light = vec4f(in_fog(air_lit(p, rel, max(p.z - F.carPos.z, .1), .55, sun / sum.w), p) * tau, tau); o.way = vec4f(way * m, 0, 0); return o;
+  let m = X.veil.x * .31831 * dt * length(d); let tau = sum.w * m; if (tau < .0015) { discard; } let rel = sum.xyz / sum.w; let p = V.cam + rel; var o: BlobSum; o.light = vec4f(in_fog(air_lit(p, rel, max(p.z - F.carPos.z, .1), .55, sun / sum.w) * mix(vec3f(1), dirty(0), F.wet), p) * tau, tau); o.way = vec4f(way * m, 0, 0); return o;
 }
 /** Share of the mist that lies in front of the distance z (log2). */
 fn before(z: f32, w: vec2f) -> f32 { let s = sqrt(max(w.y - w.x * w.x, 4e-4)); return 1 / (1 + exp(-1.7 * (z - w.x) / s)); }

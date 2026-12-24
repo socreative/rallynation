@@ -50,6 +50,8 @@ There is no pipeline and no asset.
 
 Mist goes into a picture of a sixth of the size: soft parcels with torn outlines, and a body without structure in the wake (`veil_fragment`, a sum along the ray). The picture holds sums of optical depth, light and distance, so the order does not matter, and from mean and spread of the distance follows how much of the mist lies in front of a thing. Distances are relative to that of the car: half floats are too coarse otherwise.
 
+Water off the road carries its dirt: `dirty()` in `light.wgsl` makes drops and sheets brown-grey on gravel and grey on tarmac, fine mist less so. `plain()` takes part of the colour of leaves out of the light on spray and rain. White water stands out like chalk against a dark wood.
+
 ## Limits
 
 65,536 drops and 16,384 parcels alive, 163,840 streaks drawn, 2,048 pieces of sheets. Rings: when they are full the oldest things vanish. After blows 6,144 bits out of 1,024 throws within 70 m, the newest win; 24 clouds.

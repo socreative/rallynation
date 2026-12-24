@@ -20,7 +20,7 @@ fn water_at(o: Slot, be: f32, layer: f32) -> Flight { var w = throw_side(o, be, 
   let c = q.p - F.carPos; let inside = in_body(vec3f(dot(c, F.carX), dot(c, F.carY), dot(c, F.carZ)));
   r.water = vec3f(o.amount * hem * select(1.0, 0.0, inside || !g.ok) * mix(1, .30, smoothstep(.05, .40, age)) * smoothstep(.85, .30, age) * smoothstep(0, .004, age) * smoothstep(.15, .8, w0), turned, open); r.stage = vec2f(age, length(b)); r.uv = vec2f(o.way, be); r.way = (g.now.xy - g.old.xy) * hs * vec2f(1, -1); r.dist = w0; r.shift = y; r.hurry = 1.7 * smoothstep(5, 17, abs(o.v));
   r.pos = vec4f(fw.xy, .5 * fw.w, fw.w); if (fw.w < .05) { r.pos = vec4f(0, 0, -1, 1); }
-  let light = air_light(q.p, rel, q.p.z - o.p.z, .72); let fog = fog_between(V.cam, q.p); r.c = mix(light, fog.sky + fog.sun, fog.amount);
+  let light = air_light(q.p, rel, q.p.z - o.p.z, .72) * dirty(1); let fog = fog_between(V.cam, q.p); r.c = mix(light, fog.sky + fog.sun, fog.amount);
   let uv = vec2f(.5 + g.now.x * .5, .5 - g.now.y * .5); let m = textureSampleLevel(mistLight, linearClamp, uv, 0); if (m.a > .001) { let z = textureSampleLevel(mistWhere, linearClamp, uv, 0).xy / m.a; r.water.x *= exp(-m.a * before(log2(w0) - X.lens.z, z)); }
   return r;
 }

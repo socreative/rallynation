@@ -13,7 +13,7 @@ from scipy.ndimage import binary_dilation, distance_transform_edt, gaussian_filt
 from film import BUILD, R, publish
 import skye_relief as RE, env_build as E
 OUT = os.environ["STAGE_OUT"]; T0 = time.time(); log = lambda *a: print(f"[{time.time() - T0:5.1f}s]", *a, flush=True); sst, fbm = RE.sst, RE.fbm
-N = 4096; CELL = RE.SIZE / N; LO = RE.MID - RE.SIZE / 2; SEA = -6.0; UNIT = .02; LOW = -60.0; TILES = 14; L = R.L; SUNS = ((212.0, 13.0), (-100.0, 8.0))                 # azimuth, elevation as in src/game/stage.ts
+N = 4096; CELL = RE.SIZE / N; LO = RE.MID - RE.SIZE / 2; SEA = -6.0; UNIT = .02; LOW = -60.0; TILES = 14; L = R.L; SUNS = getattr(RE, "SUNS", ((212.0, 13.0), (-100.0, 8.0))); FLOOR = getattr(RE, "FLOOR", 8.0)                 # azimuth, elevation as in src/game/stage.ts
 A0, A1 = R.centre(np.array([0.0, L]))[:, :2], R.ahead(np.array([0.0, L]))[:, :2]; PLANES = ((A0[0], -A1[0]), (A0[1], A1[1]))
 
 
@@ -28,7 +28,7 @@ def behind(P): return np.max([(P - c) @ a for c, a in PLANES], 0) > 0
 
 def plain(P, D):
     """The land without mirrors: env_build.outer() far from the road, and a quiet floor of the glen where that knows nothing any more."""
-    x, y = P[:, 0], P[:, 1]; u = sst(150, 900, D); return RE.coast(P, E.lerp(E.base, P) * (1 - u) + 8.0 * u + RE.relief(P, D) + 3.4 * R.fbm(x / 80, y / 80, 81, 2) + 1.0 * R.fbm(x / 19, y / 19, 82, 3), D)
+    x, y = P[:, 0], P[:, 1]; u = sst(150, 900, D); return RE.coast(P, E.lerp(E.base, P) * (1 - u) + FLOOR * u + RE.relief(P, D) + 3.4 * R.fbm(x / 80, y / 80, 81, 2) + 1.0 * R.fbm(x / 19, y / 19, 82, 3), D)
 
 
 def ground():
@@ -96,8 +96,10 @@ def shadow(h, cell, dx, dy, tan, reach):
 def avif(name, a, q): f = os.path.join(OUT, name); im = np.round(np.clip(a, 0, 1) * 255).astype(np.uint8).transpose(1, 0, 2); Image.fromarray(im).save(f + ".tmp.avif", quality=q, subsampling="4:4:4", speed=5); os.replace(f + ".tmp.avif", f); log(name, a.shape, os.path.getsize(f) // 1000, "kB")
 
 
-def mesh(h, D, inside):
+def mesh(h, D, inside, more=()):
+    """more: other shapes, each (points in metres of the world, triangles)"""
     wet = binary_dilation(h < SEA + .4, iterations=3) if RE.WATER is not None else np.zeros(h.shape, bool); z = np.maximum(h, SEA); z = z - np.where((inside > -25) & ~wet, .30 * sst(-25, -2, inside) + .16 * np.maximum(inside, 0), 0); core = (inside > 8) & ~wet                       # a loch beside the road goes on below the land: that is its water
+    if getattr(RE, "CLIFFS", False): z = np.where(wet & (inside > 3), SEA, z)                 # the beach is that of land.pack alone
     tol = np.clip(.0028 * D, .25, 16); w = (1 / tol).astype(np.float32); w[core] = 0; e = z.astype(np.float32); err = errors(e.T, w.T, N); ring = (inside > -4) & (inside < 13); ring[1::2] = False; ring[:, 1::2] = False; ring = ring.T.ravel()
     # the ring where both lands overlap is split finely: every larger triangle above it as well
     w2 = np.where(ring.reshape(N + 1, N + 1), 1e6, 0).astype(np.float32); bump = np.zeros((N + 1, N + 1), np.float32); bump[::2, ::2] = ((np.add.outer(np.arange(N // 2 + 1), np.arange(N // 2 + 1)) % 2) * 1.0); err = np.maximum(err, errors(bump, w2, N))
@@ -107,7 +109,9 @@ def mesh(h, D, inside):
     u, first, inv = np.unique(tri.ravel(), return_index=True, return_inverse=True); rank = np.empty(len(u), int); order = np.argsort(first); rank[order] = np.arange(len(u)); u = u[order]; ib = rank[inv].reshape(-1, 3).astype(np.uint32); vz = np.round((Z[u] - LOW) / UNIT); assert vz.min() > 0 and vz.max() < 65535, (vz.min(), vz.max())
     vb = np.stack([u % (N + 1), u // (N + 1), vz, 0 * u], 1).astype(np.uint16); ch = []
     for t in np.unique(q): k = np.nonzero(q == t)[0]; p = vb[ib[k].ravel()].astype(float); ch.append([k[0] * 3, len(k) * 3, *(LO + p[:, :2].min(0) * CELL), p[:, 2].min() * UNIT + LOW, *(LO + p[:, :2].max(0) * CELL), p[:, 2].max() * UNIT + LOW])
-    publish("hills.pack", dict(lo=LO.tolist(), cell=CELL, low=LOW, unit=UNIT, size=RE.SIZE, sea=SEA, tiles=len(ch), note="vb: x, y in cells from lo, height (times unit, from low), free. chunks: first index, count, box (x0 y0 z0 x1 y1 z1)."), dict(vb=vb, ib=ib.ravel(), chunks=np.array(ch, np.float32)), dict(vb="vertex", ib="index")); log("points", len(vb), "chunks", len(ch))
+    for V, F in more:
+        a = (V[:, :2] - LO) / CELL; q = np.floor(a); f = np.minimum(((a - q) * 256).astype(int), 255); r = np.round((V[:, 2] - LOW) / UNIT); ch.append([ib.size, F.size, *V.min(0), *V.max(0)]); ib = np.concatenate([ib, (F + len(vb)).astype(np.uint32)]); vb = np.concatenate([vb, np.c_[q, r, f[:, 0] | f[:, 1] << 8].astype(np.uint16)])
+    publish("hills.pack", dict(lo=LO.tolist(), cell=CELL, low=LOW, unit=UNIT, size=RE.SIZE, sea=SEA, tiles=len(ch), note="vb: x, y in cells from lo, height (times unit, from low), parts of a cell (x + 256 y, of 256). chunks: first index, count, box (x0 y0 z0 x1 y1 z1)."), dict(vb=vb, ib=ib.ravel(), chunks=np.array(ch, np.float32)), dict(vb="vertex", ib="index")); log("points", len(vb), "chunks", len(ch))
 
 
 def pictures(h, D):

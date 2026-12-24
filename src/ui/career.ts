@@ -4,7 +4,7 @@ import { isFree } from '../career/prize';
 import { CARS, type CarId, type CarSpec } from '../cars';
 import { LEVELS, RIVALS, toBeat, type LevelId } from '../career/rivals';
 import { isPower, RALLIES, RESTARTS, type Rally } from '../career/season';
-import { bonus, championship, inService, isOver, nextStage, PLAYER, rallyOf, rallyTable, stageAt, stagesOf, stageTable, stageWins, type Season } from '../career/state';
+import { bonus, championship, inService, isOver, nextStage, PLAYER, ralliesOf, rallyOf, rallyTable, stageAt, stagesOf, stageTable, stageWins, type Season } from '../career/state';
 import { allMinutes, FELT, GROUP_NAMES, GROUPS, LATE, late, minutes, MINUTES, repaired, suggested, type Job, type Jobs } from '../career/wear';
 import { lookText } from '../game/stage';
 import { metres, PLACES, STAGES, type StageId } from '../stages';
@@ -36,7 +36,7 @@ export interface Host {
 export const nth = (n: number) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
 const percent = (w: number) => Math.round((1 - w) * 100) + ' %', stageName = (id: StageId) => STAGES[id].name;
 /** What the main menu says behind "Career". */
-export function careerNote(S: Season | null): string { if (!S) return 'new season'; if (isOver(S)) return 'season over'; return `rally ${S.rally + 1} of ${RALLIES.length}${S.podium ? '' : ', SS' + (stageAt(S) + 1)}`; }
+export function careerNote(S: Season | null): string { if (!S) return 'new season'; if (isOver(S)) return 'season over'; return `rally ${S.rally + 1} of ${ralliesOf(S).length}${S.podium ? '' : ', SS' + (stageAt(S) + 1)}`; }
 
 /** A line of a table; mark = the player. */
 interface Line { cells: (string | Node)[]; mark?: boolean; /** still to come */ todo?: boolean }
@@ -102,13 +102,13 @@ export class CareerPages {
 
   // ---------------------------------------------------------------- the season as it stands
   rally(): Page {
-    const H = this.host, D = H.desk, S = this.S, over = isOver(S), R = rallyOf(S), k = stageAt(S), q = nextStage(S), T = championship(S), me = T.find(r => r.who === PLAYER)!, leave = () => { D.close(); H.close(); };
-    const first = over ? { label: 'New season', run: () => { D.abandon(); H.close(); H.open(this.newSeason()); } } : S.podium ? { label: S.rally < RALLIES.length - 1 ? 'Next rally' : 'End of the season', note: RALLIES[S.rally + 1]?.name, run: () => { D.nextRally(); this.again(); } }
+    const H = this.host, D = H.desk, S = this.S, cal = ralliesOf(S), over = isOver(S), R = rallyOf(S), k = stageAt(S), q = nextStage(S), T = championship(S), me = T.find(r => r.who === PLAYER)!, leave = () => { D.close(); H.close(); };
+    const first = over ? { label: 'New season', run: () => { D.abandon(); H.close(); H.open(this.newSeason()); } } : S.podium ? { label: S.rally < cal.length - 1 ? 'Next rally' : 'End of the season', note: cal[S.rally + 1]?.name, run: () => { D.nextRally(); this.again(); } }
       : inService(S) ? { label: 'Service', note: `${MINUTES} minutes`, run: () => H.open(this.service()) } : { label: 'Start stage', note: 'SS' + (k + 1), run: () => H.named(() => D.go()) };
-    const list = new List([first, ...(S.results[Math.min(S.rally, RALLIES.length - 1)].length ? [{ label: 'Results', note: over || S.podium ? '' : 'SS' + k, run: () => H.open(this.results()) }] : []), ...(T[0].each.length ? [{ label: 'Championship', note: `${nth(me.place)}, ${me.points} points`, run: () => H.open(this.table()) }] : []),
+    const list = new List([first, ...(S.results[Math.min(S.rally, cal.length - 1)].length ? [{ label: 'Results', note: over || S.podium ? '' : 'SS' + k, run: () => H.open(this.results()) }] : []), ...(T[0].each.length ? [{ label: 'Championship', note: `${nth(me.place)}, ${me.points} points`, run: () => H.open(this.table()) }] : []),
       ...(over ? [] : [{ label: 'Give up season', run: () => H.open(this.abandon()) }]), { label: 'Main menu', run: leave }], 560);
     const won = over ? stageWins(S) : 0, place = S.podium ? rallyTable(S).find(r => r.who === PLAYER)!.place : 0, title = over ? me.place === 1 ? 'Champion' : `Finished ${nth(me.place)}` : R.name;
-    const about = over ? `${LEVELS[S.level].name}, ${me.points} points, ${won || 'no'} ${won > 1 ? 'stages' : 'stage'} won` : S.podium ? place === 1 ? 'The rally is won' : `Finished ${nth(place)}, ${rallyTable(S).find(r => r.who === PLAYER)!.points} points` : `Rally ${S.rally + 1} of ${RALLIES.length}, ${PLACES[R.place].name}`;
+    const about = over ? `${LEVELS[S.level].name}, ${me.points} points, ${won || 'no'} ${won > 1 ? 'stages' : 'stage'} won` : S.podium ? place === 1 ? 'The rally is won' : `Finished ${nth(place)}, ${rallyTable(S).find(r => r.who === PLAYER)!.points} points` : `Rally ${S.rally + 1} of ${cal.length}, ${PLACES[R.place].name}`;
     return H.side('rally', h('header', '', h('h1', '', title), h('p', '', about), q ? h('p', 'state', `${this.condition()}. ${S.restarts ? `${S.restarts} ${S.restarts === 1 ? 'restart' : 'restarts'} left` : 'No restart left'}`) : null, h('p', 'warn', D.news)), list, leave, [over ? this.final() : this.sheet()]);
   }
   /** The groups of the car that can be felt. */
@@ -139,13 +139,13 @@ export class CareerPages {
   // ---------------------------------------------------------------- tables
   /** All stages of the rally that are over, and the rally itself. */
   results(): Page {
-    const S = this.S, i = Math.min(S.rally, RALLIES.length - 1), R = RALLIES[i], done = S.results[i], grid = '.84rem 1fr 1.7rem 1.5rem 1.3rem 1.2rem 1.4rem';
+    const S = this.S, i = Math.min(S.rally, ralliesOf(S).length - 1), R = ralliesOf(S)[i], done = S.results[i], grid = '.84rem 1fr 1.7rem 1.5rem 1.3rem 1.2rem 1.4rem';
     const tabs: Tab[] = done.map((r, k) => { const after = rallyTable(S, i, k + 1), q = stagesOf(S, i)[k]; return { name: 'SS' + (k + 1), title: stageName(q.stage), about: `${R.name}, ${lookText(STAGES[q.stage].road, q.look).name.toLowerCase()}, ${distance(metres(STAGES[q.stage]), this.host.units())}${isPower(R, k) ? ', Power Stage' : ''}`, box: 'SS' + (k + 1), right: 4, grid, columns: ['', 'Driver', 'Car', 'Time', 'Behind', 'Rally', 'Behind'], lines: stageTable(r).map((t, n) => { const a = after.find(x => x.who === t.who)!; return { mark: t.who === PLAYER, cells: [String(t.place), this.who(t.who), this.carOf(t.who).name, t.who === PLAYER && r.out ? 'given up' : ink(clock(t.time, 2, true), n), n ? delta(t.gap) : '', nth(a.place), a.place > 1 ? delta(a.gap) : ''] }; }) }; });
     if (done.length === R.stages.length) tabs.push({ name: 'Rally', title: R.name, about: `Final standings${S.late[i] ? `, ${S.late[i]} s of penalties at the service are in your time` : ''}`, box: String(i + 1), right: 4, grid: '.84rem 1fr 1.7rem 1.7rem 1.4rem 1.7rem 1rem', columns: ['', 'Driver', 'Car', 'Time', 'Behind', 'Power Stage', 'Points'], lines: rallyTable(S, i).map((t, n) => { const b = bonus(S, i, t.who); return { mark: t.who === PLAYER, cells: [String(t.place), this.who(t.who), this.carOf(t.who).name, ink(clock(t.time, 2, true), n), n ? delta(t.gap) : '', b ? '+' + b : '', String(t.points)] }; }) });
     return new SheetPage(tabs, tabs.length - 1, () => this.host.close(), this.host.back());
   }
   private tableTab(): Tab {
-    const T = championship(this.S), n = T[0].each.length; return { name: 'Championship', title: 'Championship', about: `${GAME}, ${n < RALLIES.length ? `after ${n} of ${RALLIES.length} rallies` : 'the season is over'}`, box: LEVELS[this.S.level].name, right: 3, grid: `.84rem 1fr ${RALLIES.map(() => '.72rem').join(' ')} 1rem`, columns: ['', 'Driver', ...RALLIES.map((_, i) => String(i + 1)), 'Points'], lines: T.map((r, i) => ({ mark: r.who === PLAYER, cells: [String(r.place), this.who(r.who), ...RALLIES.map((_, k) => r.each[k] === undefined ? '' : String(r.each[k])), ink(String(r.points), i)] })) };
+    const T = championship(this.S), n = T[0].each.length, cal = ralliesOf(this.S); return { name: 'Championship', title: 'Championship', about: `${GAME}, ${n < cal.length ? `after ${n} of ${cal.length} rallies` : 'the season is over'}`, box: LEVELS[this.S.level].name, right: 3, grid: `.84rem 1fr ${cal.map(() => '.72rem').join(' ')} 1rem`, columns: ['', 'Driver', ...cal.map((_, i) => String(i + 1)), 'Points'], lines: T.map((r, i) => ({ mark: r.who === PLAYER, cells: [String(r.place), this.who(r.who), ...cal.map((_, k) => r.each[k] === undefined ? '' : String(r.each[k])), ink(String(r.points), i)] })) };
   }
   private table(): Page { return new SheetPage([this.tableTab()], 0, () => this.host.close(), this.host.back()); }
 }

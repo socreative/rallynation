@@ -33,6 +33,7 @@ def nature():
     """Trees, stumps, logs, stones and bushes of the scatter."""
     q = sim("env_scatter"); sh = shapes(); out = []; kinds = dict(spruce_edge="tree", spruce_deep="tree", birch="tree", pine="tree", stump="stump", log="log", root_plate="log", boulder="boulder", young_spruce="bush", small_birch="bush", rowan="bush", shrub="bush")
     for c, kind in kinds.items():
+        if f"{c}|p" not in q: continue                                                         # a road without fallen trees
         names = PL.CLASSES[c]; p, rot, k, d, pick = (q[f"{c}|{a}"] for a in ("p", "rot", "scale", "d", "pick")); near = np.abs(d) <= (16 if kind == "log" else 14 if kind == "bush" else REACH)
         for i in np.nonzero(near)[0]:
             rx, ry, rz = rot[i].astype(float); cz, sz = math.cos(rz), math.sin(rz)

@@ -69,9 +69,13 @@ A = depth 0…1 over the diameter (1 = nearest). `imp_ao` R = sky visibility, G 
 
 ---
 
-## `kuusijarvi/` - the road in Finland
+## `kuusijarvi/`, `pitkaharju/` - the roads in Finland
 
-The same again for the gravel road: `meta.gravel` in the head of `track.pack` is true, `params[6]` in `light.pack` is -1 (summer wood), `evening.pack` is not an evening but the light of the sunny day, and `sun.pack` with `sun_volume.avif` and `sun_ground.avif` is cut into tiles (`tiles` in its head, [sun.md](sun.md)). No hills. Made by `pipeline/finland`, see [stage.md](stage.md).
+The same again for the gravel roads: `meta.gravel` in the head of `track.pack` is true, `params[6]` in `light.pack` is -1 (summer wood), `evening.pack` is not an evening but the light of the sunny day, and `sun.pack` with `sun_volume.avif` and `sun_ground.avif` is cut into tiles (`tiles` in its head, [sun.md](sun.md)). No hills. Made by `pipeline/finland`, see [stage.md](stage.md).
+
+## `worbarrow/` - the road in Dorset
+
+Like the roads on Skye, with `hills.pack` and its pictures. `params[6]` in `light.pack` is 2 (downs), `evening.pack` is the light of the sunny day and has clouds with their brightness (`meta.shade`), and in `hills.pack` the fourth number of a point holds its place inside the cell, 1/256 each way, for the rocks in the sea. The blue channel of `hills_shape.avif` is the distance to the water line. Made by `pipeline/dorset`, see [stage.md](stage.md).
 
 ## `skye/`, `quiraing/` - the roads on Skye
 

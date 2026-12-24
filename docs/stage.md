@@ -51,7 +51,7 @@ Storm, fog and evening change picture and sound only: the road is as wet as on t
 "Trollvei reversed" and "Skye reversed" are the same roads from their end to their beginning; no file is made for them. `?stage=back`, `?stage=skyeback` or the menu chooses them; when the road is loaded already, the change takes a moment (docs/app.md).
 * **The game** (physics, clock, notes, computer driver, cameras) gets `track.turned()`: a view of the track with s' = length − s and d' = −d. Start, splits and finish of a whole road keep their numbers. The fingerprint of the physics differs, so every car has a table of its own there, and `checkRun` finds the direction by itself.
 * **The picture** stays in the coordinates of the film: `App.seen()` hands over the car with its original s and d. Weather and sound tables are looked up with `track.origin(s)`, or `Controls.back`.
-* **Boards and tape of the race** (`RACE` in `back.ts`: solids 10104-10120 on Trollvei, 1106-1122 on Skye, 2189-2205 on Quiraing, 10648-10664 on Kuusijärvi) stand at the lines of the whole road in the files, and go to those of the stage that is driven. `turned()` moves the solids, `src/render/props_back.ts` their triangles while the props are loaded.
+* **Boards and tape of the race** (`RACE` in `back.ts`: solids 10104-10120 on Trollvei, 1106-1122 on Skye, 2189-2205 on Quiraing, 10648-10664 on Kuusijärvi, 21658-21674 on Pitkäharju) stand at the lines of the whole road in the files, and go to those of the stage that is driven. `turned()` moves the solids, `src/render/props_back.ts` their triangles while the props are loaded.
 * **Cameras** of the replay are turned by `shotsOf()`. `PARKS` in `cameras.ts` holds the places of the car behind the menu, for each direction; the first one that lies on the stage is taken. Roads without cameras chosen by hand get them from `along()`: a tripod in every bend and behind every jump.
 * On Trollvei the baked sun still has the thin shadows of the boards at their old places.
 * `node test/back.test.ts` checks all of it on both roads and lets the computer drive both cars to the finish.
@@ -115,17 +115,19 @@ What the code knows about them, all by `Track.roadId` (`road_id` in the head of 
 
 `node test/skye.test.ts` checks files, finish, ground, hills, cameras, weather and a drive of both cars. `node test/sections.test.ts [road] [drive]` does the same for the long road and all its stages.
 
-## The road in Finland
+## The roads in Finland
 
 `kuusijarvi` ("spruce lake"), 1604 m of gravel through a summer wood, two jumps, driven both ways: `public/assets/kuusijarvi`, 46 MB. It is the first road where trees stand close and the sun is high.
 
-    FILM_ROAD=<film project> BUILD_DIR=<folder> sh pipeline/finland/all.sh kuusijarvi        # everything, no Blender
+`pitkaharju` ("long ridge"), 3208 m, 90 MB, cut in two halves like Quiraing: Koivuranta ("birch shore", 0-1640 m) runs fast past an open birch meadow, Karhunmäki ("bear hill", 1568-3208 m) is tighter and hillier. Four jumps, at 725, 1312, 2418 and 2702 m.
+
+    FILM_ROAD=<film project> BUILD_DIR=<folder> sh pipeline/finland/all.sh kuusijarvi | pitkaharju        # everything, no Blender; the long one needs a quarter of an hour
 
 It is built like the roads on Skye and borrows `shape.py` and `move.py` from there. `pipeline/finland` has what is different:
 
 | File | What it makes |
 |---|---|
-| `roads/kuusijarvi.py` | all numbers of the road: bends, heights, jumps, washboard, puddles, where the wood begins and which trees it has |
+| `roads/<road>.py` | all numbers of the road: bends, heights, jumps, washboard, puddles, where the wood begins and which trees it has |
 | `over_route.py`, `over_side.py` | the surface of a gravel road (two swept tracks, loose stones between and beside them, no patches, no tarmac), and the wood along it |
 | `light.py` | three steps, half a minute together. `sun`: shadows of all trees for one high sun ([sun.md](sun.md)). `sky`: how much sky every place sees through the leaves, by sweeping a grid of the wood on the processor; one volume for the closed sky (`light.pack`), one for the summer day with its sunlit leaves (`evening.pack`). `drive` draws it for a look |
 
@@ -136,4 +138,28 @@ What the code knows about it:
 - **Exposure.** `frame.ts` goes to a darker look (`BRIGHT`) as the high sun comes out, or the gravel would burn out.
 - After the jumps the belly may touch the gravel. That is heard, but leaves no dent and no wear.
 
-`node test/finland.test.ts [road | drive | people]` checks files, ground, light and weather, a drive of every car both ways, and drivers from careful to full throttle.
+`node test/summer.test.ts [kuusijarvi | pitkaharju | worbarrow] [road | drive | people]` checks files, ground, light and weather, a drive of every car both ways, and drivers from careful to full throttle.
+
+## The road in Dorset
+
+`worbarrow`, 1604 m of old tarmac along the edge of chalk cliffs, one jump at 888 m, driven both ways: `public/assets/worbarrow`, 33 MB. The land is invented; Worbarrow is a bay on the real coast. The edge is about 20 m to the right of the road at the bays, and 25 m from its middle a car is put back.
+
+    FILM_ROAD=<film project> BUILD_DIR=<folder> sh pipeline/dorset/all.sh worbarrow        # everything, no Blender, four minutes
+
+It is built like the roads on Skye, with the same names for the same things. `pipeline/dorset` has what is different:
+
+| File | What it makes |
+|---|---|
+| `roads/worbarrow.py` | all numbers of the road, and of its coast: shore line, stacks, the arch, the ridge and its dry valleys, gorse, hedges |
+| `relief.py` | the country: broad chalk hills, valleys as a share of the height of the ridge, and a shore with a cliff where the sea has cut it open |
+| `over_side.py`, `setup.py` | what grows where: short turf, gorse in flower, hedges. Chalk is dry, so ditches hold water only at the two springs (`SPRINGS`) |
+| `hills.py` | `hills.pack` and its pictures. It uses `pipeline/skye/hills.py` for the land and adds rocks that no height field can hold, stacks and the arch, as meshes of their own |
+| `sky.py` | fair-weather clouds, marched through a field of noise, 5 s. They go into `evening.pack` as cover and brightness (`meta.shade`) |
+| `light.py` | light under the closed sky and on the summer day |
+
+What the code knows about it:
+
+- **`A.d.z` = 2** means downs: `downs()` in `ambient.wgsl`. `summer()` is true here and in Finland, `gravel()` only there. `clear_sky()` and `downs_sky()` have a twin in `sky.py`: change both.
+- **`downs.wgsl`** is the chalk: beds, bands of flint, stains, scree and shingle by height above the sea. The land beside the road and the hills behind it both call `coast_at()`, so a cliff looks the same on either side of their border.
+- **The sea** is `downs_sea()` in `hills.wgsl`. The blue channel of `hills_shape.avif` is the distance to the water line here (0…255 = -100…100 m); surf and shallows follow it.
+- **`summer` in `ROADS`** makes a sunny day with a dry road the usual weather, also on tarmac.

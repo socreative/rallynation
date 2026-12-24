@@ -1,4 +1,4 @@
-// Moor, hills, mountains and the sea around the road of Skye, from 130 m to 7 km. Data: pipeline/skye/hills.py. Comes after SHARED.
+// Moor, hills, mountains and the sea around the road of Skye, from 130 m to 7 km. Data: pipeline/skye/hills.py. Comes after SHARED and downs.wgsl. The downs of Dorset (pipeline/dorset/hills.py) have the same mesh and pictures with other colours: downs_shade().
 
 struct HillParams { lo: vec2f, cell: f32, low: f32, unit: f32, sea: f32, size: f32, free: f32 }
 @group(1) @binding(0) var<uniform> G: HillParams;
@@ -8,7 +8,7 @@ struct HillParams { lo: vec2f, cell: f32, low: f32, unit: f32, sea: f32, size: f
 @group(1) @binding(4) var hillLight: texture_2d<f32>;      // first sun, second sun, open sky
 
 struct HillIn { @builtin(position) pix: vec4f, @location(0) rel: vec3f }
-@vertex fn hill_vs(@location(0) v: vec4u) -> HillIn { var o: HillIn; o.rel = vec3f(G.lo + vec2f(v.xy) * G.cell, f32(v.z) * G.unit + G.low) - V.cam; o.pix = V.viewProj * vec4f(o.rel, 1); return o; }
+@vertex fn hill_vs(@location(0) v: vec4u) -> HillIn { var o: HillIn; o.rel = vec3f(G.lo + (vec2f(v.xy) + vec2f(f32(v.w & 255u), f32(v.w >> 8u)) / 256) * G.cell, f32(v.z) * G.unit + G.low) - V.cam; o.pix = V.viewProj * vec4f(o.rel, 1); return o; }
 
 fn hill_noise(p: vec2f) -> f32 {
   let i = floor(p); let f = p - i; let u = f * f * (3 - 2 * f); let q = vec2u(vec2i(i) + 32768); let k = q.x + q.y * 65536u;
@@ -24,7 +24,37 @@ fn hill_water(rel: vec3f, dist: f32) -> vec3f {
   return c;
 }
 
+/** The sea in front of the cliffs, e = metres to the water line, < 0: milky and green over the shallows, blue further out, surf that runs up the beach. */
+fn downs_sea(rel: vec3f, dist: f32, e: f32, light: vec3f) -> vec3f {
+  let v = rel / dist; let p = rel.xy + V.cam.xy; let t = F.time; let up = (A.up.rgb * (closed_gain() * (1 - evening())) + A.lateUp.rgb * evening()) * F.sky; let sun = F.sunColor * (F.sun * light.x * max(F.sunDir.z, 0) / PI);
+  let near = 1 - smoothstep(60.0, 900.0, dist); let by = max(.35, dist * .004); let h = water_height(p / 1.7); let m = vec2f(water_height((p + vec2f(by, 0)) / 1.7) - h, water_height((p + vec2f(0, by)) / 1.7) - h) * (near * .30 / by);
+  var r = normalize(vec3f(v.xy, abs(v.z) + .10)); r = normalize(r - vec3f(m * (2 * abs(v.z) + .35), 0)); let f = .02 + .98 * pow(1 - sat(-v.z + .13 + dot(v.xy, m) * -1.2), 5.0);
+  let patches = hill_noise(p / 210.0) - .5; let deep = 1 - exp(min(e + 14 * patches, 0) / 46.0); let far = 1 - exp(min(e, 0) / 420.0); var c = mix(vec3f(.115, .215, .180), vec3f(.022, .082, .100), deep); c = mix(c, vec3f(.009, .033, .058), far); c *= (up + sun) * (1 + .25 * patches);
+  // surf: three waves on their way to the beach, torn into pieces, and the edge of the last one
+  let bend = hill_noise(p / 37.0) * 1.7 + hill_noise(p / 11.0) * .5; let run = -e / 15.0 + t * .085 + bend; let wave = fract(run); let torn = hill_noise(p / 2.3 + vec2f(.2, .1) * t); let lace = hill_noise(p / .8 + 3); let reach = exp(min(e, 0) / 17.0);
+  let crest = smoothstep(0.0, .08, wave) * smoothstep(.55, .10, wave); let edge = smoothstep(-5.5, -.8, e + 2.2 * sin(t * .53 + bend * 2.5)); let foam = sat(crest * reach * smoothstep(.12, .62, torn + reach * .35) * 1.15 + edge * (.55 + .5 * lace));
+  // the swell is no mirror: it shows the sky from low down to high up at once, more of it the further away
+  let swell = .10 + .22 * smoothstep(80.0, 900.0, dist); let sky = (sky_color(r) + sky_color(normalize(r + vec3f(.05, -.04, swell))) + sky_color(normalize(r + vec3f(-.06, .05, swell * 2.2)))) / 3;
+  c = mix(c, sky, f * (1 - .8 * foam)); c = mix(c, vec3f(.62, .65, .64) * (up + sun), foam * mix(1, .7, smoothstep(300.0, 1500.0, dist)));
+  if (F.sun > 0) { let q = normalize(F.sunDir - v); let a = (q.xy / max(q.z, .02)) - m * .5; let s2 = .022; c += F.sunColor * F.sun * light.x * f * exp(-dot(a, a) / s2) / (4 * PI * s2 * max(-v.z, .04) * sq(sq(q.z))) * .35; }
+  return c;
+}
+/** Grass, fields, chalk and sea of Dorset. n of the grass comes from the picture, a cliff has that of its own triangles. */
+fn downs_shade(rel: vec3f) -> vec3f {
+  let p = rel + V.cam; let uv = (p.xy - G.lo) / G.size; let dist = length(rel); let a = dpdx(rel); let b = dpdy(rel); let px = max(length(a), length(b)); var g = normalize(cross(a, b)); if (dot(g, rel) > 0) { g = -g; }
+  let col = textureSample(hillColor, hillSampler, uv).rgb; let shape = textureSample(hillShape, hillSampler, uv).rgb; let light = textureSample(hillLight, hillSampler, uv).rgb; let e = (shape.z - .5) * 200;
+  if (p.z < G.sea + .12) { return downs_sea(rel, dist, e, light); }
+  var n = vec3f(shape.xy * 2 - 1, 0); n.z = sqrt(max(1 - dot(n.xy, n.xy), .02)); var c = col * downs_lift(); let far = smoothstep(260.0, 1300.0, dist);
+  if (far < 1) { let q = mat2x2f(.8, .6, -.6, .8) * p.xy; let x = hill_noise(q / 9.0) - .5; let y = hill_noise(p.xy / 2.6 + 17) - .5; let k = (hill_noise(q / .9 + 5) - .5) * (1 - smoothstep(120.0, 420.0, dist)); c *= 1 + (1 - far) * (x * .32 + y * .34 + k * .4); n = normalize(n + vec3f(y * .16, x * .14, 0) * (1 - far)); }
+  let q = coast_at(p, g, min(px, dist * .004)); let rock = q.rock * smoothstep(100.0, 75.0, e); c = mix(c, q.color, rock); n = normalize(mix(n, q.normal, rock)); let grass = 1 - rock;                // chalk lies open only at the sea
+  let w = evening(); let up = (A.up.rgb * (closed_gain() * (1 - w)) + A.lateUp.rgb * w) * F.sky; let sun = F.sunColor * (F.sun * light.x / PI);
+  // a cliff also gets what beach, water and the wall beside it throw back
+  var l = up * ((.5 + .5 * n.z) * mix(light.z, 1, rock)) + (up * .34 + sun * vec3f(.36, .34, .29)) * ((.5 - .5 * n.z) * rock); if (F.sun > w) { l += sun_tint() * (haze() * .174 * max(dot(n, F.sunDir), 0)); }
+  return c * (l + sun * (max(dot(n, F.sunDir), 0) * (1 - .15 * grass) + .10 * grass));
+}
+
 fn hill_shade(rel: vec3f) -> vec3f {
+  if (downs()) { return downs_shade(rel); }
   let p = rel.xy + V.cam.xy; let uv = (p - G.lo) / G.size; let dist = length(rel); let far = smoothstep(260.0, 1300.0, dist);
   let col = textureSample(hillColor, hillSampler, uv).rgb; let shape = textureSample(hillShape, hillSampler, uv).rgb; let light = textureSample(hillLight, hillSampler, uv).rgb;
   if (rel.z + V.cam.z < G.sea + .12) { return hill_water(rel, dist); }

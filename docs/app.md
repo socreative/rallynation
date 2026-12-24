@@ -70,6 +70,8 @@ Time of a picture = `fixed + output · size² + world · (size · scale)²`. `si
 | `stage=skye` `stage=skyeback` | the second road, over the open moor of Skye, and the same from its end |
 | `stage=quiraing` `staffin` `flodigarry`, with `back` behind it reversed | the long road on Skye, its first and its second half |
 | `stage=kuusijarvi` `stage=kuusijarviback` | the gravel road in Finland |
+| `stage=pitkaharju` `koivuranta` `karhunmaki`, with `back` behind it reversed | the long gravel road, its first and its second half |
+| `stage=worbarrow` `stage=worbarrowback` | the road above the cliffs of Dorset |
 | `look=dry storm fog dusk random` | another day than the usual one ([stage.md](stage.md)); `dusk` only on the moor |
 | `s=300` | car standing on the road at 300 m; `cam=cockpit bonnet chase trackside free` |
 | `auto=1` | the computer drives, starts at once (with `s=` from there) |

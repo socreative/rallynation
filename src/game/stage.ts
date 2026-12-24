@@ -29,6 +29,9 @@ const AIR: Record<RoadId, Air> = {
   },
   /** A clear summer day, the sun ahead on the right: one sky and one sun from start to finish. */
   kuusijarvi: { sun: [[0, 1]], fog: [[0, .7]], late: 0, suns: [[28, 36], [28, 36]], rain: [[0, 0]] },
+  pitkaharju: { sun: [[0, 1]], fog: [[0, .7]], late: 0, suns: [[28, 36], [28, 36]], rain: [[0, 0]] },
+  /** The same over the sea, the sun behind the driver on his right: it lights the cliffs ahead. */
+  worbarrow: { sun: [[0, 1]], fog: [[0, .75]], late: 0, suns: [[130, 42], [130, 42]], rain: [[0, 0]] },
 };
 /** Another day on the same road: as the road has it, dry, a storm, fog, or the evening from the start. The player chooses one in the menu, a rally has one for each stage (src/career). On a dry day the car has other tyres' numbers (onDry() of src/cars.ts), between the others only picture and sound differ. */
 export type Look = 'own' | 'dry' | 'storm' | 'fog' | 'dusk';
@@ -37,12 +40,14 @@ export const LOOKS: Record<Look, { name: string; about: string }> = {
 };
 /** What the same words mean on gravel in summer: there the road is dry as long as it does not rain. */
 const ON_GRAVEL: Partial<typeof LOOKS> = { own: { name: 'Summer day', about: 'Dry gravel and dust in the sun' }, storm: { name: 'Rain', about: 'Wet gravel, water in the holes' }, fog: { name: 'Morning mist', about: 'Damp gravel, the wood fades away' } };
-export const lookText = (road: RoadId, look: Look) => (ROADS[road].gravel && ON_GRAVEL[look]) || LOOKS[look];
-/** The evening is a matter of open land: in the wood its light is baked for the last part of the road alone. On gravel the usual day is the dry one. */
-export const looksOf = (road: RoadId): Look[] => ROADS[road].gravel ? ['own', 'storm', 'fog'] : ROADS[road].moor ? ['own', 'dry', 'storm', 'fog', 'dusk'] : ['own', 'dry', 'storm', 'fog'];
+/** And on tarmac above the sea. */
+const ON_DOWNS: Partial<typeof LOOKS> = { own: { name: 'Summer day', about: 'Dry road, blue sky over the sea' }, storm: { name: 'Rain', about: 'Rain from the sea on a wet road' }, fog: { name: 'Sea mist', about: 'Wet road, the cliffs are gone' } };
+export const lookText = (road: RoadId, look: Look) => (ROADS[road].summer && (ROADS[road].gravel ? ON_GRAVEL : ON_DOWNS)[look]) || LOOKS[look];
+/** The evening is a matter of open land: in the wood its light is baked for the last part of the road alone. In summer the usual day is the dry one. */
+export const looksOf = (road: RoadId): Look[] => ROADS[road].summer ? ['own', 'storm', 'fog'] : ROADS[road].moor ? ['own', 'dry', 'storm', 'fog', 'dusk'] : ['own', 'dry', 'storm', 'fog'];
 export const isLook = (v: unknown): v is Look => typeof v === 'string' && Object.hasOwn(LOOKS, v);
 /** Is the road dry on such a day? */
-export const isDry = (look: Look, road: RoadId) => look === 'dry' || (look === 'own' && !!ROADS[road].gravel);
+export const isDry = (look: Look, road: RoadId) => look === 'dry' || (look === 'own' && !!ROADS[road].summer);
 /** Fog of a foggy day and of a storm. On the moor the eye reaches so much farther that the same picture needs other numbers. */
 const THICK = { storm: [1.5, 14], fog: [8.5, 95] };
 export const newWeather = (): Weather => ({ rain: .8, sun: 0, sunAzimuth: -41 * RAD, sunElevation: 9 * RAD, fog: 1, sky: 1, wet: 1 });

@@ -1,11 +1,15 @@
 // Part 2: light on water in the air, and the way of a point during the exposure.
 /** How much light a small cloud sends on in a direction with this cosine to its way, per steradian. */
 fn phase(c: f32, g: f32) -> f32 { let q = 1 + g * g - 2 * g * c; return (1 - g * g) / (12.566371 * q * sqrt(q)); }
+/** Water off the road is not clean: it carries what lay there. coarse = 1: drops and sheets, 0: fine mist. Brown-grey on gravel, grey on tarmac. */
+fn dirty(coarse: f32) -> vec3f { if (gravel()) { return mix(vec3f(.74, .68, .60), vec3f(.60, .535, .45), coarse); } return mix(vec3f(.90), vec3f(.74, .735, .72), coarse); }
+/** Leaves colour the light under them, but not water as much as the pictures of the light say. */
+fn plain(c: vec3f) -> vec3f { return mix(c, vec3f(lum(c)), select(.20, .55, summer())); }
 /** Light that water in the air at p sends to the camera, for full coverage: sky and wood through it and from all sides, sun mostly from behind, tail lamps. g = how much it goes straight on. */
 fn air_light(p: vec3f, rel: vec3f, height: f32, g: f32) -> vec3f { var sun = 0.0; if (F.sun > 0) { sun = sun_visible_vertex(rel); } return air_lit(p, rel, height, g, sun); }
 fn air_lit(p: vec3f, rel: vec3f, height: f32, g: f32, sun: f32) -> vec3f {
   let dir = normalize(rel); let off = p - F.carPos; let sd = F.carSD + vec2f(dot(off.xy, X.along), dot(off.xy, vec2f(X.along.y, -X.along.x))); let amb = ambient_fetch(sd, max(height, .1));
-  var c = ambient_mean(amb) * .5 + ambient_eval(amb, dir) * .5;
+  var c = ambient_mean(amb) * .5 + ambient_eval(amb, dir) * .5; if (F.wet > 0) { c = mix(c, plain(c), F.wet); }
   if (F.sun > 0) { let cs = dot(dir, F.sunDir); c += F.sunColor * (F.sun * sun * (phase(cs, g) * select(.32, .55, g > .6) + phase(cs, .2) * .22)); }
   let q = vec3f(dot(off, F.carX), dot(off, F.carY), dot(off, F.carZ));
   if (q.y < -1.7 && q.y > -9 && F.lamps.z + F.lamps.w > 0) { for (var s = -1.0; s < 2; s += 2) { let to = q - vec3f(s * .62, -1.84, .74); let d2 = dot(to, to) + .45; let back = max(-to.y / sqrt(d2), 0.0); c += vec3f(1, .035, .012) * (((.040 * F.lamps.w + .10 * F.lamps.z) * select(1.0, .45, g > .6)) * back * (.3 + .7 * back) * .16 * (1 + dot(to, vec3f(dot(dir, F.carX), dot(dir, F.carY), dot(dir, F.carZ))) * -.6 / sqrt(d2)) / d2); } }

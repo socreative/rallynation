@@ -1,4 +1,4 @@
-// Gravel road of the summer wood (A.d.z < 0, see summer() in ambient.wgsl): sand and dust pressed firm around small stones, two tracks that the wheels have swept, loose stones between them and along both edges, water in the potholes on a wet day.
+// Gravel road of the summer wood (gravel() in ambient.wgsl): sand and dust pressed firm around small stones, two tracks that the wheels have swept, loose stones between them and along both edges, water in the potholes on a wet day.
 // The same idea as in road.wgsl, whose helpers it uses: heights in millimetres decide. Here the fine sand is the level that drowns the stones one by one, high in the swept tracks and low where the gravel lies loose. The masks of the mesh mean: dirt = how loose the gravel lies (0 swept firm .. 1).
 
 /** The same loose things a second time, turned and `size` times as large. */
