@@ -13,7 +13,7 @@ import './ui.css';
 import { isFree, PRIZES } from '../career/prize';
 import { CARS, type CarId, type CarSpec } from '../cars';
 import type { Day, Sky } from '../game/day';
-import { isDry, LOOKS, looksOf } from '../game/stage';
+import { isDry, lookText, looksOf } from '../game/stage';
 import { loadBest } from '../game/tape';
 import { metres, placeOf, PLACES, STAGES, stagesIn, type PlaceSpec, type StageId, type StageSpec } from '../stages';
 import type { HudState, Phase, Settings } from '../types';
@@ -71,7 +71,7 @@ export class UI {
   private get listed() { return !this.rally || this.rally.counts; }
   /** The weather as far as anybody can know it: what is drawn at the start is told at the start. */
   private get foreseen() { return this.day.sky === 'random' ? null : this.day.look; }
-  private get dry() { return isDry(this.day.look); }
+  private get dry() { return isDry(this.day.look, this.stage.road); }
   /** The loading page moves by itself. */
   private tick = () => { this.raf = this.isReady ? 0 : requestAnimationFrame(this.tick); this.load.tick(); };
 
@@ -90,7 +90,7 @@ export class UI {
   silent(on: boolean) { this.quiet = on; this.load.silent(on); }
   /** Another car, stage or weather is chosen; it need not be loaded yet. best = the best time with it, missing = that of the running game (hud.best). For another stage setTrack() and board have to follow. */
   choose(car: CarSpec, stage: StageSpec, best?: number | null, day: Day = this.day) {
-    const other = car !== this.car || stage !== this.stage || isDry(day.look) !== this.dry; this.day = day; if (stage !== this.stage) this.map = null; this.car = car; this.stage = stage; this.best = best; if (other) { this.scores.leave(); this.board = null; this.world = this.entry = null; } this.refresh?.();
+    const other = car !== this.car || stage !== this.stage || isDry(day.look, stage.road) !== this.dry; this.day = day; if (stage !== this.stage) this.map = null; this.car = car; this.stage = stage; this.best = best; if (other) { this.scores.leave(); this.board = null; this.world = this.entry = null; } this.refresh?.();
   }
   /** What is being done with the car, behind its name in the menu; '' = nothing. */
   busy(text: string) { if (text === this.work) return; this.work = text; this.refresh?.(); }
@@ -124,7 +124,7 @@ export class UI {
   private enter(p: Phase, s: HudState) {
     this.phase = p; this.due = 0; this.el.dataset.phase = p; const l = this.load.el; if (l.isConnected && !l.classList.contains('gone')) { l.classList.add('gone'); setTimeout(() => l.remove(), 900); }
     this.shut();
-    if (p === 'countdown') this.hud.road = roadOn(this.day.look).replace(/^./, c => c.toUpperCase()); this.hud.rally = !!this.rally; if (p === 'menu') { this.open(this.menuPage(s)); if (this.rally) this.open(this.season!.rally()); } else if (p === 'pause') this.open(this.pausePage(s)); else if (p === 'finish' && this.known(s)) this.finish(s); else { this.show('drive'); (document.activeElement as HTMLElement | null)?.blur?.(); this.hud.touch(); if (p === 'finish') { this.due = performance.now() + STAND; this.send(s); } }
+    if (p === 'countdown') this.hud.road = roadOn(this.day.look, this.stage.road).replace(/^./, c => c.toUpperCase()); this.hud.rally = !!this.rally; if (p === 'menu') { this.open(this.menuPage(s)); if (this.rally) this.open(this.season!.rally()); } else if (p === 'pause') this.open(this.pausePage(s)); else if (p === 'finish' && this.known(s)) this.finish(s); else { this.show('drive'); (document.activeElement as HTMLElement | null)?.blur?.(); this.hud.touch(); if (p === 'finish') { this.due = performance.now() + STAND; this.send(s); } }
   }
   private shut() { for (const q of this.pages) q.el.remove(); this.pages = []; this.refresh = null; }
   private open(p: Page) { this.pages.at(-1)?.el.classList.add('under'); this.pages.push(p); this.el.append(p.el); this.show(p.name); this.held = this.buttons(); p.open(); }
@@ -143,7 +143,7 @@ export class UI {
       { label: 'Settings', run: () => this.open(this.settingsPage()) }, { label: 'Controls', run: () => this.open(this.plain('controls plate', controlsPage())) }, { label: 'Credits', run: () => this.open(this.plain('credits plate', creditsPage())) }, { label: 'Full screen', run: () => this.on.fullscreen() }], 480, 56);
     if (this.season && !this.on.career!.season) list.index = 1; const line = h('p'), warn = h('p', 'warn'), page = this.side('menu', h('header', '', h('h1', '', GAME), line, warn, h('p', 'touch', 'Driving needs a keyboard or a gamepad.')), list, () => {}, [this.gpu ? slowGpuNote(this.gpu) : null], this.made ?? undefined), open = page.open;
     const note = (label: string, text: string) => { const i = list.items.findIndex(q => q.label === label); if (i >= 0) list.note(i, text); };
-    this.refresh = () => { const best = this.best === undefined ? s.best : this.best; line.textContent = stageLine(this.stage, this.foreseen); warn.textContent = this.notice; note('Career', careerNote(this.on.career?.season ?? null)); note('Start stage', this.way); note('Stage', this.stage.name); note('Weather', this.day.sky === 'random' ? 'Random' : LOOKS[this.day.look].name); note('Car', this.car.name + (this.work && ', ' + this.work)); note('Best times', best ? clock(best, 2, true) : ''); note('Driver', this.driver.entered ? this.driver.name : ''); };
+    this.refresh = () => { const best = this.best === undefined ? s.best : this.best; line.textContent = stageLine(this.stage, this.foreseen); warn.textContent = this.notice; note('Career', careerNote(this.on.career?.season ?? null)); note('Start stage', this.way); note('Stage', this.stage.name); note('Weather', this.day.sky === 'random' ? 'Random' : lookText(this.stage.road, this.day.look).name); note('Car', this.car.name + (this.work && ', ' + this.work)); note('Best times', best ? clock(best, 2, true) : ''); note('Driver', this.driver.entered ? this.driver.name : ''); };
     const fresh = this.refresh; page.open = () => { fresh(); open(); }; return page;
   }
   /** First the country, then its stages. */
@@ -159,7 +159,7 @@ export class UI {
   }
   /** One line per kind of day that the road of the stage knows, and one for a surprise. */
   private skyPage(): Page {
-    const all: { sky: Sky; name: string; about: string }[] = [...looksOf(this.stage.road).map(q => ({ sky: q, ...LOOKS[q] })), { sky: 'random', name: 'Random', about: 'Another weather at every start from the menu' }], now = this.day.sky === 'random' ? 'random' : this.day.look, about = h('p');
+    const all: { sky: Sky; name: string; about: string }[] = [...looksOf(this.stage.road).map(q => ({ sky: q, ...lookText(this.stage.road, q) })), { sky: 'random', name: 'Random', about: 'Another weather at every start from the menu' }], now = this.day.sky === 'random' ? 'random' : this.day.look, about = h('p');
     const list = new List(all.map(q => ({ label: q.name, note: q.sky === now ? 'chosen' : '', run: () => { if (q.sky !== now) { this.notice = ''; this.on.sky?.(q.sky); } this.close(); } })));
     list.moved = i => { about.textContent = all[i].about; }; list.index = Math.max(0, all.findIndex(q => q.sky === now)); return this.side('sky', h('header', '', h('h1', '', 'Weather'), about), list, () => this.close());
   }
@@ -175,7 +175,7 @@ export class UI {
   /** first = in front of the first start, else somebody only changes the name */
   private entryPage(first: boolean, start = () => this.on.start()): Page {
     if (first) this.guard = performance.now() + 500;                                                    // a second, impatient Enter must not open the page of the author
-    return new EntryForm(this.driver, first, [['Car', this.car.name], ['Stage', this.way || 'SS' + this.stage.number], ['Road', this.foreseen ? (this.dry ? 'Dry tarmac' : 'Wet tarmac') : 'Random weather']], this.stage.number, { save: name => { this.driver = { ...this.driver, name, entered: true }; if (!this.test) saveDriver(this.driver); }, go: () => { if (first) start(); else this.close(); }, back: () => this.close() }, this.el.dataset.input !== 'touch', this.scores.any ? () => this.scores.remove(this.driver.id) : undefined);
+    return new EntryForm(this.driver, first, [['Car', this.car.name], ['Stage', this.way || 'SS' + this.stage.number], ['Road', this.foreseen ? roadOn(this.foreseen, this.stage.road).split(',')[0].replace(/^./, c => c.toUpperCase()) : 'Random weather']], this.stage.number, { save: name => { this.driver = { ...this.driver, name, entered: true }; if (!this.test) saveDriver(this.driver); }, go: () => { if (first) start(); else this.close(); }, back: () => this.close() }, this.el.dataset.input !== 'touch', this.scores.any ? () => this.scores.remove(this.driver.id) : undefined);
   }
   private pausePage(s: HudState): Page {
     const D = this.rally, left = D?.season?.restarts ?? 0, on = !!D?.season?.running, cost = !D ? '' : !on ? ' ' : left ? `${left} left` : 'none left';

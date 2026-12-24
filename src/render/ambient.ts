@@ -20,12 +20,11 @@ function dimmed(amb: Uint32Array, [z, y, x]: readonly number[], from: number, n:
     out[i] = ((e << 27) | (Math.round(b) << 18) | (Math.round(g) << 9) | Math.round(r)) >>> 0; } return out;
 }
 /** Two volumes one behind the other along the stage. */
-function join(a: Uint32Array, b: Uint32Array, na: number, nb: number): Uint32Array { const n = na + nb, rows = a.length / na, out = new Uint32Array(rows * n); for (let r = 0; r < rows; r++) { out.set(a.subarray(r * na, (r + 1) * na), r * n); out.set(b.subarray(r * nb, (r + 1) * nb), r * n + na); } return out; }
-const BACK = 160;
+function join(a: Uint32Array, b: Uint32Array, na: number, nb: number): Uint32Array { const n = na + nb, rows = b.length / nb, out = new Uint32Array(rows * n); for (let r = 0; r < rows; r++) { out.set(a.subarray(r * na, (r + 1) * na), r * n); out.set(b.subarray(r * nb, (r + 1) * nb), r * n + na); } return out; }
 
 export async function loadAmbient(gpu: Gpu, loader: Loader, textures: Textures): Promise<Ambient> {
   const d = gpu.device, [p, s, q, g] = await Promise.all([loader.pack('stage/light.pack'), loader.pack('sky/sky.pack'), loader.pack('sky/evening.pack'), loader.bytes('stage/ground_light.avif').then(b => textures.image(b, { kind: 'data', label: 'ground light' }))]);
-  const [z, y, x] = p.shape('amb'), [h, w] = p.shape('open'), [sh, sw] = s.shape('rgb9e5'), late = q.shape('amb')[2] + BACK, open = await p.get<Uint8Array>('open'), banks = await q.get<Uint8Array>('banks'), clouds = await q.get<Uint8Array>('clouds'), o = p.meta.open, e = q.meta;
+  const [z, y, x] = p.shape('amb'), [h, w] = p.shape('open'), [sh, sw] = s.shape('rgb9e5'), BACK = Math.min(160, q.meta.amb.s0 / q.meta.amb.ds), late = q.shape('amb')[2] + BACK, open = await p.get<Uint8Array>('open'), banks = await q.get<Uint8Array>('banks'), clouds = await q.get<Uint8Array>('clouds'), o = p.meta.open, e = q.meta;
   // ---- numbers: those of the pack for the closed sky, three more rows for the evening, one for the finish (AmbientParams in ambient.wgsl)
   const numbers = new Float32Array(48), all = x + late, strips = Math.round(g.height / p.meta.ground.rows); numbers.set(p.meta.params); numbers[7] = LENGTH; numbers[0] *= x / all; numbers[1] *= x / all; numbers[21] = 1 / strips; for (const i of [2, 12, 13]) numbers[i] /= 1.5;   // three more blocks of layers behind the six sides (short.ts)
   const u = 1 / (e.amb.ds * all), s0 = e.amb.s0 - BACK * e.amb.ds, closed = await p.get<Uint32Array>('amb'), back = dimmed(closed, [z, y, x], s0 / e.amb.ds, BACK, [0, 1, 2].map(k => e.up[k] / numbers[28 + k])); numbers.set([s0, u, (x + .5) / all - s0 * u, e.ground.strips - 1, ...e.ground.top, e.ground.s0, ...e.up, 1 / e.clouds.reach, ...finishRow()], 32); const params = d.createBuffer({ size: numbers.byteLength, usage: 72, label: 'ambient' }); d.queue.writeBuffer(params, 0, numbers);

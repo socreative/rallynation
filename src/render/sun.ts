@@ -17,7 +17,7 @@ import shaftCode from './wgsl/shaft.wgsl?raw';
 type Four = [number, number, number, number];
 /** box: u0, a0, u1, a1 in metres (u = to the right of the sun, a = towards it); vol, height, ground: x, y, w, h in the textures */
 interface Box { box: Four; vol: Four; height: Four; ground?: Four }
-interface BakedSun { name: string; azimuth: number; elevation: number; dir: number[]; right: number[]; ahead: number[]; fine: Box; wide: Box; mean: Box }
+interface BakedSun { name: string; azimuth: number; elevation: number; dir: number[]; right: number[]; ahead: number[]; fine: Box; wide: Box; mean: Box; /** the fine data are squares along the road instead of a box, see SunU in sun.wgsl; `fine` is then the whole land */ tiles?: { size: number; cols: number; rows: number; volume: { x0: number; texels: number; row: number }; ground: { texels: number; cell: number; row: number } } }
 interface SunMeta { layers: number; step: number; look: number; volume: { size: [number, number, number]; file: string; columns: number }; ground: { size: [number, number]; file: string }; height: [number, number]; suns: BakedSun[] }
 
 const AIR: GPUTextureFormat = 'rg16float', GRAY: GPUTextureFormat = 'r8unorm', RAD = Math.PI / 180, CAR_MAP = 1024;
@@ -91,7 +91,8 @@ export class Sun {
     const f = this.f, m = this.meta, D = i.sunDir, l = Math.hypot(D[0], D[1], D[2]) || 1; let best = -1, near = Math.cos(6 * RAD); m?.suns.forEach((s, k) => { const c = (s.dir[0] * D[0] + s.dir[1] * D[1] + s.dir[2] * D[2]) / l; if (c > near) { near = c; best = k; } }); this.active = best; f[2] = 0;
     if (m && best >= 0) {
       const s = m.suns[best], [W, H] = m.volume.size, [hw, hh] = m.height, [gw, gh] = m.ground.size, part = (r: Four, w: number, h: number) => [r[0] / w, r[1] / h, r[2] / w, r[3] / h], box = (b: Box) => [b.box[0], b.box[1], 1 / (b.box[2] - b.box[0]), 1 / (b.box[3] - b.box[1]), ...part(b.vol, W, H), ...part(b.height, hw, hh)], B = s.fine.box, soft = 8;
-      f.set([s.right[0], s.right[1], 1, 1 / m.step, s.ahead[0], s.ahead[1], 1 / m.layers, m.look, ...box(s.fine), ...box(s.wide), ...part(s.mean.vol, W, H), ...part(s.fine.ground!, gw, gh), (B[2] - B[0]) / soft, (B[3] - B[1]) / soft, .5 / s.wide.vol[2], .5 / s.wide.vol[3]]);
+      f.set([s.right[0], s.right[1], 1, 1 / m.step, s.ahead[0], s.ahead[1], 1 / m.layers, m.look, ...box(s.fine), ...box(s.wide), ...part(s.mean.vol, W, H), ...part(s.fine.ground ?? [0, 0, gw, gh], gw, gh), (B[2] - B[0]) / soft, (B[3] - B[1]) / soft, .5 / s.wide.vol[2], .5 / s.wide.vol[3]]);
+      const t = s.tiles; if (t) { const h = s.fine.height; f[2] = 2; f.set([B[0], B[1], 1 / t.size, 1 / t.size, t.volume.x0, t.volume.texels, t.volume.row, 0, 0, 0, h[2] / t.cols / hw, h[3] / t.rows / hh], 8); f.set([t.ground.texels, t.ground.cell, t.ground.row, 1 / t.size, t.cols, t.rows], 36); }
     }
     f.set(this.carMatrix(i), 44); f.set([CAR.half * 2, CAR.far - CAR.near, i.sun > 0 && this.R.car.car.sets.size ? 1 : 0, .8 * RAD], 60); this.R.gpu.queue.writeBuffer(this.uniform, 0, f);
   }

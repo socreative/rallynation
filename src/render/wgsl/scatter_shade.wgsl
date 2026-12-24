@@ -14,7 +14,9 @@ const RATIO = array<vec2f, 8>(vec2f(1.1, 1.24), vec2f(1), vec2f(1), vec2f(1), ve
 
 /** The sun on plants, measured in the sunny frames of the film (495 and 528): neighbouring leaves pass it on to each other, more in a carpet of small plants (SUN_LOW) than in a tree (SUN_HIGH). In the carpet it hardly matters where one leaf looks (SUN_WRAP), and its gloss is SUN_GLOSS times stronger. */
 const SUN_LOW = 2.6; const SUN_HIGH = 1.3; const SUN_WRAP = 0.3; const SUN_GLOSS = 1.6;
-fn sun_gain(low: f32) -> f32 { return mix(mix(SUN_HIGH, SUN_LOW, low), mix(1, 1.5, low), evening()); }
+fn sun_gain(low: f32) -> f32 { return mix(mix(SUN_HIGH, SUN_LOW, low), mix(1, 1.5, low), dusk()); }
+/** The leaves of the film are those of October. In the summer wood everything that is yellow, orange or red turns green, as light or dark as it was against its neighbours. k = 1 for leaves, 0 for wood */
+fn summer_leaf(c: vec3f, k: f32) -> vec3f { if (!summer()) { return c; } let l = lum(c); let g = mix(c, vec3f(.76, 1.07, .20) * (.088 * pow(l * 8, .55)), k * smoothstep(.70, 1.02, c.r / max(c.g, 1e-4))); return vec3f(max(g.r, .66 * g.g * k), g.g, g.b); }
 
 /** A leaf has two sides: the viewer sees the light on the side that looks at him, and what comes through from the other one. The change from one side to the other is soft, because one vertex stands for several leaves.
     Colour, sky visibility and translucency of the plants are fitted to renders of the film with exactly these formulas (pipeline/veg/build.py, shader()): changes here must go there too. */
@@ -37,7 +39,7 @@ fn leaf_light(albedo: vec3f, n: vec3f, rel: vec3f, sd: vec2f, height: f32, vis: 
 struct LeafOut { @builtin(position) pos: vec4f, @location(0) color: vec3f }
 @vertex fn leaf_vertex(v: VegIn) -> LeafOut {
   let p = place(v); var o: LeafOut; o.pos = V.viewProj * vec4f(p.rel, 1);
-  let T = variants[p.variant]; let low = select(0.0, 1.0, T.height < 1.3); let base = srgb_to_linear(v.color.rgb) * vary(p.id, T) * shot_tone(mix(.5, 1, low)); o.color = leaf_light(base, p.normal, p.rel, p.sd, p.height, v.light.x, v.light.y, v.color.a, low);
+  let T = variants[p.variant]; let low = select(0.0, 1.0, T.height < 1.3); let base = summer_leaf(srgb_to_linear(v.color.rgb) * vary(p.id, T), smoothstep(.02, .10, v.light.y)) * shot_tone(mix(.5, 1, low)); o.color = leaf_light(base, p.normal, p.rel, p.sd, p.height, v.light.x, v.light.y, v.color.a, low);
   return o;
 }
 @fragment fn leaf_fragment(i: LeafOut) -> @location(0) vec4f { return vec4f(i.color, 1); }
@@ -82,7 +84,7 @@ fn imp_pick(i: ImpOut) -> ImpHit {                                          // o
   let size = vec2f(textureDimensions(impBase)); let ddx = dpdx(i.uv) * i.rect.zw * vec2f(.25, .5) / size; let ddy = dpdy(i.uv) * i.rect.zw * vec2f(.25, .5) / size; let h = imp_pick(i); let uv = h.uv / size;
   let b = textureSampleGrad(impBase, linearClamp, uv, h.page, ddx, ddy); if (sat((b.a - 0.06) * 1.25) < select(.5, clamp(noise4(i.pos.xy, F.frame + 3).x, .04, .96), V.kind == 0)) { discard; }
   let m = textureSampleGrad(impNormal, linearClamp, uv, h.page, ddx, ddy); let q = textureSampleGrad(impLight, linearClamp, uv, h.page, ddx, ddy); let nv = normalize(m.rgb * 2 - 1); let right = vec3f(i.misc.yz, 0); let to = vec3f(right.y, -right.x, 0); let n = normalize(right * nv.x + vec3f(0, 0, 1) * nv.y + to * nv.z);
-  let c = b.rgb * i.tone;
+  let c = summer_leaf(b.rgb * i.tone, smoothstep(.02, .10, q.g));
   var o = (c * (1 - q.g) * soft_eval(i.e, i.g, n) + c * LEAF_TINT * q.g * soft_eval(i.e, i.g, -n)) * q.r; let v = normalize(-i.rel); let NoV = max(dot(n, v), .08); let eb = env_brdf(q.b, NoV); let g = soft_eval(i.e, i.g, reflect(-v, n)) * ((.034 * eb.x + eb.y) * .8 * q.r);
   if (F.sun > 0) { let NoL = dot(n, F.sunDir); let e = F.sunColor * (F.sun * sun_visible(i.rel, n, i.pos.xy) * q.r * sun_gain(0) / PI); if (NoL > 0) { o += e * NoL * c * (1 - q.g); } else { o += e * -NoL * c * LEAF_TINT * q.g; } }
   return vec4f(o + g, 1);

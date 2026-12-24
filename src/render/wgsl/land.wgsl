@@ -54,20 +54,20 @@ fn land_ground(i0: LandIn) -> Ground {
   let va = moss + f * 1.25; var a = 0.0;
   if (va > .30) { let M = scan2(p, T_MOSS, 2.6, 1.31); a = cov(va + (M.h - .65) * .7, .37, .63, 1.5625 * (vf.w + px)); c = mix(c, M.color * (.87 + (big.x - .5) * vec3f(1.4, 1.17, 1.09)), a); g = mix(g, M.slope, a); vs = mix(vs, .087, a); }
   // turf: short green and dead blades under the grass
-  let vg = turf + f; if (vg > .30) { let t = cov(vg, .32, .68, vf.w + px); let M = scan2(p, T_TURF, 2.0, 1.31); c = mix(c, M.color, t); g = mix(g, M.slope, t); vs = mix(vs, .066, t); a *= 1 - t; if (A.d.z > 0) { c = moor_tone(c, big.x, max(t, a) * .85); } }
+  let vg = turf + f; if (vg > .30) { let t = cov(vg, .32, .68, vf.w + px); let M = scan2(p, T_TURF, 2.0, 1.31); c = mix(c, M.color, t); g = mix(g, M.slope, t); vs = mix(vs, .066, t); a *= 1 - t; if (A.d.z > 0) { c = moor_tone(c, big.x, max(t, a) * .85); } else if (summer()) { c = mix(c, vec3f(.84, 1.03, .34) * lum(c), .55 * t); } }
   // bare gravel like the shoulder of the road, and mud with stones in it
   let edge = i.k.y; let vb = max(bare, edge) + f * .7; let vu = mud + f * .8; var b = 0.0; var u = 0.0;
   if (vb > .34 || vu > .28) {
     u = cov(vu, .30, .70, .64 * (vf.w + px)); b = cov(vb, .40, .60, .49 * (vf.w + px)); let M = scan2(p, T_MUD, 1.3, 1.23); var gc = mix(saturate_color(M.color, .75) * 1.25, vec3f(.094, .076, .054), .40); let mc = mix(saturate_color(M.color, .85) * .85, vec3f(.056, .040, .026), .45);
     // next to the road it is the gravel of its shoulder, which runs out raggedly here
-    if (edge > 0) { gc = mix(gc, pow(saturate_color(mix(saturate_color(M.color, .70) * 1.35, vec3f(.128, .092, .056), .30), 1.12) * .74, vec3f(1.05)) * .78, smoothstep(.0, .25, edge)); }
+    if (edge > 0) { gc = mix(gc, pow(saturate_color(mix(saturate_color(M.color, .70) * 1.35, vec3f(.128, .092, .056), .30), 1.12) * .74, vec3f(1.05)) * .78, smoothstep(.0, .25, edge)); if (summer()) { gc = mix(gc, vec3f(.150, .120, .084), .45); } }
     c = mix(c, mix(gc, mc, u), b); g = mix(g, M.slope * mix(.75, 1, u), b); c = mix(c, mc, u * .5); vs = mix(vs, .056, b); a *= 1 - b;
   }
   // wet ground at the water, damp patches everywhere
-  c = mix(c, saturate_color(c, 1.1) * .42, wet * mix(.35, .7, F.wet)); c *= mix(1, .78, cov(big.y, .35, .75, 0)) * 1.44; let damp = cov(fine.z, .42, .68, vf.z); let bu = b * u; let gloss = max(wet, bu * (1 - .8 * A.d.z)) * mix(.25, 1, F.wet);
+  c = mix(c, saturate_color(c, 1.1) * .42, wet * mix(.35, .7, F.wet)); c *= mix(1, .78, cov(big.y, .35, .75, 0)) * 1.44; let damp = cov(fine.z, .42, .68, vf.z); let bu = b * u; let gloss = max(wet, bu * (1 - .8 * abs(A.d.z))) * mix(.25, 1, F.wet);
   let kept = .5 * (keep(lg, vec4f(1.35), vec4f(-7.6), vec4f(-6.3)).x + keep(lg, vec4f(1.35), vec4f(-6.3), vec4f(-7.6)).x); let lost = vs * (1 - kept) * near;
   var o: Ground; var s = surface_default(); let east = world_image_dir(vec3f(1, 0, 0), i.end); let T = normalize(east - geo * dot(geo, east)); let B = cross(geo, T) * hand(i.end); s.geo = geo; s.albedo = c * mix(shot_tone(.9), 1, smoothstep(.1, .7, edge) * b); s.normal = seen(normalize(tilt(geo, g, T, B) - screen_slope(i0.rel, geo, a) * (.020 * near)), geo, normalize(-i.rel), 1); s.rough = mix(.85, .62, damp); s.f0 = .034 * 2 * mix(.16, .20, gloss);
-  s.coatNormal = normalize(mix(s.normal, geo, .4)); s.coat = gloss; s.coatRough = mix(.34, .18, wet); s.ao = 1 - .5 * min(lost, .5); o.s = s; o.sheet = 0; o.sheetNormal = vec3f(0, 0, 1); o.lost = lost; o.coatLost = lost * .36; o.glitter = 1 - .85 * A.d.z; return o;
+  s.coatNormal = normalize(mix(s.normal, geo, .4)); s.coat = gloss; s.coatRough = mix(.34, .18, wet); s.ao = 1 - .5 * min(lost, .5); o.s = s; o.sheet = 0; o.sheetNormal = vec3f(0, 0, 1); o.lost = lost; o.coatLost = lost * .36; o.glitter = 1 - .85 * abs(A.d.z); return o;
 }
 fn land_surface(i: LandIn) -> Surface { return land_ground(i).s; }
 

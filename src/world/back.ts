@@ -5,7 +5,7 @@ import type { Stretch } from './course.ts';
 import type { Track } from './track.ts';
 
 /** These solids of track.pack belong to the race and not to the road (pipeline/stage/race.py). On all roads they are the same things in the same order; test/back.test.ts compares them. */
-export const RACE: Record<RoadId, { from: number; to: number }> = { trollvei: { from: 10104, to: 10121 }, skye: { from: 1106, to: 1123 }, quiraing: { from: 2189, to: 2206 } };
+export const RACE: Record<RoadId, { from: number; to: number }> = { trollvei: { from: 10104, to: 10121 }, skye: { from: 1106, to: 1123 }, quiraing: { from: 2189, to: 2206 }, kuusijarvi: { from: 10648, to: 10665 } };
 export const ofRace = (T: Track, solid: number) => solid >= RACE[T.roadId].from && solid < RACE[T.roadId].to;
 
 /** Where something of the race that stands at x, y goes. x, y = its new place; z = how much higher the ground is there; sin, cos of its turn, clockwise; s, d = the new place in the coordinates of the data. */

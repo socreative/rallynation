@@ -38,6 +38,7 @@ There is no pipeline and no asset.
 | `mud`, `leaf` | solid bits: tread on soft ground, leaves that the car whirls up |
 | `mist`, `skin`, `front` | fine mist behind the wheels, off the sheets, beside the bonnet |
 | `dust` | dry days only: loose dirt and soft ground behind the wheels. There is no spray then, and less mist from rubber that slides |
+| `cloud` | a dry gravel road: large clouds that hang over the road for 6 s and take the light of the sun. As long as they are possible, the ring of the mist looks back 6.6 s and not 2.7 (`Emitter.stay`) |
 | `haze`, `soot`, flame | exhaust in cold air, dark puff when the throttle opens, event `backfire` |
 | sparks | a blow or a scrape, many against stone and metal, few against wood: thin streaks in a few jets, a hot head and a tail that glows out, seen in wet road too |
 | glass, paint, plastic, splinters, bark, dirt, stones, leaves | the same blow. Shards of plastic and bark are boxes in which every pixel looks for a bent sheet with a broken edge, so they have a thickness and two sides. They stay on the road and throw a shadow |

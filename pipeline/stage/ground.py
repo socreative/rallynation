@@ -66,6 +66,7 @@ class Ground:
         s, d = np.broadcast_arrays(np.asarray(s, float), np.asarray(d, float)); a = np.abs(d); over = q["over"]; bare, turf, moss, mud = (x.reshape(s.shape) for x in t.strips.at([t.strips.m[k] for k in ("bare", "turf", "moss", "mud")], s.ravel(), d.ravel()))
         out = sst(2.85, 3.55, a); edge = sst(-.05, .10, over + t.bites(s, np.sign(d)))                    # 0 -> 1: from the shoulder to the meadow; from the tarmac to the shoulder
         dirt = np.clip(q["dirt"], 0, 1) * (1 - out) + np.clip(.95 * np.maximum(bare, mud) + .25 * (1 - turf), 0, 1) * out; soft = .42 * edge * (1 - out) + np.clip(.92 - .48 * bare * (1 - mud) + .08 * np.maximum(moss, mud), 0, 1) * out
+        if getattr(R, "GRAVEL", False): on = 1 - edge; dirt = np.maximum(dirt, on * (.84 + .16 * np.clip(q["dirt"], 0, 1))); soft = np.maximum(soft, on * .10 * np.clip(q["dirt"], 0, 1) ** 2)       # a gravel road is loose everywhere, a little less where the wheels have swept it
         return np.where(over < .25, np.clip(q["water"], 0, None), 0), dirt, soft, np.where(over < 0, np.clip(.5 - q["patch"] / .25, 0, 1), 0)
 
 

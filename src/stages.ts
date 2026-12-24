@@ -6,27 +6,31 @@
  * Another road has its own data files (pipeline/skye) in the place of those of Trollvei. What the game must know about it besides is asked for by the name in the head of its track.pack (Track.roadId): weather, cameras, sound. */
 import { stretchOf, wayOf } from './world/course.ts';
 
-export type RoadId = 'trollvei' | 'skye' | 'quiraing';
-export type PlaceId = 'norway' | 'skye';
-export type StageId = 'trollvei' | 'back' | 'skye' | 'skyeback' | 'quiraing' | 'quiraingback' | 'staffin' | 'staffinback' | 'flodigarry' | 'flodigarryback';
+export type RoadId = 'trollvei' | 'skye' | 'quiraing' | 'kuusijarvi';
+export type PlaceId = 'norway' | 'skye' | 'finland';
+export type StageId = 'trollvei' | 'back' | 'skye' | 'skyeback' | 'quiraing' | 'quiraingback' | 'staffin' | 'staffinback' | 'flodigarry' | 'flodigarryback' | 'kuusijarvi' | 'kuusijarviback';
 
 /** Where a rally is held. */
 export interface PlaceSpec { id: PlaceId; name: string; /** one line for the menu */ about: string }
 export const PLACES: Record<PlaceId, PlaceSpec> = {
   norway: { id: 'norway', name: 'Norway', about: 'Narrow road through a dark forest' },
   skye: { id: 'skye', name: 'Isle of Skye', about: 'Open moor under the mountains, hardly a tree' },
+  finland: { id: 'finland', name: 'Finland', about: 'Fast gravel through a summer forest' },
 };
 
-export interface RoadSpec { id: RoadId; place: PlaceId; /** metres, as in its track.pack */ length: number; /** open land: hills in the distance, another air, no echo from a wood */ moor: boolean; /** its own data files, by the name of the file of Trollvei that they take the place of */ files: Record<string, string> }
+export interface RoadSpec { id: RoadId; place: PlaceId; /** metres, as in its track.pack */ length: number; /** open land: hills in the distance, another air */ moor: boolean; /** for the ear: how open the land is, 1 = no wood that answers; missing = Trollvei, of which the sound knows every metre */ open?: number; /** gravel in a green summer wood instead of tarmac in autumn: another surface, another sky, dust */ gravel?: boolean; /** its own data files, by the name of the file of Trollvei that they take the place of */ files: Record<string, string> }
 /** The land of a road on the moor. Sky, plants, the shapes of the litter and the materials of the roadside things are those of Trollvei. */
 const moor = (dir: string): Record<string, string> => ({
   ...Object.fromEntries(['track.pack', 'run.pack', 'road.pack', 'land.pack', 'scatter.pack', 'light.pack', 'ground_light.avif', 'props.pack', 'hills.pack', 'hills_color.avif', 'hills_shape.avif', 'hills_light.avif'].map(f => ['stage/' + f, dir + f])),
   'sky/evening.pack': dir + 'evening.pack', 'sun/sun.pack': dir + 'sun.pack', 'sun/volume.avif': dir + 'sun_volume.avif', 'sun/ground.avif': dir + 'sun_ground.avif',
 });
+/** The same without hills: a wood hides what lies behind it. */
+const wood = (dir: string): Record<string, string> => Object.fromEntries(Object.entries(moor(dir)).filter(([f]) => !f.startsWith('stage/hills')));
 export const ROADS: Record<RoadId, RoadSpec> = {
   trollvei: { id: 'trollvei', place: 'norway', length: 1604, moor: false, files: {} },
-  skye: { id: 'skye', place: 'skye', length: 1604, moor: true, files: moor('skye/') },
-  quiraing: { id: 'quiraing', place: 'skye', length: 3208, moor: true, files: moor('quiraing/') },
+  skye: { id: 'skye', place: 'skye', length: 1604, moor: true, open: 1, files: moor('skye/') },
+  quiraing: { id: 'quiraing', place: 'skye', length: 3208, moor: true, open: 1, files: moor('quiraing/') },
+  kuusijarvi: { id: 'kuusijarvi', place: 'finland', length: 1604, moor: false, open: .35, gravel: true, files: wood('kuusijarvi/') },
 };
 
 export interface StageSpec {
@@ -48,6 +52,8 @@ export const STAGES: Record<StageId, StageSpec> = {
   staffinback: stage('staffinback', 'Staffin reversed', 'Down from the hill to the loch', 14, 'quiraing', true, NEAR),
   flodigarry: stage('flodigarry', 'Flodigarry', 'Hairpins up to the pass and down again', 15, 'quiraing', false, FAR),
   flodigarryback: stage('flodigarryback', 'Flodigarry reversed', 'The pass from its other side, into the light', 16, 'quiraing', true, FAR),
+  kuusijarvi: stage('kuusijarvi', 'Kuusijärvi', 'Flat out on gravel, two jumps', 17, 'kuusijarvi', false),
+  kuusijarviback: stage('kuusijarviback', 'Kuusijärvi reversed', 'The same jumps from their other side', 18, 'kuusijarvi', true),
 };
 
 /** The stage that is the whole road, driven this way. */

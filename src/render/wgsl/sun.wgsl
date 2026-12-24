@@ -15,7 +15,7 @@
 struct SunBox { box: vec4f, vol: vec4f, hgt: vec4f }
 /** 256 bytes */
 struct SunU {
-  right: vec4f,          // xy = horizontal unit vector to the right of the sun; z = 1: this sun is baked, 0: it is not; w = layers per log(1 + height)
+  right: vec4f,          // xy = horizontal unit vector to the right of the sun; z = 1: this sun is baked, 2: in tiles along the road (below), 0: it is not; w = layers per log(1 + height)
   ahead: vec4f,          // xy = horizontal unit vector towards the sun; z = 1 / number of layers; w = metres that solid things look ahead (their own shadow is in the volume too)
   fine: SunBox,          // where this sun shines in the game
   wide: SunBox,          // the whole stage, coarse
@@ -26,6 +26,9 @@ struct SunU {
   carSize: vec4f,        // width of the map in metres, depth of the map in metres, 1 = there is a map, half angle of the sun
 }
 @group(0) @binding(7) var<uniform> S: SunU;
+// In tiles (S.right.z = 2, pipeline/finland/light.py): the sun shines on the whole road, a box around all of it would be mostly empty. So the fine data are squares of 24 m where the road runs, and the last rows of sunHeight are a table with
+// the number of the tile + 1 for every square of the land: first for the volume, beside it for the ground. Then fine.box = corner of the table, 1 / width of a tile; fine.vol = first texel, texels of a tile without its border of one, tiles per row;
+// grd = texels of a tile without border, with border, tiles per row, 1 / width in metres; edge.xy = columns and rows of the table. Where there is no tile the wide box counts.
 
 // ---------------------------------------------------------------- shadows of the forest
 fn sun_ua(p: vec3f) -> vec2f { return vec2f(dot(p.xy, S.right.xy), dot(p.xy, S.ahead.xy)); }
@@ -34,11 +37,21 @@ fn sun_land(q: vec2f, hgt: vec4f) -> f32 { return textureSampleLevel(sunHeight, 
 /** Place in the fine box, 0..1 inside; 1 in its middle, 0 at its border. */
 fn sun_fine(ua: vec2f) -> vec2f { return (ua - S.fine.box.xy) * S.fine.box.zw; }
 fn sun_inside(q: vec2f) -> f32 { let e = min(q, 1 - q) * S.edge.xy; return sat(min(e.x, e.y) - .15); }
+/** Number of the tile at a place in the table, -1 = none. */
+fn sun_tile(q: vec2f, ground: bool) -> i32 {
+  let c = vec2i(floor(q)); let n = vec2i(S.edge.xy); if (any(c < vec2i(0)) || any(c >= n)) { return -1; }
+  return i32(textureLoad(sunHeight, vec2i(c.x + select(0, n.x, ground), i32(textureDimensions(sunHeight).y) - n.y + c.y), 0).r + .5) - 1;
+}
+fn sun_corner(k: i32, row: f32) -> vec2f { return vec2f(vec2i(k % i32(row), k / i32(row))); }
+fn sun_tiled(q: vec2f, ua: vec2f, height: f32) -> f32 {
+  let k = sun_tile(q, false); if (k < 0) { return sun_read(sun_wide(ua), S.wide.vol, height); } let n = S.fine.vol.y;
+  return textureSampleLevel(sunVolume, linearClamp, vec3f((sun_corner(k, S.fine.vol.z) * (n + 2) + vec2f(S.fine.vol.x + 1, 1) + fract(q) * n) / vec2f(textureDimensions(sunVolume).xy), (log(1 + max(height, 0)) * S.right.w + .5) * S.ahead.z), 0).r;
+}
 fn sun_wide(ua: vec2f) -> vec2f { return clamp((ua - S.wide.box.xy) * S.wide.box.zw, S.edge.zw, 1 - S.edge.zw); }
 /** Share of the disc that the trees leave free at a place in the world. */
 fn sun_baked(p: vec3f) -> f32 {
   if (S.right.z <= 0) { return 1; }
-  let ua = sun_ua(world_fold(p)); let q = sun_fine(ua); let t = sun_inside(q); var v = 0.0;
+  let ua = sun_ua(world_fold(p)); let q = sun_fine(ua); if (S.right.z > 1.5) { return sun_tiled(q, ua, p.z - sun_land(q, S.fine.hgt)); } let t = sun_inside(q); var v = 0.0;
   if (t > 0) { v = sun_read(q, S.fine.vol, p.z - sun_land(q, S.fine.hgt)) * t; }
   if (t < 1) { let w = sun_wide(ua); v += sun_read(w, S.wide.vol, p.z - sun_land(w, S.wide.hgt)) * (1 - t); }
   return v;
@@ -79,7 +92,14 @@ fn sun_visible_vertex(rel: vec3f) -> f32 {
 fn sun_visible_ground(rel: vec3f, n: vec3f, pix: vec2f) -> f32 {
   if (F.sun <= 0) { return 0; }
   let p = rel + V.cam; var v = 1.0;
-  if (S.right.z > 0) {
+  if (S.right.z > 1.5) {
+    let ua = sun_ua(world_fold(p)); let q = sun_fine(ua); let k = sun_tile(q, true); let l = max(length(rel), .1); let t = select(0.0, 1 - smoothstep(38.0, 60.0, l), k >= 0); v = 0; if (t < 1) { v = sun_tiled(q, ua, 0) * (1 - t); }
+    if (t > 0) {
+      // as below; the footprint stays inside of the border of the tile
+      let dir = rel / l; let dz = select(-1.0, 1.0, dir.z >= 0) * max(abs(dir.z), .015); let ex = V.right * (2 * V.tanX * V.size.z * l); let ey = V.up * (2 * V.tanY * V.size.w * l); let size = vec2f(textureDimensions(sunGround)); let m = S.grd.x * S.grd.w / size;
+      let gx = sun_ua(ex - dir * (ex.z / dz)); let gy = sun_ua(ey - dir * (ey.z / dz)); v += textureSampleGrad(sunGround, linearClamp, (sun_corner(k, S.grd.z) * S.grd.y + (S.grd.y - S.grd.x) * .5 + fract(q) * S.grd.x) / size, gx * min(1, .7 / max(length(gx), 1e-4)) * m, gy * min(1, .7 / max(length(gy), 1e-4)) * m).r * t;
+    }
+  } else if (S.right.z > 0) {
     let ua = sun_ua(world_fold(p)); let q = sun_fine(ua); let t = sun_inside(q); v = 0; if (t < 1) { v = sun_read(sun_wide(ua), S.wide.vol, 0) * (1 - t); }
     if (t > 0) {
       // what one pixel covers on the flat ground, without derivatives, so that this also works after a branch

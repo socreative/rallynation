@@ -1,6 +1,6 @@
 /** The pages that do not need the running game: loading screen, controls, credits, time card, and the page for browsers that cannot show the stage. */
 import { GAME } from '../name';
-import { STAGES, type StageSpec } from '../stages';
+import { ROADS, STAGES, type RoadId, type StageSpec } from '../stages';
 import type { HudState } from '../types';
 import { AUTHOR, LOGO } from './author';
 import { Txt, h, markup } from './dom';
@@ -9,7 +9,7 @@ import { clock, delta, distance, speed, type Units } from './format';
 import type { RallyCard } from './career';
 import type { Place, StageMap } from './map';
 import { paper } from './paper';
-import { isDry, LOOKS, type Look } from '../game/stage';
+import { isDry, lookText, type Look } from '../game/stage';
 import { asText } from './results';
 import { isHandheld } from './device';
 import { driveHints } from './hud';
@@ -26,9 +26,9 @@ export function authorLink(before = ''): HTMLAnchorElement { const a = h('a', 'a
 export function madeBy(): HTMLAnchorElement { const a = authorLink(); a.classList.add('made'); a.replaceChildren(h('small', '', 'Made by'), h('span', 'line', ...a.childNodes)); return a; }
 
 /** What a day does to the road: 'dry tarmac', 'wet tarmac, storm' */
-export const roadOn = (look: Look) => `${isDry(look) ? 'dry' : 'wet'} tarmac${look === 'own' || look === 'dry' ? '' : ', ' + LOOKS[look].name.toLowerCase()}`;
+export const roadOn = (look: Look, road: RoadId) => `${isDry(look, road) ? 'dry' : 'wet'} ${ROADS[road].gravel ? 'gravel' : 'tarmac'}${look === 'own' || look === 'dry' ? '' : ', ' + lookText(road, look).name.toLowerCase()}`;
 /** look = null: the weather is not known before the start */
-export const stageLine = (s: StageSpec, look: Look | null) => `Special stage ${s.number}${s.back ? ', reversed' : ''}, ${look ? roadOn(look) : 'random weather'}`;
+export const stageLine = (s: StageSpec, look: Look | null) => `Special stage ${s.number}${s.back ? ', reversed' : ''}, ${look ? roadOn(look, s.road) : 'random weather'}`;
 /** The title of the game as a yellow direction sign, like those beside Norwegian roads. */
 export function titleSign(): HTMLElement { const e = h('div', 'titlesign'); e.append(sign(532, 108, 42), h('span', 'place', GAME)); return e; }
 

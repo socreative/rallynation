@@ -9,10 +9,12 @@ import { centrePoint, type StagePoint, type Track, type Vec3 as Point } from '..
 const RAD = Math.PI / 180;
 /** Exposure time of the film camera in seconds: half of a picture (1/30 s) in the car, .3 of it outside. The length of the blur per second of movement stays that of the film at every frame rate. */
 export const SHUTTER = { inside: .5 / 30, outside: .3 / 30 };
-/** The two holes in the clouds: irradiance of the sun at normal incidence and strength of the haze in front of it (cockpit shot, last shot). */
-const SUNS = [[3.4, 3.4 * .72, 3.4 * .44], [3.6, 3.6 * .67, 3.6 * .37]] as const, HAZE = [.8, .45], HAZE_FROM = 520 / 1604, HAZE_TO = 1172 / 1604;
+/** The two holes in the clouds: irradiance of the sun at normal incidence and strength of the haze in front of it (cockpit shot, last shot). The third is the high sun of a summer day. */
+const SUNS = [[3.4, 3.4 * .72, 3.4 * .44], [3.6, 3.6 * .67, 3.6 * .37], [4.5, 4.5 * .93, 4.5 * .79]] as const, HAZE = [.8, .45], HAZE_FROM = 520 / 1604, HAZE_TO = 1172 / 1604;
 /** Heading that lies between the two suns. */
 const SECOND_SUN = -58 * RAD;
+/** Only the sun of a summer day stands higher than this. */
+const HIGH_SUN = 25 * RAD;
 /** Mean wind of the film (its rain drifts with it), m/s. */
 const WIND = [1.4, .5];
 
@@ -34,6 +36,8 @@ export function lensFor(fov: number, aspect: number, out: Lens = { tanX: 0, tanY
 const LOW_SUN: Readonly<FilmLook> = { ...FINAL, ev: OUTSIDE.ev, key: OUTSIDE.key, auto: OUTSIDE.auto, close: OUTSIDE.close }, RANGE = 4;
 /** In the car the same: driving into the second sun the exposure has to follow for more than 1.5 stops. The shots of the film stay as they are. */
 const INSIDE = { ...HERO, exposureRange: RANGE };
+/** A summer day is exposed for the sun on road and grass, not for the shade of the wood. */
+const BRIGHT = { ...OUTSIDE, ev: OUTSIDE.ev - .55, exposureRange: RANGE }, BRIGHT_INSIDE = { ...INSIDE, ev: INSIDE.ev - .40 };
 
 /** Smooth noise over the time, −1 … 1. */
 function drift(t: number, seed: number) { const i = Math.floor(t), f = t - i, u = f * f * f * (f * (f * 6 - 15) + 10), h = (k: number) => { let x = Math.imul(k ^ Math.imul(seed, 0x9E3779B1), 0x85EBCA6B); x = Math.imul(x ^ (x >>> 13), 0xC2B2AE35); return ((x ^ (x >>> 16)) >>> 0) / 2147483647.5 - 1; }; return h(i) * (1 - u) + h(i + 1) * u; }
@@ -72,7 +76,7 @@ export class FrameBuilder {
 
   /** time = seconds of the picture (wind, water, grain), dt = since the last one, aspect = width / height, lod = coarseness of the plants. */
   build(g: Moment, st: Settings, time: number, dt: number, aspect: number, lod: number, calm = false): FrameInput {
-    const i = this.input, c = g.car, w = g.weather, v = g.view, o = this.over, late = w.sunAzimuth < SECOND_SUN ? 1 : 0, S = SUNS[late], ce = Math.cos(w.sunElevation);
+    const i = this.input, c = g.car, w = g.weather, v = g.view, o = this.over, late = w.sunAzimuth < SECOND_SUN ? 1 : 0, S = SUNS[w.sunElevation > HIGH_SUN ? 2 : late], ce = Math.cos(w.sunElevation);
     i.time = time; i.dt = dt; mat4.copy(i.camera as Mat4, v.matrix); if (this.raise && v.mode === 'bonnet') for (let k = 0; k < 3; k++) (i.camera as Mat4)[12 + k] += v.car[8 + k] * this.raise; lensFor(v.fov, aspect, this.lens); i.tanX = this.lens.tanX; i.tanY = this.lens.tanY;
     i.sun = o.sun ?? w.sun; i.sunDir[0] = Math.sin(w.sunAzimuth) * ce; i.sunDir[1] = Math.cos(w.sunAzimuth) * ce; i.sunDir[2] = Math.sin(w.sunElevation); i.sunColor[0] = S[0]; i.sunColor[1] = S[1]; i.sunColor[2] = S[2]; i.haze = Math.round((HAZE[0] + (HAZE[1] - HAZE[0]) * Math.min(Math.max((c.s / this.length - HAZE_FROM) / (HAZE_TO - HAZE_FROM), 0), 1)) * 100) / 100; i.sky = w.sky; i.fog = o.fog ?? w.fog; i.rain = o.rain ?? w.rain; i.wet = w.wet;
     // gusts: the plants bend and tremble with the wind, in the still pictures of the film they stand still
@@ -81,6 +85,6 @@ export class FrameBuilder {
     // the cameras on the bonnet and at the wheel are fixed to the body too, but they see the car from outside
     const inside = i.cockpit = v.mode === 'cockpit' || (v.mode === 'trackside' && v.shot === 'cabin'); i.shutter = (inside || v.mode === 'bonnet' ? SHUTTER.inside : SHUTTER.outside) * (o.mb ?? st.motionBlur) * this.flow; i.lodScale = o.lod ?? lod * Math.min(1, Math.tan(v.fov * Math.PI / 360) / .649);     // a long lens brings far plants near: finer levels for them
     i.near = v.mode === 'chase' ? .9 : undefined;     // twigs that brush the lens are cut away; car and ground are never that near
-    i.state = c; i.events = g.events; i.damage = g.damage ?? null; i.cut = v.cut || inside !== this.inside; this.inside = inside; i.grain = o.grain ?? st.grain; i.look = inside ? INSIDE : late && i.sun > 0 ? mixLooks(OUTSIDE, LOW_SUN, i.sun, this.look) : OUTSIDE; return i;
+    i.state = c; i.events = g.events; i.damage = g.damage ?? null; i.cut = v.cut || inside !== this.inside; this.inside = inside; i.grain = o.grain ?? st.grain; i.look = w.sunElevation > HIGH_SUN && i.sun > 0 ? mixLooks(inside ? INSIDE : OUTSIDE, inside ? BRIGHT_INSIDE : BRIGHT, i.sun, this.look) : inside ? INSIDE : late && i.sun > 0 ? mixLooks(OUTSIDE, LOW_SUN, i.sun, this.look) : OUTSIDE; return i;
   }
 }

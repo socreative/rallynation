@@ -1,6 +1,6 @@
 # Rally Nation
 
-**Rally stages of 1.5 and 3 km in your browser: a forest road and the open moors of Skye, in rain, fog or on a dry day. Nothing to install: open it and drive.**
+**Rally stages of 1.5 and 3 km in your browser: a forest road in Norway, the open moors of Skye and summer gravel in Finland, in rain, fog or on a dry day. Nothing to install: open it and drive.**
 
 ![From the seat beside the driver: helmet, hands on the wheel, the wiper on its way, puddles on a road through an autumn forest](docs/pictures/cockpit.jpg)
 
@@ -39,7 +39,7 @@ VARG, KESTREL, NORDLYS and all other brands on the car, the names on its windows
 
 *Pictures of the running game, nothing is retouched.*
 
-Ten stages on three roads, five cars: four, rear or front wheels driven, and one of them has to be won in the championship. Trollvei in Norway goes through a forest. On the Isle of Skye there is an old moor road and a longer one, Quiraing: 3 km along a loch and over a pass, as a whole or in two halves. All of them can be driven in both directions, and in the weather that you choose: showers, a storm, fog, on Skye an evening, or a dry road, which has more grip and best times of its own. *Random* brings another weather at every start. There is a board with the best times of the world, and you can watch your run again from outside. The first visit loads about 220 MB; after that the browser has everything, and the roads on Skye add 37 MB (Skye) and 67 MB (Quiraing) the first time you choose them. Before the first start the entry form asks for a name.
+Twelve stages on four roads, five cars: four, rear or front wheels driven, and one of them has to be won in the championship. Trollvei in Norway goes through a forest. On the Isle of Skye there is an old moor road and a longer one, Quiraing: 3 km along a loch and over a pass, as a whole or in two halves. In Finland the road is gravel: Kuusijärvi, fast through a summer forest, with two jumps and a cloud of dust behind the car. All of them can be driven in both directions, and in the weather that you choose: showers, a storm, fog, on Skye an evening, or a dry road, which has more grip and best times of its own. *Random* brings another weather at every start. There is a board with the best times of the world, and you can watch your run again from outside. The first visit loads about 220 MB; after that the browser has everything, and the roads on Skye add 37 MB (Skye) and 67 MB (Quiraing), the one in Finland 46 MB, the first time you choose them. Before the first start the entry form asks for a name.
 
 **Career** is a championship of four rallies with 19 stages against nine invented drivers, on three levels. Everybody drives alone against the clock, so you never see the others on the road; their times come from runs of the computer. Damage stays on the car and slows it down until the next service, where 30 minutes have to do for everything. You have three restarts per rally. The season is saved in the browser after every stage. → [career](docs/career.md)
 

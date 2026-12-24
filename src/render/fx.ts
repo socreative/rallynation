@@ -27,12 +27,12 @@ import type { FrameInput } from './parts';
 import type { Renderer } from './renderer';
 import { SHARED } from './shared';
 
-const DROPS = 65536, PUFFS = 16384, STREAKS = 163840, DROP_LIFE = 1.6, PUFF_LIFE = 2.7, WHERE: GPUTextureFormat = 'rg16float', LOW = 6, PATTERN = 1024, ROWS = 24, RAIN = 9000;
+const DROPS = 65536, PUFFS = 16384, STREAKS = 163840, DROP_LIFE = 1.6, WHERE: GPUTextureFormat = 'rg16float', LOW = 6, PATTERN = 1024, ROWS = 24, RAIN = 9000;
 
 /** Remembers how many things were born until when, so only the living part of a ring is looked at. */
 class Ring {
   total = 0; private t: number[] = []; private n: number[] = [];
-  constructor(readonly size: number, readonly life: number) {}
+  constructor(readonly size: number, public life: number) {}
   clear() { this.t.length = this.n.length = 0; }
   /** births at the clock t → place of the first new one, of the first living one, number of the living ones */
   add(t: number, births: number): [number, number, number] {
@@ -42,7 +42,7 @@ class Ring {
 }
 
 export class Effects {
-  readonly emit = new Emitter(); /** for measurements, what is left out: 1 drops, 2 parcels of mist, 4 rain, 8 sheets, 16 everything that is computed, 32 picture of the mist, 64 all that is drawn over the world, 128 the mist over it, 256 clouds after a blow */ skip = 0; private drops = new Ring(DROPS, DROP_LIFE); private puffs = new Ring(PUFFS, PUFF_LIFE); private f = new Float32Array(64); private u = new Uint32Array(this.f.buffer);
+  readonly emit = new Emitter(); /** for measurements, what is left out: 1 drops, 2 parcels of mist, 4 rain, 8 sheets, 16 everything that is computed, 32 picture of the mist, 64 all that is drawn over the world, 128 the mist over it, 256 clouds after a blow */ skip = 0; private drops = new Ring(DROPS, DROP_LIFE); private puffs = new Ring(PUFFS, this.emit.stay); private f = new Float32Array(64); private u = new Uint32Array(this.f.buffer);
   private uniform!: GPUBuffer; private jobs!: GPUBuffer; private args!: GPUBuffer; private compute!: GPUBindGroup; private birthLayout!: GPUBindGroupLayout; private drawLayout!: GPUBindGroupLayout; private streaks!: GPUBuffer; private blobs!: GPUBuffer; private birth!: GPUBindGroup;
   private pipe!: Record<'birthDrops' | 'birthPuffs' | 'moveDrops' | 'movePuffs' | 'moveClouds' | 'settle', GPUComputePipeline>; private blobPipe!: GPURenderPipeline; private mistPipe!: GPURenderPipeline; private streakPipe!: GPURenderPipeline; private sheetPipe!: GPURenderPipeline; private rainPipe!: GPURenderPipeline; private flamePipe!: GPURenderPipeline; private veilPipe!: GPURenderPipeline; private pattern!: GPUTexture; private smeared!: GPUTexture; private wrap!: GPUSampler; private slots!: GPUBuffer; private strips!: GPUBuffer; private none!: GPUTexture; private light: GPUTexture | null = null; private where!: GPUTexture; private groups = new Map<string, GPUBindGroup>(); private bound: unknown[] = [];
   private busy = false; private alive = [0, 0, 0]; private fog = [0, 0, 0]; private rain = 0; /** pictures of another size, still in use until the next picture */ private old: GPUTexture[] = []; private back = 1 / 60; private gain = 0; private flame = 0; private length = 0; private pops: { t: number; size: number }[] = []; private at = centrePoint();
@@ -83,7 +83,7 @@ export class Effects {
 
   /** Before the world is drawn: what is new, where is everything now, the picture of the mist. Nothing of this needs the world, so the graphics card can do it beside other work. */
   private early(enc: GPUCommandEncoder, i: FrameInput) {
-    const R = this.R, q = R.gpu.queue, e = this.emit; this.busy = false; for (const t of this.old.splice(0)) t.destroy(); if (!i.state) return; e.room = Math.min(1, (i.lodScale || 1) ** -1.5); e.step(i); if (e.fresh) { this.drops.clear(); this.puffs.clear(); }
+    const R = this.R, q = R.gpu.queue, e = this.emit; this.busy = false; for (const t of this.old.splice(0)) t.destroy(); if (!i.state) return; e.room = Math.min(1, (i.lodScale || 1) ** -1.5); e.step(i); this.puffs.life = e.stay; if (e.fresh) { this.drops.clear(); this.puffs.clear(); }
     const D = this.alive = this.drops.add(e.now, e.drops), P = this.fog = this.puffs.add(e.now, e.puffs), rain = this.rain = this.skip & 4 ? 0 : Math.round(RAIN * e.room * Math.min(1, i.rain * 1.25)), clouds = this.smoke(i); if (!D[2] && !P[2] && !e.stripCount && !rain && !clouds) return; this.busy = true;
     if (e.dropJobs) q.writeBuffer(this.jobs, 0, e.f, 0, e.dropJobs * JOB); if (e.puffJobs) q.writeBuffer(this.jobs, DROP_JOBS * JOB * 4, e.f, DROP_JOBS * JOB, e.puffJobs * JOB); q.writeBuffer(this.args, 0, new Uint32Array([4, 0, 0, 0, 4, 0, 0, 0]));
     if (e.stripCount) q.writeBuffer(this.strips, 0, e.strips, 0, e.stripCount); const all = e.fresh1 - e.fresh0 >= MOMENTS || e.fresh; if (all) q.writeBuffer(this.slots, 0, e.slots); else { const a = (e.fresh0 + 1) % MOMENTS, n = e.fresh1 - e.fresh0, n0 = Math.min(n, MOMENTS - a), w = 4 * SLOT; if (n0 > 0) q.writeBuffer(this.slots, a * w * 4, e.slots, a * w, n0 * w); if (n > n0) q.writeBuffer(this.slots, 0, e.slots, 0, (n - n0) * w); q.writeBuffer(this.slots, MOMENTS * w * 4, e.slots, MOMENTS * w, w); }

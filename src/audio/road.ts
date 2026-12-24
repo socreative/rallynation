@@ -95,7 +95,7 @@ export class Road {
     this.at = (this.at + BLOCK) & 1023; shake = Math.sqrt(shake); if (inn) { this.tremble.to(at, zero(shake) * G.drum); this.drum.to(at, 2.2 * .8 * zero(shake) * G.drum); }
     // ---- tyres that slide: no squeal on the wet road, a dull tearing. Wheels that spin tear as well. A dry road adds the squeal
     const e = zero(this.tear.step(Math.min(1.5, x[C.scrub] + .8 * x[C.spin]))) * Math.exp(.14 * n[12]) * Math.pow(Math.max(v, 6 * x[C.spin]) / 22, .8); if (inn) this.scrub.to(at, e * G.scrub); if (out) { this.oScrub[0].to(at, e * G.oScrub0); this.oScrub[1].to(at, e * G.oScrub1); }
-    for (let a = 0; a < 2; a++) this.squeal(a, road < 1 ? (1 - road) * (1 - .5 * (x[C.soft + 2 * a] + x[C.soft + 2 * a + 1])) * (1 - .35 * (x[C.dirt + 2 * a] + x[C.dirt + 2 * a + 1])) * Math.min(1, x[C.scrub] + (a ? .9 : .5) * x[C.spin]) * Math.min(1, Math.max(v, 8 * x[C.spin]) / 9) * Math.min(1, .5 * (x[C.load + 2 * a] + x[C.load + 2 * a + 1])) : 0, at, inn, out);
+    for (let a = 0; a < 2; a++) this.squeal(a, road < 1 ? (1 - road) * (1 - .5 * (x[C.soft + 2 * a] + x[C.soft + 2 * a + 1])) * Math.max(0, 1 - .55 * (x[C.dirt + 2 * a] + x[C.dirt + 2 * a + 1])) * Math.min(1, x[C.scrub] + (a ? .9 : .5) * x[C.spin]) * Math.min(1, Math.max(v, 8 * x[C.spin]) / 9) * Math.min(1, .5 * (x[C.load + 2 * a] + x[C.load + 2 * a + 1])) : 0, at, inn, out);
     // ---- metal along wood or stone
     this.rasp *= Math.exp(-DT / .10); const z = zero(this.rasp * Math.max(.1, 1 + .55 * n[23]) * Math.min(1, .25 + v / 15)) * OWN.scrape; if (inn) for (let i = 0; i < 4; i++) this.scrape[i].to(at, z * (1 + (i & 1 ? 1 : -1) * .85 * this.raspSide) * (i < 2 ? .6 : .5)); if (out) this.oScrape.to(at, z * 2);
     // ---- wind: outside only for a microphone on the car

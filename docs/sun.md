@@ -57,6 +57,10 @@ python3 pipeline/sun/atlas.py tag=final                                         
 
 The soft light of the evening under the second sun (`evening.pack`, fifth strip of `ground_light.avif`) is still an estimate. To take in the real one: run both parts of `pipeline/light/bake_evening.py` with nothing else on the graphics card (next to other jobs it stood still), then `python pipeline/light/evening_pack.py part=light,ground`; the shaders and `ambient.ts` need no change.
 
+## A high sun in tiles
+
+For the road in Finland `pipeline/finland/light.py sun` makes the same three files without Blender. The sun stands at 36° and shines on the whole road, so one box around all of it would be mostly empty. The fine data are therefore squares of the land, 24 m wide, only where the road runs (`S.right.z = 2`): `sun_volume.avif` and `sun_ground.avif` hold one tile for each, and the last rows of `sunHeight` say which tile belongs to which square. Elsewhere the wide box counts. `sun_tile()` and `sun_tiled()` in `sun.wgsl` read them, everything behind that is shared.
+
 ## Proof page
 
 `/test/sun.html?film=528` or `?s=1400&up=1.3&yaw=20`, with `view=clay | vis | shaft | where | film`, `strip=10` (pictures of a drive), `still=32` (restlessness of a camera that stands still), `bench=40` (milliseconds). All options: head of `test/sun.ts`. The page has no mirror pass, puddles are black there.

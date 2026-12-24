@@ -42,7 +42,7 @@ A time is: usual time of the computer × share of the level × the driver (place
 
 These shares were chosen with the simulated drivers of `test/physics.drivers.ts`: a good one at the keyboard needs about 1.0 on every road, a careful one 1.2. On a dry road the computer and these drivers gain about the same, so the shares fit there too.
 
-**When the physics of a car or a road changes:** `node tools/rivals.mjs` (three to four minutes) measures again, `node tools/rivals.mjs check` says whether that is needed.
+**When the physics of a car or a road changes:** `node tools/rivals.mjs` (three to four minutes) measures again, `node tools/rivals.mjs kuusijarvi` only the stages of one road (20 seconds) and keeps the rest, `node tools/rivals.mjs check` says whether that is needed.
 
 ## Wear
 

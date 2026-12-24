@@ -11,11 +11,12 @@ import rings from '../rain/rings.wgsl?raw';
 import trackCode from './wgsl/outside_tracks.wgsl?raw';
 import common from './wgsl/road_common.wgsl?raw';
 import roadCode from './wgsl/road.wgsl?raw';
+import gravelCode from './wgsl/gravel.wgsl?raw';
 import landCode from './wgsl/land.wgsl?raw';
 import waterCode from './wgsl/water.wgsl?raw';
 
 /** Text of the shader module of the ground, without SHARED_GROUND in front of it. */
-export const GROUND_CODE = [rings, trackCode, common, roadCode, landCode, waterCode].join('\n');
+export const GROUND_CODE = [rings, trackCode, common, roadCode, gravelCode, landCode, waterCode].join('\n');
 
 interface TexInfo { file: string; size: [number, number]; layers: number; srgb: boolean; compress?: boolean }
 interface RoadMeta { rows: number; cols: number; lods: { first: number; count: number; until: number }[] }

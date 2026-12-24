@@ -40,7 +40,7 @@ fn loose(layer: i32, uv: vec2f, dx: vec2f, dy: vec2f, density: f32, k: f32, rest
 }
 
 fn road_ground(i0: RoadIn) -> Ground {
-  var i = i0; if (REF > 0) { let j = noise4(i.pix.xy, F.frame).xy + fract(f32(F.frame) * vec2f(.7548777, .5698403)); let q = fract(j) - .5; i.p += dpdx(i0.p) * q.x + dpdy(i0.p) * q.y; i.a += dpdx(i0.a) * q.x + dpdy(i0.a) * q.y; i.b += dpdx(i0.b) * q.x + dpdy(i0.b) * q.y; i.c += dpdx(i0.c) * q.x + dpdy(i0.c) * q.y; }
+  if (summer()) { return gravel_ground(i0); } var i = i0; if (REF > 0) { let j = noise4(i.pix.xy, F.frame).xy + fract(f32(F.frame) * vec2f(.7548777, .5698403)); let q = fract(j) - .5; i.p += dpdx(i0.p) * q.x + dpdy(i0.p) * q.y; i.a += dpdx(i0.a) * q.x + dpdy(i0.a) * q.y; i.b += dpdx(i0.b) * q.x + dpdy(i0.b) * q.y; i.c += dpdx(i0.c) * q.x + dpdy(i0.c) * q.y; }
   let p = i.p; let d = p.x; let s0 = i.s0; let near = 1 - REF; let dx = dpdx(i0.p) * near; let dy = dpdy(i0.p) * near; let foot = max(vec2f(length(vec2f(dx.x, dy.x)), length(vec2f(dx.y, dy.y))), vec2f(1e-6)); let lg = log2(foot); let dist = length(i.rel); let rise = select(1.0, -1.0, d > 0) * vec3f(V.cam.z + i.rel.z, dpdx(i0.rel.z) * near, dpdy(i0.rel.z) * near);
   let geo = normalize(i.normal); let T = normalize(vec3f(i.c.yz, 0) - geo * dot(vec3f(i.c.yz, 0), geo)); let B = cross(geo, T) * i.hand;
   let water = i.a.x; let over = i.a.y; let patchd = i.a.z; let line = i.a.w; let dirt = i.b.x; let sev = i.b.y; let ndl = i.b.z; let moss = i.b.w; let fat = i.c.x;
@@ -125,7 +125,7 @@ fn road_surface(i: RoadIn) -> Surface { let g = road_ground(i); var s = g.s; let
 
 /** Mean colour of the road by its masks, for the mirror and the cube around the car. */
 fn road_simple(i: RoadIn) -> vec3f {
-  let over = i.a.y; let on = smoothstep(.05, -.05, over); let sand = smoothstep(.45, .85, i.b.x); let wet = sat(.6 + i.a.x * 60) * F.wet; var c = mix(vec3f(.040, .040, .039), vec3f(.075, .058, .040), sand); c = mix(vec3f(.070, .054, .035), c, on) * mix(1, .6, wet * on);
+  if (summer()) { return gravel_simple(i); } let over = i.a.y; let on = smoothstep(.05, -.05, over); let sand = smoothstep(.45, .85, i.b.x); let wet = sat(.6 + i.a.x * 60) * F.wet; var c = mix(vec3f(.040, .040, .039), vec3f(.075, .058, .040), sand); c = mix(vec3f(.070, .054, .035), c, on) * mix(1, .6, wet * on);
   let sd = vec2f(i.p.y + i.s0, i.p.x); let n = normalize(i.normal); let k = max(dot(n, normalize(-i.rel)), .03); let r = mix(.3, .52, smoothstep(5.0, 35.0, length(i.rel))); let w = on * (film_share(k, r, .02) + .04) * mix(.12, 1, F.wet);
   return c * ground_light(sd, 1) * (1 - w) + shine_at(i.rel, n, n, r, .02) * w;     // what the wet road mirrors comes from the cube of the last frame
 }

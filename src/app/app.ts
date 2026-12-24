@@ -70,11 +70,11 @@ export class App {
   }
   private get loaded(): Choice { return { car: this.spec, stage: this.stage }; }
   private view(c: Choice) { return new View(this.files, ownFiles(c)); }
-  private hear() { this.sound.road(this.stage.back ? this.track.length : 0, ROADS[this.stage.road].moor); }
+  private hear() { this.sound.road(this.stage.back ? this.track.length : 0, ROADS[this.stage.road].open ?? null); }
   /** the weather of a single stage. When it is drawn at every start (changes.ts), that of the last draw */ day: Look = 'own';
   /** A new game with the car and the road that are loaded. */
   deal() {
-    const old = this.game, p = this.p, rally = this.career.setup, look = rally?.look ?? (this.day = this.changes.lookOn(this.stage)), car = rally?.spec ?? this.spec, G = this.game = new Game(this.track.on(this.stage), null, this.settings, isDry(look) ? onDry(car) : car, old?.input); G.counts = !p.test; G.look = look; rally?.run(G); if (old) { G.camera = old.camera; G.menuCamera = old.menuCamera; } else if (p.cam) G.camera = G.menuCamera = p.cam; this.shown = this.seen(G); if (old) this.scene.restart(this.shown);
+    const old = this.game, p = this.p, rally = this.career.setup, look = rally?.look ?? (this.day = this.changes.lookOn(this.stage)), car = rally?.spec ?? this.spec, G = this.game = new Game(this.track.on(this.stage), null, this.settings, isDry(look, this.stage.road) ? onDry(car) : car, old?.input); G.counts = !p.test; G.look = look; rally?.run(G); if (old) { G.camera = old.camera; G.menuCamera = old.menuCamera; } else if (p.cam) G.camera = G.menuCamera = p.cam; this.shown = this.seen(G); if (old) this.scene.restart(this.shown);
   }
 
   // ---------------------------------------------------------------- another car, another road (changes.ts says when)

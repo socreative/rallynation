@@ -69,6 +69,10 @@ A = depth 0…1 over the diameter (1 = nearest). `imp_ao` R = sky visibility, G 
 
 ---
 
+## `kuusijarvi/` - the road in Finland
+
+The same again for the gravel road: `meta.gravel` in the head of `track.pack` is true, `params[6]` in `light.pack` is -1 (summer wood), `evening.pack` is not an evening but the light of the sunny day, and `sun.pack` with `sun_volume.avif` and `sun_ground.avif` is cut into tiles (`tiles` in its head, [sun.md](sun.md)). No hills. Made by `pipeline/finland`, see [stage.md](stage.md).
+
 ## `skye/`, `quiraing/` - the roads on Skye
 
 Files of the same formats that take the place of those in `stage/`, `sky/` and `sun/` when one of these roads is driven; the lists are `ROADS` in `src/stages.ts`. In the head of their `track.pack`, `meta.road_id` is `skye` or `quiraing`, `meta.finish` = x, y and direction of the finish plane, `meta.length` the length of the road, and `meta.jumps` all jumps when there is more than one. Only these roads have `hills.pack` with `hills_color`, `hills_shape` and `hills_light.avif`: the land from about 125 m to 7 km. Made by `pipeline/skye`, see [stage.md](stage.md).

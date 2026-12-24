@@ -5,7 +5,7 @@ import type { CarId } from '../cars.ts';
 import type { StageId } from '../stages.ts';
 import { isDry } from '../game/stage.ts';
 import { DRY, PACES, TIMES } from './pace.ts';
-import { isOpen, type RallyStage } from './season.ts';
+import { isOpen, roadOf, type RallyStage } from './season.ts';
 
 export interface Rival {
   name: string; /** as on the side window */ short: string; nation: string; car: CarId;
@@ -60,7 +60,7 @@ export function rivalTime(seed: number, level: LevelId, rally: number, k: number
   const R = RIVALS[who], L = LEVELS[level], loose = 1.3 - R.steady, place = R.place + .16 * bell(seed, who, 11);
   // the year, the weekend, the conditions, the stage
   const suits = (q.look === 'own' ? 0 : R[q.look]) * .012 + (isOpen(q) ? 1 : -1) * R.open * .007, share = (L.best + (L.last - L.best) * place) * (1 + .03 * loose * bell(seed, who, rally, 23)) * (1 - suits) * (1 + .025 * loose * bell(seed, who, rally, k, 37));
-  const [time, ...splits] = driveOf(q.stage, R.car, par(q.stage, R.car, isDry(q.look)) * share, isDry(q.look));
+  const [time, ...splits] = driveOf(q.stage, R.car, par(q.stage, R.car, isDry(q.look, roadOf(q))) * share, isDry(q.look, roadOf(q)));
   // one stage in twenty or so: a slide into the ditch, seldom a wheel to change
   const r = chance(seed, who, rally, k, 53), often = .035 * loose + .015, lost = r > often ? 0 : r < often * .12 ? 35 + 25 * chance(seed, who, rally, k, 59) : 3 + 11 * chance(seed, who, rally, k, 61) ** 2, at = Math.floor(chance(seed, who, rally, k, 67) * 4);
   return { time: cut(time + lost), splits: splits.map((t, i) => cut(t + (i >= at ? lost : 0))), lost: cut(lost) };

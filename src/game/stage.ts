@@ -27,24 +27,29 @@ const AIR: Record<RoadId, Air> = {
     sun: [[0, .9], [420, 1], [560, .45], [700, 1], [1240, 1], [1420, .5], [1560, 0], [1800, 0], [1960, 1], [2460, 1], [2580, .5], [2700, 1], [3208, 1]], fog: [[0, 1]], late: 1690, suns: [[212, 13], [-100, 8]],
     rain: [[0, 0], [1300, 0], [1440, .18], [1580, .45], [1760, .38], [1900, .1], [1980, 0], [3208, 0]],
   },
+  /** A clear summer day, the sun ahead on the right: one sky and one sun from start to finish. */
+  kuusijarvi: { sun: [[0, 1]], fog: [[0, .7]], late: 0, suns: [[28, 36], [28, 36]], rain: [[0, 0]] },
 };
 /** Another day on the same road: as the road has it, dry, a storm, fog, or the evening from the start. The player chooses one in the menu, a rally has one for each stage (src/career). On a dry day the car has other tyres' numbers (onDry() of src/cars.ts), between the others only picture and sound differ. */
 export type Look = 'own' | 'dry' | 'storm' | 'fog' | 'dusk';
 export const LOOKS: Record<Look, { name: string; about: string }> = {
   own: { name: 'Changing skies', about: 'Showers and holes in the clouds' }, dry: { name: 'Dry', about: 'The road has dried: more grip, later braking' }, storm: { name: 'Storm', about: 'Heavy rain, hardly any light' }, fog: { name: 'Fog', about: 'The road comes out of nothing' }, dusk: { name: 'Evening', about: 'Low sun from start to finish' },
 };
-/** The evening is a matter of open land: in the wood its light is baked for the last part of the road alone. */
-export const looksOf = (road: RoadId): Look[] => ROADS[road].moor ? ['own', 'dry', 'storm', 'fog', 'dusk'] : ['own', 'dry', 'storm', 'fog'];
+/** What the same words mean on gravel in summer: there the road is dry as long as it does not rain. */
+const ON_GRAVEL: Partial<typeof LOOKS> = { own: { name: 'Summer day', about: 'Dry gravel and dust in the sun' }, storm: { name: 'Rain', about: 'Wet gravel, water in the holes' }, fog: { name: 'Morning mist', about: 'Damp gravel, the wood fades away' } };
+export const lookText = (road: RoadId, look: Look) => (ROADS[road].gravel && ON_GRAVEL[look]) || LOOKS[look];
+/** The evening is a matter of open land: in the wood its light is baked for the last part of the road alone. On gravel the usual day is the dry one. */
+export const looksOf = (road: RoadId): Look[] => ROADS[road].gravel ? ['own', 'storm', 'fog'] : ROADS[road].moor ? ['own', 'dry', 'storm', 'fog', 'dusk'] : ['own', 'dry', 'storm', 'fog'];
 export const isLook = (v: unknown): v is Look => typeof v === 'string' && Object.hasOwn(LOOKS, v);
-/** Has the road dried on such a day? */
-export const isDry = (look: Look) => look === 'dry';
+/** Is the road dry on such a day? */
+export const isDry = (look: Look, road: RoadId) => look === 'dry' || (look === 'own' && !!ROADS[road].gravel);
 /** Fog of a foggy day and of a storm. On the moor the eye reaches so much farther that the same picture needs other numbers. */
 const THICK = { storm: [1.5, 14], fog: [8.5, 95] };
 export const newWeather = (): Weather => ({ rain: .8, sun: 0, sunAzimuth: -41 * RAD, sunElevation: 9 * RAD, fog: 1, sky: 1, wet: 1 });
 /** s along the road as its data has it (Track.origin) */
 export function weatherAt(s: number, o: Weather, road: RoadId = 'trollvei', look: Look = 'own') {
   const A = AIR[road], late = s > A.late || look === 'dusk', [azimuth, elevation] = A.suns[late ? 1 : 0], moor = ROADS[road].moor ? 1 : 0, slow = .5 + .5 * Math.sin(s / 97) * Math.sin(s / 41 + 1);
-  o.wet = isDry(look) ? 0 : 1; o.sun = curve(A.sun, s); o.rain = curve(A.rain, s); o.fog = curve(A.fog, s); o.sky = 1; o.sunAzimuth = azimuth * RAD; o.sunElevation = elevation * RAD;
+  o.wet = isDry(look, road) ? 0 : 1; o.sun = curve(A.sun, s); o.rain = curve(A.rain, s); o.fog = curve(A.fog, s); o.sky = 1; o.sunAzimuth = azimuth * RAD; o.sunElevation = elevation * RAD;
   if (look === 'storm') { o.sun = 0; o.rain = .78 + .22 * slow; o.fog *= THICK.storm[moor] * (.8 + .4 * slow); o.sky = .72; }
   else if (look === 'fog') { o.sun = 0; o.rain = .06; o.fog *= THICK.fog[moor] * (.75 + .5 * slow); o.sky = .94; }
   else if (look === 'dry') { o.rain = 0; o.fog = .6 * Math.min(o.fog, 1); }

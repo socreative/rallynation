@@ -7,10 +7,10 @@ import { CAR } from '../physics/params';
 import { surfacePoint, Track } from '../world/track';
 
 export const TICK = 1 / 240, JOB = 24, DROP_JOBS = 640, PUFF_JOBS = 320;
-/** What a job makes. 1 – 5 drops: off the tread, beside the tyre, out of puddles, beside the bonnet, in front of a sliding wheel. 6 and 8 solid bits: dirt, leaves. From 10 on mist: behind the wheels, off the sheets, off the water beside the bonnet, tyre steam, exhaust, dark puff, dust. */
-export const KIND = { tread: 1, side: 2, sheet: 3, bow: 4, plough: 5, mud: 6, leaf: 8, mist: 10, skin: 11, front: 12, steam: 13, haze: 15, soot: 16, dust: 17 } as const;
+/** What a job makes. 1 – 5 drops: off the tread, beside the tyre, out of puddles, beside the bonnet, in front of a sliding wheel. 6 and 8 solid bits: dirt, leaves. From 10 on mist: behind the wheels, off the sheets, off the water beside the bonnet, tyre steam, exhaust, dark puff, dust, the large clouds of dust from a dry gravel road. */
+export const KIND = { tread: 1, side: 2, sheet: 3, bow: 4, plough: 5, mud: 6, leaf: 8, mist: 10, skin: 11, front: 12, steam: 13, haze: 15, soot: 16, dust: 17, cloud: 18 } as const;
 /** The wheels every 1/120 s, for the sheets: a ring of 256 moments with 4 wheels each, then the wheels right now. */
-export const MOMENTS = 256, SLOT = 16, SLOTS = MOMENTS * 4 + 4, STRIPS = 2048; const SKIN_LIFE = .85;
+export const MOMENTS = 256, SLOT = 16, SLOTS = MOMENTS * 4 + 4, STRIPS = 2048; const SKIN_LIFE = .85, PUFF_LIFE = 2.7, CLOUD_LIFE = 6.6;
 
 const clamp = (x: number, a = 0, b = 1) => x < a ? a : x > b ? b : x;
 const hash = (a: number, b: number) => { let x = Math.imul(a ^ Math.imul(b, 0x9E3779B1), 0x85EBCA6B); x = Math.imul(x ^ (x >>> 13), 0xC2B2AE35); return (x ^ (x >>> 16)) >>> 0; };
@@ -21,7 +21,7 @@ const MOUTH = [.4125, -1.99, .33], TAIL = [0, -1.75, .1];
 interface Aim { fx?: number; fy?: number; v?: number; hx?: number; hy?: number; spin?: number; water?: number; p?: number[] }
 
 /** How much of everything, 1 = as chosen below. The film shows about a third of the water that such a car moves; the game shows more of it. */
-export const AMOUNT = { tread: 3, side: 3, sheet: .9, bow: 5, mist: .85, veil: .45, skin: .30, skinMist: 4.2, frontMist: 2.2, plough: 1.6, steam: 1, haze: 2.6, soot: 1, dust: 1 };
+export const AMOUNT = { tread: 3, side: 3, sheet: .9, bow: 5, mist: .85, veil: .45, skin: .30, skinMist: 4.2, frontMist: 2.2, plough: 1.6, steam: 1, haze: 2.6, soot: 1, dust: 1, cloud: 1 };
 
 export class Emitter {
   readonly f = new Float32Array((DROP_JOBS + PUFF_JOBS) * JOB); readonly u = new Uint32Array(this.f.buffer);
@@ -29,7 +29,7 @@ export class Emitter {
   dropJobs = 0; puffJobs = 0; drops = 0; puffs = 0; /** clock of the car */ now = 0; /** true: the clock has jumped, everything in the air is gone */ fresh = true;
   /** wheels at the moments of the last seconds; which of them are new (first, number); pieces of sheets to draw */
   readonly slots = new Float32Array(SLOTS * SLOT); fresh0 = 0; fresh1 = 0; readonly strips = new Uint32Array(STRIPS); stripCount = 0; private moment = 0;
-  private a = new Float64Array(SNAP); private b = new Float64Array(SNAP); private last = NaN; private sd = [0, 0, 0, 0].map(() => ({ s: NaN, d: 0 })); private ground = surfacePoint(); private n = { x: 0, y: 0, z: 1 }; private film = 1; /** 1 = the road is wet, 0 = it has dried: no spray, but dust and smoke */ private wet = 1; private haze = 0; /** fine mist that all wheels make now, m2 per second */ veil = 0; /** how many drops of the full number there may be, 0 .. 1: each one stands for more water then */ room = 1; private way = [0, 0, 0, 0];
+  private a = new Float64Array(SNAP); private b = new Float64Array(SNAP); private last = NaN; private sd = [0, 0, 0, 0].map(() => ({ s: NaN, d: 0 })); private ground = surfacePoint(); private n = { x: 0, y: 0, z: 1 }; private film = 1; /** 1 = the road is wet, 0 = it has dried: no spray, but dust and smoke */ private wet = 1; private haze = 0; /** fine mist that all wheels make now, m2 per second */ veil = 0; /** seconds that the longest living parcel of mist may last: the clouds of a gravel road stand for longer */ stay = PUFF_LIFE; /** how many drops of the full number there may be, 0 .. 1: each one stands for more water then */ room = 1; private way = [0, 0, 0, 0];
 
   reset() { this.last = NaN; for (const q of this.sd) q.s = NaN; }
 
@@ -50,7 +50,7 @@ export class Emitter {
     this.dropJobs = this.puffJobs = this.drops = this.puffs = 0; this.fresh0 = this.fresh1 = this.moment; const c = i.state; if (!c) return; const t = this.now = c.t; this.fresh = false;
     if (!(t >= this.last && t - this.last < .4)) { this.fresh = true; for (const q of this.sd) q.s = NaN; this.look(i, this.a); this.last = t; this.dry(t); return; }
     if (t === this.last) return; this.look(i, this.b); const a = this.a, b = this.b, span = t - this.last; if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 25) { this.fresh = true; a.set(b); this.last = t; this.dry(t); return; }
-    this.wet = i.wet ?? 1; this.film = this.wet * (.55 + .45 * clamp(i.rain * 1.6)); const k1 = Math.floor(t / TICK), k0 = Math.floor(this.last / TICK);
+    this.wet = i.wet ?? 1; this.stay = Track.last?.meta.gravel && this.wet < .5 ? CLOUD_LIFE : PUFF_LIFE; this.film = this.wet * (.55 + .45 * clamp(i.rain * 1.6)); const k1 = Math.floor(t / TICK), k0 = Math.floor(this.last / TICK);
     for (let k = k0 + 1; k <= k1; k++) { const e = (k * TICK - this.last) / span, e0 = e - TICK / span; for (let w = 0; w < 4; w++) { if (k > k1 - 24) this.wheel(k, w, Math.max(e0, 0), e, a, b); if (!(k & 1)) this.slot((k / 2 % MOMENTS) * 4 + w, w, k * TICK, e, a, b); } if (!(k & 1)) this.moment = k / 2; if (k > k1 - 24) this.car(k, i, Math.max(e0, 0), e, a, b); this.veil += (this.haze - this.veil) * TICK / .22; this.haze = 0; }
     this.fresh1 = this.moment; for (let w = 0; w < 4; w++) this.slot(MOMENTS * 4 + w, w, t, 1, a, b); this.sheets(t); this.last = t; this.a = b; this.b = a;
   }
@@ -90,10 +90,10 @@ export class Emitter {
     const fine = 3.9 * q * (rear ? 1.25 : .75) * (1 + 2.2 * clamp(h / .025, 0, 1.3)) * wet; this.haze += fine * AMOUNT.veil; put(KIND.mist, fine * AMOUNT.mist, 1300 * Math.min(q * 1.3, 1) * (1 + .5 * Math.min(deep, 1)));
     // a wheel that slides ploughs the water sideways, rubs steam out of the road and throws the tread back
     const across = clamp((slipQ - 1.2) / 9), rub = clamp((slide - 1.5) / 13, 0, 1.3); if (across > 0) put(KIND.plough, 1.5 * across * wet * AMOUNT.plough, 5200 * across * wet, { water: Math.min(slipQ, 16) });
-    if (rub > 0 && soft < .8) { const sx = g(3) * v - g(13) * U, sy = g(4) * v - g(14) * U, l = Math.hypot(sx, sy) || 1; put(KIND.steam, 2.6 * rub * (1 - soft) * AMOUNT.steam * (.35 + .65 * this.wet), 420 * Math.min(rub, 1), { fx: sx / l, fy: sy / l, spin: .30 * Math.min(l, 18), hx: g(3), hy: g(4), v: v * .38 }); }
+    const gravel = Track.last?.meta.gravel === true; if (rub > 0 && soft < .8 && !gravel) { const sx = g(3) * v - g(13) * U, sy = g(4) * v - g(14) * U, l = Math.hypot(sx, sy) || 1; put(KIND.steam, 2.6 * rub * (1 - soft) * AMOUNT.steam * (.35 + .65 * this.wet), 420 * Math.min(rub, 1), { fx: sx / l, fy: sy / l, spin: .30 * Math.min(l, 18), hx: g(3), hy: g(4), v: v * .38 }); }
     // dirt that sticks to the tread, much more of it beside the road and when the wheel spins or slides
-    const src = clamp(dirt + soft * 1.2) + .05 * wet; put(KIND.mud, .01, 900 * src * Math.min(1.4, .25 + speed / 26 + slide / 9) * (.55 + .9 * hash(k >> 4, w) / 4294967296)); const dust = (1 - this.wet) * clamp(dirt * .9 + soft * .8 - .06) * clamp((speed - 3) / 22, 0, 1.3) * (1 + 1.2 * clamp(slide / 8)); if (dust > .01) put(KIND.dust, 3.4 * dust * (rear ? 1.2 : .8) * AMOUNT.dust, 260 * Math.min(dust * 1.5, 1), { spin: -.10 * speed, hx: g(3), hy: g(4), v: v * .30 });
-    if (soft > .25) put(KIND.leaf, .01, 26 * soft * Math.min(1, speed / 14));
+    const src = clamp(dirt + soft * 1.2) + .05 * wet; put(KIND.mud, .01, 900 * src * Math.min(1.4, .25 + speed / 26 + slide / 9) * (.55 + .9 * hash(k >> 4, w) / 4294967296)); const dust = (1 - this.wet) * clamp(dirt * .9 + soft * .8 - .06) * clamp((speed - 3) / 22, 0, 1.3) * (1 + 1.2 * clamp(slide / 8)); if (dust > .01) { if (gravel && soft < .5) put(KIND.cloud, 130 * dust * (rear ? 1.3 : .7) * AMOUNT.cloud, 300 * Math.min(dust * 1.2, 1), { spin: -.06 * speed, hx: g(3), hy: g(4), v: v * .42 }); else put(KIND.dust, 3.4 * dust * (rear ? 1.2 : .8) * AMOUNT.dust, 260 * Math.min(dust * 1.5, 1), { spin: -.10 * speed, hx: g(3), hy: g(4), v: v * .30 }); }
+    if (soft > .25) put(KIND.leaf, .01, (gravel ? 8 : 26) * soft * Math.min(1, speed / 14));
   }
 
   private gas = 0;
@@ -102,11 +102,11 @@ export class Emitter {
     const c = i.state!, at = (n: number, e: number) => a[n] + (b[n] - a[n]) * e, v = Math.hypot(c.vx, c.vy), dx = v > .5 ? c.vx / v : 0, dy = v > .5 ? c.vy / v : 1, bx = -at(TIP + 6, e1), by = -at(TIP + 7, e1), gas = c.throttle, tip = [0, 1, 2].map(n => at(TIP + n, e0)).concat([0, 1, 2].map(n => at(TIP + n, e1)));
     const kick = Math.max(0, gas - this.gas); this.gas += (gas - this.gas) * TICK * 9; const jet = 1.6 + 5 * gas * clamp(c.rpm / 6000), aim = { p: tip, fx: bx, fy: by, spin: jet, hx: dx, hy: dy, v: v * .85 };
     this.job(KIND.haze, k, 4, (.10 + .20 * gas) * TICK * AMOUNT.haze, (46 + 90 * gas) * TICK, e0, e1, a, b, aim); if (kick > .25 && c.rpm > 1500) this.job(KIND.soot, k, 4, 1.1 * kick * TICK * AMOUNT.soot, 150 * kick * TICK, e0, e1, a, b, aim);
-    if (v > 9) { const tail = [3, 4, 5].map(n => at(TIP + n, e0)).concat([3, 4, 5].map(n => at(TIP + n, e1))); this.job(KIND.leaf, k, 4, .01 * TICK, 11 * clamp((v - 9) / 14) * TICK, e0, e1, a, b, { p: tail, fx: dx, fy: dy, v }); }
+    if (v > 9) { const tail = [3, 4, 5].map(n => at(TIP + n, e0)).concat([3, 4, 5].map(n => at(TIP + n, e1))); this.job(KIND.leaf, k, 4, .01 * TICK, (Track.last?.meta.gravel ? 1.5 : 11) * clamp((v - 9) / 14) * TICK, e0, e1, a, b, { p: tail, fx: dx, fy: dy, v }); }
   }
 
   private job(kind: number, k: number, w: number, area: number, want: number, e0: number, e1: number, a: Float64Array, b: Float64Array, aim?: Aim) {
-    const wheel = w < 4, mist = kind >= 10, seed = hash(k * 4 + w, kind), n = Math.floor(want * this.room + seed / 4294967296); if (n < 1 || (mist ? this.puffJobs >= PUFF_JOBS : this.dropJobs >= DROP_JOBS)) return;
+    const wheel = w < 4, mist = kind >= 10, seed = hash(k * 4 + w, kind), n = area > 0 ? Math.floor(want * this.room + seed / 4294967296) : 0; if (n < 1 || (mist ? this.puffJobs >= PUFF_JOBS : this.dropJobs >= DROP_JOBS)) return;
     const f = this.f, o = (mist ? DROP_JOBS + this.puffJobs++ : this.dropJobs++) * JOB, at = (wheel ? w : 0) * W, g = (n: number, e: number) => a[at + n] + (b[at + n] - a[at + n]) * e;
     f[o] = g(0, e0); f[o + 1] = g(1, e0); f[o + 2] = g(2, e0); f[o + 3] = (k - 1) * TICK; f[o + 4] = g(0, e1); f[o + 5] = g(1, e1); f[o + 6] = g(2, e1); f[o + 7] = k * TICK;
     const fx = g(3, e1), fy = g(4, e1), l = 1 / (Math.hypot(fx, fy) || 1); f[o + 8] = fx * l; f[o + 9] = fy * l; f[o + 10] = g(5, e1); f[o + 11] = w & 1 ? 1 : -1; f[o + 12] = g(11, e1); f[o + 13] = g(12, e1); f[o + 14] = g(7, e1); f[o + 15] = area / Math.max(want * this.room, .25);
