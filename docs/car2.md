@@ -15,6 +15,7 @@ It needs Blender 5, numpy, scipy, Pillow with AVIF and node, takes about ten min
 | `paint.py` | colours, roughness, metal; black becomes graphite, dirt from the road on top |
 | `mesh.py` | `exterior.pack` with a light version for the distance, `hurt.pack` for the damage |
 | `driver.py` | suit and helmet in blue |
+| `plain.py` | one flat blue instead of the stripes, names and numbers of the model; badge painted over, letters off the brake covers. Only the dirt of the road stays. It works on the finished picture: another colour needs `shape.py`, `unpack.mjs` and this step, half a minute without Blender, and takes `r,g,b` as its last argument |
 
 * **Two rooms**: from the seat the driver looks out of the cabin of the first car, over the bonnet of this one. Seen from outside the car has its own seats, cage and dashboard, and the driver sits in them a little lower (`ownCabin` in the meta of `exterior.pack`, read by `src/render/car.ts` and `cabin.ts`). So the shape is free. A bonnet that is higher than that of the first car would be seen from below, with the engine under it: `ownCabin.sink` says by how many metres the bodywork goes down while the driver looks over it (.135 here; `Car.lower`). The camera on the bonnet stands higher by the same amount (`FrameBuilder.raise`). To try another value without building the car again: `node pipeline/lib/meta.mjs public/assets/car2/exterior.pack ownCabin.sink=.14`.
 * **Bodywork seen from the seat** has `hero: 1`: bonnet, mirrors and what lies ahead of the windscreen. The rest would stand inside the cabin.

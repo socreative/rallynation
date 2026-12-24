@@ -6,7 +6,7 @@ All brands, names, number plates and places are invented; if one of them exists,
 ## Second car: Swiss_Fox
 
 The body of the second car (`public/assets/car2`) is [Ozutsu Ronin Rallyecar](https://sketchfab.com/3d-models/ozutsu-ronin-rallyecar-582cbda0558d47c19695d0bfeafb96dd) by [Swiss_Fox](https://sketchfab.com/Swiss_Fox) on Sketchfab, licence [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Thank you!
-Changed for this game: scaled to other wheels, new texture layout, light maps, darker colours made lighter, dirt, mud flaps, fewer triangles in the wheels and in the distance, parts that can break. How: [docs/car2.md](docs/car2.md).
+Changed for this game: scaled to other wheels, new texture layout, light maps, one plain colour instead of its livery, dirt, mud flaps, fewer triangles in the wheels and in the distance, parts that can break. How: [docs/car2.md](docs/car2.md).
 
 ## Third car: TheTallOne
 
