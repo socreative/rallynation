@@ -14,6 +14,7 @@ import { Game } from '../game/game';
 import { UI, chosen, loadSettings, saveSettings } from '../ui';
 import { Track } from '../world/track';
 import { SETS } from '../render/car';
+import { Career } from './career';
 import { Absent, Changes } from './changes';
 import { missing, needs, ownFiles, type Choice } from './choice';
 import { Files } from './files';
@@ -38,12 +39,12 @@ const SETTLE = 24;
 
 export class App {
   /** the car and the stage that are loaded; what the player has chosen may be on its way (changes.ts) */ spec: CarSpec; stage: StageSpec; settings: Settings; readonly pace = new Pace(); readonly sound = new Sound(); ui: UI | null = null; gpu!: Gpu; scene!: Scene; /** the road as the film has it: for everything that is drawn. The game may have it the other way round (game.track) */ track!: Track; stats!: Stats; game: Game | null = null; film: FilmMoment | null = null; times: Record<string, number> = {}; readonly files = new Files('assets/');
-  readonly changes: Changes; private robot: Robot | null = null; private raf = 0; private last = 0; private lastDraw = 0; private time = 0; private since = 0; private pictures = 0; private settle = SETTLE; private dead = false; private faults = 0; private phase: Phase | '' = ''; private idleMouse = 0; private wake: WakeLockSentinel | null = null; private outside = mat4.create(); /** the look of the damaged car has arrived */ private damaged: Promise<void> = Promise.resolve();
+  readonly changes: Changes; /** the championship, see career.ts */ readonly career: Career; private robot: Robot | null = null; private raf = 0; private last = 0; private lastDraw = 0; private time = 0; private since = 0; private pictures = 0; private settle = SETTLE; private dead = false; private faults = 0; private phase: Phase | '' = ''; private idleMouse = 0; private wake: WakeLockSentinel | null = null; private outside = mat4.create(); /** the look of the damaged car has arrived */ private damaged: Promise<void> = Promise.resolve();
 
   constructor(readonly canvas: HTMLCanvasElement, readonly p: Params) {
-    this.stage = STAGES[p.film !== null ? 'trollvei' : p.stage ?? (p.ui && !p.test ? loadStageId() : 'trollvei')]; this.spec = CARS[p.film !== null ? 'varg' : p.drive ?? (p.ui && !p.test ? loadCarId() : 'varg')]; this.changes = new Changes(this); this.settings = p.ui && !p.test ? loadSettings() : { ...DEFAULT_SETTINGS }; if (p.quality) this.settings.quality = p.quality; if (p.grain !== null) this.settings.grain = p.grain;
+    this.stage = STAGES[p.film !== null ? 'trollvei' : p.stage ?? (p.ui && !p.test ? loadStageId() : 'trollvei')]; this.spec = CARS[p.film !== null ? 'varg' : p.drive ?? (p.ui && !p.test ? loadCarId() : 'varg')]; this.changes = new Changes(this); this.career = new Career(this); this.settings = p.ui && !p.test ? loadSettings() : { ...DEFAULT_SETTINGS }; if (p.quality) this.settings.quality = p.quality; if (p.grain !== null) this.settings.grain = p.grain;
     canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none;outline:none';
-    if (p.ui) this.ui = new UI(document.body, this.settings, { start: () => void this.changes.start(() => this.go(() => this.game?.start())), restart: () => this.go(() => this.game?.restart()), resume: () => this.go(() => this.game?.resume()), menu: () => this.game?.toMenu(), replay: () => this.game?.replay(), settings: s => this.use(s), fullscreen: () => this.fullscreen(), car: id => this.changes.car(id), stage: id => this.changes.stage(id) }, { test: p.test || undefined, car: this.spec, stage: this.stage });
+    if (p.ui) this.ui = new UI(document.body, this.settings, { start: () => this.drive(() => this.game?.start()), restart: () => this.go(() => this.game?.restart()), resume: () => this.go(() => this.game?.resume()), menu: () => this.game?.toMenu(), replay: () => this.game?.replay(), settings: s => this.use(s), fullscreen: () => this.fullscreen(), car: id => this.changes.car(id), stage: id => this.changes.stage(id), career: this.career }, { test: p.test || undefined, car: this.spec, stage: this.stage });
   }
 
   // ---------------------------------------------------------------- start
@@ -70,8 +71,8 @@ export class App {
   private view(c: Choice) { return new View(this.files, ownFiles(c)); }
   private hear() { this.sound.road(this.stage.back ? this.track.length : 0, ROADS[this.stage.road].moor); }
   /** A new game with the car and the road that are loaded. */
-  private deal() {
-    const old = this.game, p = this.p, G = this.game = new Game(this.track.on(this.stage), null, this.settings, this.spec, old?.input); G.counts = !p.test; G.look = p.look; if (old) { G.camera = old.camera; G.menuCamera = old.menuCamera; } else if (p.cam) G.camera = G.menuCamera = p.cam; this.shown = this.seen(G); if (old) this.scene.restart(this.shown);
+  deal() {
+    const old = this.game, p = this.p, rally = this.career.setup, G = this.game = new Game(this.track.on(this.stage), null, this.settings, rally?.spec ?? this.spec, old?.input); G.counts = !p.test; G.look = rally?.look ?? p.look; rally?.run(G); if (old) { G.camera = old.camera; G.menuCamera = old.menuCamera; } else if (p.cam) G.camera = G.menuCamera = p.cam; this.shown = this.seen(G); if (old) this.scene.restart(this.shown);
   }
 
   // ---------------------------------------------------------------- another car, another road (changes.ts says when)
@@ -189,8 +190,10 @@ export class App {
   private ready() { this.damaged.then(() => this.scene.done()).then(nextFrame).then(() => { window.__ready = true; }); }
 
   // ---------------------------------------------------------------- changes
+  /** Loads what the choice needs, then to the start line. */
+  drive(f: () => void) { void this.changes.start(() => this.go(f)); }
   private go(f: () => void) { f(); this.canvas.focus?.(); this.sound.unlock(); this.keepAwake(); }
-  private enter(ph: Phase) { const old = this.phase; this.phase = ph; if (ph === 'pause') this.settle = 0; if (old === 'pause') { this.pace.fresh(); this.lastDraw = 0; } else if (ph === 'countdown' || ph === 'replay' || ph === 'menu') this.scene.restart(this.shown); this.keepAwake(); }
+  private enter(ph: Phase) { const old = this.phase; this.phase = ph; this.career.phase(ph); if (ph === 'pause') this.settle = 0; if (old === 'pause') { this.pace.fresh(); this.lastDraw = 0; } else if (ph === 'countdown' || ph === 'replay' || ph === 'menu') this.scene.restart(this.shown); this.keepAwake(); }
   /** New settings, also while driving. */
   use(s: Settings) { this.settings = { ...s }; if (this.p.grain !== null) this.settings.grain = this.p.grain; this.preset(); this.game?.setSettings(this.settings); this.sound.settings(this.settings); this.settle = SETTLE; }
   private toggleHud() { const s = { ...this.settings, hud: !this.settings.hud }; this.settings = s; this.ui?.setSettings(s); saveSettings(s); this.game?.setSettings(s); }

@@ -17,11 +17,11 @@ const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export class Hud {
   readonly el = h('div', 'hud');
-  units: Units = 'km/h';
+  units: Units = 'km/h'; /** in a rally the time below the clock is that of the driver in front */ set rally(on: boolean) { this.goal.set(on ? 'To beat ' : 'Best '); }
   /** the player holds a gamepad: the texts name its buttons */
   pad = false;
   // time
-  private time = new Counter('9:59.9'); private pen = new Txt(); private penOn: Flag; private bestLine = h('div', 'best'); private best = new Txt(); private noBest = new Flag(this.bestLine, 'none'); private split = h('div', 'split'); private sName = new Txt(); private sTime = new Txt(); private sDelta = new Txt(); private sOn = new Flag(this.split, 'on'); private sFast = new Flag(this.split, 'fast'); private seen = 0; private lineEnd = -1; private before = 0; private fined = 0;
+  private time = new Counter('9:59.9'); private pen = new Txt(); private penOn: Flag; private bestLine = h('div', 'best'); private goal = new Txt(); private best = new Txt(); private noBest = new Flag(this.bestLine, 'none'); private split = h('div', 'split'); private sName = new Txt(); private sTime = new Txt(); private sDelta = new Txt(); private sOn = new Flag(this.split, 'on'); private sFast = new Flag(this.split, 'fast'); private seen = 0; private lineEnd = -1; private before = 0; private fined = 0;
   // speed, gear, revs
   private speed = new Digits(3); private unit = new Txt(); private gear = new Txt(); private segs: HTMLElement[] = []; private lit = 0; private shift: Flag;
   // corner
@@ -34,7 +34,7 @@ export class Hud {
 
   constructor() {
     const txt = (cls: string, t: Txt) => { const e = h('span', cls); e.append(t.node); return e; };
-    const pen = txt('penalty', this.pen); this.penOn = new Flag(pen, 'on'); this.bestLine.append('Best ', this.best.node); this.split.append(txt('name', this.sName), txt('t', this.sTime), txt('d', this.sDelta));
+    const pen = txt('penalty', this.pen); this.penOn = new Flag(pen, 'on'); this.bestLine.append(this.goal.node, this.best.node); this.rally = false; this.split.append(txt('name', this.sName), txt('t', this.sTime), txt('d', this.sDelta));
     const gear = txt('gear', this.gear), rev = h('div', 'rev'); this.shift = new Flag(gear, 'now');
     for (let i = 0; i < 20; i++) { const s = h('i', i < DARK ? '' : i < DARK + 5 ? 'g' : i > DARK + 7 ? 'r' : 'a'); this.segs.push(s); rev.append(s); }
     this.note.append(this.arrow, txt('grade', this.nGrade), h('div', 'words', txt('text', this.nText), txt('next', this.nNext)), h('div', 'ahead', h('span', 'track', this.bar), txt('dist', this.nDist)));

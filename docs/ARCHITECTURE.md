@@ -24,6 +24,7 @@ Stack: TypeScript + WebGPU (WGSL), no engine, no framework. Vite for development
 | `src/world` | stage data at runtime (`track.ts`), scatter | stage / game |
 | `src/physics` | car physics, engine, gearbox | physics |
 | `src/game` | session, timer, ghost, cameras, input | physics |
+| `src/career` | the championship: calendar, rivals, wear, saved season | career |
 | `src/audio` | engine, tyres, wind, rain, wiper | audio |
 | `src/rain` | water on the windscreen, wiper, rain in the air, spray | rain |
 | `src/ui` | menu, HUD, loading screen, settings (DOM + CSS) | ui |

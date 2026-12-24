@@ -3,6 +3,7 @@ import { displace, deepest } from './field.ts';
 import { centreOf, HOLDS, INFO, infoOf, SITS_ON } from './parts.ts';
 import { COUNT, FIRST_LAMP, FIRST_PANE, ID, newTouch, type Burst, type DamageState, type Dent, type Fate, type Launch, type Made, type Mover, type Star, type Touch } from './types.ts';
 import type { CarEvent } from '../types.ts';
+import type { Kept } from '../career/wear.ts';
 
 /** Speed that a contact takes away in one step without hurting anything: the car leans on something or lies there. */
 const REST = .035;
@@ -36,6 +37,9 @@ const EDGES = [...[-1, 1].flatMap(e => [[e * .86, -.36, .90, 0, 1.36], [e * .60,
 const never = (seed: number): Fate => ({ loose: Infinity, gone: Infinity, side: 0, force: 0, x: 0, y: 0, z: 0, seed, off: null });
 const MADE: Record<string, Made> = { tree: 'wood', stump: 'wood', log: 'wood', stack: 'wood', pole: 'wood', post: 'wood', fence: 'wood', board: 'wood', boulder: 'stone', culvert: 'stone', sign: 'metal' };
 
+/** What is written down of a dent. */
+const DENT = ['x', 'y', 'z', 'depth', 'nx', 'ny', 'nz', 'r', 'ux', 'uy', 'uz', 'top', 'sx', 'sy', 'sz', 'scratch'] as const;
+
 export class Damage implements DamageState {
   version = 1; readonly dents: Dent[] = []; readonly stars: Star[] = []; readonly bursts: Burst[] = []; readonly fate: Fate[] = []; steam = Infinity; leak = 0;
   readonly bent = [0, 1, 2, 3].map(() => ({ t: Infinity, camber: 0, toe: 0, back: 0 }));
@@ -45,14 +49,24 @@ export class Damage implements DamageState {
   onEvent: ((e: CarEvent) => void) | null = null;
   private solids: ArrayLike<{ type: string; kind: string }>; private ground: (s: number, d: number) => number;
   private open = new Map<number, Open>(); private blow: Blow | null = null; private jerk: Jerk | null = null; private leans: Lean[] = []; /** what every part has to bear in this blow, and the squares of that in all blows that are over; wheels behind them */ private load = new Float64Array(COUNT + 4); private borne = new Float64Array(COUNT + 4);
-  private held = new Float64Array(COUNT); /** when a part will leave the car, the first of these times, and the blow that does it (null = it falls off by itself) */ private due = new Float64Array(COUNT); private next = Infinity; private by: (Blow | null)[] = []; private wx = 0; private wy = 0; private wz = 0; private dragAt = 0; private tick = 0; private tmp = [0, 0, 0]; private hurt = false;
+  private held = new Float64Array(COUNT); /** when a part will leave the car, the first of these times, and the blow that does it (null = it falls off by itself) */ private due = new Float64Array(COUNT); private next = Infinity; private by: (Blow | null)[] = []; private wx = 0; private wy = 0; private wz = 0; private dragAt = 0; private tick = 0; private tmp = [0, 0, 0]; private hurt = false; /** how far the nose was pushed in when the mechanics closed the radiator, m */ private sunk = 0;
 
   /** solids and height of the ground: those of the track */
   constructor(track: { solids: ArrayLike<{ type: string; kind: string }>; height(s: number, d: number): number }) { this.solids = track.solids; this.ground = (s, d) => track.height(s, d); this.clear(); }
-  /** The car is new again. */
-  clear() {
+  /** The car is new again, or as the mechanics have left it (career/wear.ts): that damage is a minute old when the clock of the stage begins. */
+  clear(kept: Kept | null = null) {
     this.dents.length = this.stars.length = this.bursts.length = this.fate.length = this.jerks.length = this.leans.length = 0; for (let i = 0; i < COUNT; i++) this.fate.push(never(hash(i, 3))); this.steam = Infinity; this.leak = 0; for (const b of this.bent) { b.t = Infinity; b.camber = b.toe = b.back = 0; }
-    this.open.clear(); this.blow = this.jerk = null; this.load.fill(0); this.borne.fill(0); this.held.fill(0); this.due.fill(this.next = Infinity); this.by.length = 0; this.dragAt = 0; this.hurt = false; this.version++;
+    this.open.clear(); this.blow = this.jerk = null; this.load.fill(0); this.borne.fill(0); this.held.fill(0); this.due.fill(this.next = Infinity); this.by.length = 0; this.dragAt = 0; this.hurt = false; this.sunk = 0; if (kept) this.restore(kept); this.version++;
+  }
+  /** What stays on the car after the stage. A pane that is only held by its cracks does not come along. */
+  keep(): Kept | null {
+    if (!this.hurt) return null; const o = (x: number) => Math.round(x * 1000) / 1000, parts: number[][] = []; this.fate.forEach((f, i) => { if (i && f.loose < Infinity || f.gone < Infinity) parts.push([i, f.gone < Infinity || i >= FIRST_PANE ? 2 : 1, f.side, f.force, f.x, f.y, f.z, Math.min(.9, this.held[i])].map(o)); });
+    return { dents: this.dents.map(D => DENT.map(k => o(D[k]))), stars: this.stars.map(s => [s.x, s.y, s.z, s.force, s.seed].map(o)), parts, bent: this.bent.some(b => b.t < Infinity) ? this.bent.map(b => [b.camber, b.toe, b.back].map(o)) : [], leak: o(this.leak) };
+  }
+  private restore(k: Kept) {
+    const t = -60; for (const d of k.dents) this.dents.push({ t0: t, t1: t + .1, ...Object.fromEntries(DENT.map((n, i) => [n, d[i]])) } as unknown as Dent); for (const [x, y, z, force, seed] of k.stars) this.stars.push({ t, x, y, z, force, seed });
+    for (const [i, how, side, force, x, y, z, held] of k.parts) { const f = this.fate[i]; f.loose = t; if (how === 2) f.gone = t; Object.assign(f, { side, force, x, y, z }); this.held[i] = held; }
+    k.bent.forEach(([camber, toe, back], i) => { if (camber || toe || back) Object.assign(this.bent[i], { t, camber, toe, back }); }); if (k.leak) { this.steam = t; this.leak = k.leak; } this.sunk = -displace(this.dents, 9, [0, 1.84, .5], this.tmp)[1]; this.hurt = true;
   }
   /** Is anything broken at all? */
   get any() { return this.hurt; }
@@ -87,7 +101,7 @@ export class Damage implements DamageState {
     // the axis of the obstacle, at right angles to the push; the ground has none
     let ux = q.ux, uy = q.uy, uz = q.uz; if (ground) { ux = 0; uy = Math.abs(ny) < .8 ? 1 : 0; uz = 1 - uy; } const k = ux * nx + uy * ny + uz * nz; ux -= nx * k; uy -= ny * k; uz -= nz * k; const m = 1 / Math.max(Math.hypot(ux, uy, uz), 1e-6); D.ux = ux * m; D.uy = uy * m; D.uz = uz * m; D.top = ground ? -1 : clamp(q.top - p.z, .02, 9); if (!ground && Math.abs(ny) > .8 && D.depth > .25) this.draw(p, D);
     this.hurt = true; this.version++;
-    if (this.steam === Infinity || this.leak < 1) { const e = displace(this.dents, t + 9, [0, 1.84, .5], this.tmp), in_ = -e[1]; if (in_ > .13) { if (this.steam === Infinity) this.steam = t; this.leak = Math.max(this.leak, clamp((in_ - .08) / .2, .25, 1)); } }
+    if (this.steam === Infinity || this.leak < 1) { const e = displace(this.dents, t + 9, [0, 1.84, .5], this.tmp), in_ = -e[1]; if (in_ > .13 && in_ > this.sunk + .02) { if (this.steam === Infinity) this.steam = t; this.leak = Math.max(this.leak, clamp((in_ - .08) / .2, .25, 1)); } }
   }
 
   /** The physics stops the car where its body stood when it was new. In the picture it goes on until the bent metal touches the obstacle, see `lean`. */

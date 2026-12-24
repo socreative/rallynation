@@ -6,7 +6,7 @@
 
 ```ts
 import { UI, DashDisplay, loadSettings } from './ui';
-const ui = new UI(document.body, loadSettings(), { start, restart, resume, menu, replay, settings, fullscreen }, { test });   // test: nobody plays, see below
+const ui = new UI(document.body, loadSettings(), { start, restart, resume, menu, replay, settings, fullscreen, career }, { test });   // test: nobody plays, see below
 ui.board = () => fingerprint(track);           // which table of the world belongs to this physics, asked for when it is needed
 ui.setTrack(x, y, z, length);                  // centre line of the stage in metres, any number of samples: all maps are drawn from it
 ui.loading(.4, 'Forest', '48 of 190 MB');      // the third argument is optional
@@ -32,6 +32,20 @@ if (dash.draw(car, hud)) upload(dash.canvas);
 * *Stage* opens the countries (`PLACES` in `src/stages.ts`), a country its stages with length and best time. The line below the title says something about the one that is chosen: `List.moved` in `widgets.ts` tells the page when that changes.
 * The page opens on the country and the stage of now. A new stage needs a row in `STAGES`, nothing here.
 
+## The championship
+
+`career.ts` has the pages, [career.md](career.md) the rules. The pages ask a `Desk` for everything that happens (`src/app/career.ts` in the game, a pretended one in `test/ui.ts`) and read the season with the functions of `src/career/state.ts`. Without `career` among the events there is no such entry in the menu.
+
+| `data-page` | Page |
+| --- | --- |
+| `newseason` | car, level, calendar, rules |
+| `rally` | the season as it stands: next step on the left, timetable and standings on paper. Also the end of a rally, the end of the season and the question before giving up |
+| `service` | five groups with a bar (wear now, wear afterwards), time and penalty |
+| `standings` | results stage by stage, the rally, the championship: tabs like the best times |
+
+* *Career* is the first entry of the menu. The cursor starts on it when a season runs, otherwise on *Start stage*.
+* In a rally the time card has the place on the stage and in the rally and goes on instead of driving again; the pause says how many restarts are left and asks for them. The instruments compare with the time to beat, not with the own best time.
+
 ## The first start, and phones
 
 * The first "Start stage" opens the entry form: a name for the time card (2 to 16 Latin letters or figures, an empty field takes "Driver 4821"). It is never shown again; the name can be changed under *Driver*.
@@ -47,6 +61,7 @@ if (dash.draw(car, hud)) upload(dash.canvas);
 | `ui.ts` | class `UI`: pages, keyboard, gamepad, scale |
 | `entry.ts`, `letters.ts`, `driver.ts`, `author.ts` | entry form, the name field, what is stored about the driver, who made it |
 | `times.ts` | best times: the world and this computer |
+| `career.ts` | the pages of the championship |
 | `handheld.ts`, `handheld.css`, `device.ts` | the page for phones and tablets, and who gets it |
 | `nogpu.ts` | the page for browsers without WebGPU |
 | `pages.ts`, `widgets.ts` | the pages; lists, rows of settings, key caps |
@@ -96,4 +111,5 @@ python src/ui/build/still.py FRAME.png public/assets/ui/still.avif 50           
 
 * `test/ui.html?screen=menu` shows every page with invented data, without the game; the parameters are listed in the file. `&bg=` puts any picture behind it. It keeps its data in the session storage, away from the best times of the game.
 * `node test/ui_keys.ts [folder for pictures]` goes through all pages with the keyboard only, then with a pretended gamepad and with the mouse, and checks 96 steps, entry form and best times among them. Both need the dev server.
+* `node test/career_keys.ts [folder for pictures]`: the same for the championship, half a minute. `test/ui.html?career=3` is a season in which three stages are over, `&hurt=1` adds a worn car, `&level=`, `&share=` (own times as a part of the computer's) and `&news=` change more; `?career=` has no season yet.
 * `node test/scores.test.ts`: the leaderboard, without a browser.

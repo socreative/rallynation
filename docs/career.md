@@ -1,0 +1,69 @@
+# Championship
+
+`src/career/`: the rules, without DOM, tested in Node. `src/ui/career.ts`: the pages. `src/app/career.ts`: brings the car and the road of the season and writes every step down.
+
+| File | Content |
+| --- | --- |
+| `season.ts` | the calendar: stages of every rally, the kind of day, where the service is; points, number of restarts |
+| `rivals.ts` | the nine other drivers, the three levels, their times |
+| `pace.ts` | made by `tools/rivals.mjs`, do not edit: times of the computer on every stage, in both cars, at nine paces |
+| `wear.ts` | damage becomes wear, wear becomes other numbers of the car; the service |
+| `state.ts` | the season as it stands, the steps from one stage to the next, the tables, the browser's store |
+
+## Rules
+
+* Four rallies of 4 to 6 stages. Points 25-17-15-12-10-8-6-4-2-1, and 5-4-3-2-1 for the last stage, the Power Stage. With equal points more wins count, then more second places. With equal times in a rally, whoever was faster on the first stage that differs stands in front.
+* Three restarts per rally. Starting again or leaving while the clock runs costs one, and so does closing the page (the season is saved with `running` as soon as the clock starts). Before the clock starts nothing is lost. Without a restart the stage counts as given up: slowest time of the others + 30 s, which is also the slowest time that anybody can get by driving.
+* A stage that is finished is finished, there is no second try from the time card. The key that starts again opens the pause instead.
+* No crash ends a rally. The penalty for being put back on the road is the usual one.
+* The car is new at the start of every rally.
+
+## Times of the others
+
+Nobody drives them while the stage runs. The computer has driven every stage beforehand at paces from 0.45 to 1.25 (180 runs), and a time between two of these belongs to a pace between them, with its splits. So every time in the table could be driven.
+
+A time is: usual time of the computer × share of the level × the driver (place in the field, form of the year, of the weekend and of the stage, what suits them: storm, fog, evening, open land), and in one stage of 25 a mistake of 3 to 14 s, seldom a minute. Everything accidental comes from `seed`, the number that a season begins with. The times are written down when the player has finished the stage, so later versions of the game do not change a season that is running.
+
+| Level | Best of the others | Slowest | Wins Trollvei in about |
+| --- | --- | --- | --- |
+| Clubman | 1.13 | 1.42 | 1:04 |
+| National | 1.02 | 1.20 | 0:58 |
+| World | 0.945 | 1.06 | 0:53 |
+
+These shares were chosen with the simulated drivers of `test/physics.drivers.ts`: a good one at the keyboard needs about 1.0 on every road, a careful one 1.2.
+
+**When the physics of a car or a road changes:** `node tools/rivals.mjs` (30 s) measures again, `node tools/rivals.mjs check` says whether that is needed.
+
+## Wear
+
+In single stages damage never changes how the car drives, and that stays so. In a rally the damage at the finish becomes wear of five groups (0 = new, 1 = worn out), and the next stage is driven with other numbers: a changed copy of `CarParams`.
+
+| Group | Comes from | Does |
+| --- | --- | --- |
+| Engine | a leaking radiator, hard blows | up to 55 % less torque |
+| Suspension | bent wheels, hard blows, kilometres | up to 12 % less grip, half of the damping |
+| Steering | bent front wheels, blows | smaller lock, slower answer |
+| Brakes | kilometres, bent wheels | way from 100 km/h: 43 m new, 56 m at half, 68 m at 80 % |
+| Bodywork | dents, lost panels, glass, lamps | more drag, less downforce, less light |
+
+* Wear below 0.12 does nothing: a rally without contact is driven in a healthy car. Such a car has the very same `CarParams` object, so its fingerprint is the usual one and its times count for the best times and the table of the world. Times in a worn car go into no list (`Game.lists`).
+* The computer and the simulated drivers brake early and lose next to nothing with weak brakes. That is why the test looks at the stopping distance.
+* Service: 30 minutes for all groups together, every minute more costs 10 s of the rally. Every group can be left, patched up (60 % of the wear gone in less than half of the time) or made new. The page opens with the best use of the 30 minutes; `suggested()` tries all 243 ways.
+* What can be seen stays on the car as well: `Damage.keep()` writes dents, panes, lamps and hanging parts down, `Damage.clear(kept)` puts them on the car, a minute old when the stage begins. Patching up the bodywork brings back lamps, glass and panels and leaves the metal bent.
+
+## In the running game
+
+* `Game.enter({ kept, worn, time, splits })` makes a game the stage of a rally: damage at the start, times to beat at the splits, no ghost.
+* `Career.setup` is asked by `App.deal()` whenever a game is built: worn car, kind of day, rally. While the pages of the season are open the season's car and stage are loaded with `Changes.visit()`, which does not touch the choice for single stages; `Changes.home()` brings that back.
+* Another road is loaded only when its first stage is started, behind the loading page. In the calendar a rally changes its road at most once, at a service.
+* Store: `trollvei84.career`. `parse()` refuses everything that is damaged or has another version. With `?test=1` nothing is read or written.
+
+## Another country
+
+Stages in `src/stages.ts`, their paces with `node tools/rivals.mjs`, a rally in `RALLIES`. A season that is running holds as many rallies as the calendar had when it was begun; after a change of the calendar `v` in `Season` has to go up.
+
+## Tests
+
+* `node test/career.test.ts [rules | drive]`: calendar, times, points and ties, whole seasons that are saved and loaded at every step, restarts, wear and service, damaged entries of the store; then with the road: what worn parts cost, damage that comes along, lists of best times.
+* `node tools/career.mjs [first] [later] [away]`: in Chrome, the computer drives. `first` = a new season, a page reload while the clock runs, restarts; `later` = a crash, the service, the end of the rally; `away` = the next rally on the other road and back to the main menu. Each needs one and a half to two minutes.
+* `node test/career_keys.ts`: all pages with keyboard, gamepad and mouse, on invented data (`test/ui.html?career=2`).

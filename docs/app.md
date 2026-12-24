@@ -12,6 +12,7 @@
 | `pace.ts` | how often a picture is drawn and how fine |
 | `files.ts` | downloads with real progress, lasting store of the browser |
 | `choice.ts` `changes.ts` | which files a car and a stage need; another car or stage while the page stays |
+| `career.ts` | the championship in the running game ([career.md](career.md)): car, road, weather and damage of the next stage, saves every step |
 | `gate.ts` | pictures are decoded and compressed in turn, at most 67 million pixels at a time |
 | `guard.ts` | tries every part out before it stays |
 | `film.ts` | camera, car and weather of a frame of the film |
@@ -33,6 +34,7 @@ The page stays; only what differs is loaded. `App.spec` and `App.stage` are what
 * **The same road the other way round**: at once. Only the props are read again, because the boards of the race change ends.
 * Everything happens one after another, and the last choice counts. Whoever starts while a car is still loading gets both behind the loading page.
 * A file that does not come changes nothing: the old car or stage stays, the menu says so, the next try asks for it again. When something breaks in the middle of a change, the page starts again with the choice.
+* **The championship** brings a car and a stage of its own with `visit()`. They are not stored as the player's choice, which comes back with `home()` when the pages of the season are left. When the season's car does not arrive, the stage does not start.
 * A part of the picture that belongs to a road or a car must be able to `load(loader)` a second time and give the old buffers and textures back (`Owned` in `src/core/gpu.ts`). `View` in `src/core/loader.ts` puts the files of a car and a stage in the place of those of the first ones, so the parts always ask for the same names.
 
 `node tools/change.mjs` tries all of it in a browser and counts what is left on the graphics card.
@@ -89,6 +91,7 @@ Unless it says otherwise, they need the development server (or `BASE=` address o
 * `node test/pace.test.ts` (no server, no browser): the speed control with a pretended graphics card, heavy places and other programs that take their share.
 * `node tools/drive.mjs [stage keys sizes tabs pad pages memory]`: a robot with real key events plays from the menu to the finish and back, tries wild keys, sizes of the window, other tabs, a gamepad that is pulled out, missing WebGPU, missing files, a lost driver, five restarts. Pictures in `shots/app/`, exit code 1 when a check fails. `skip=1250` shortens the stage; `slow=6 "more=&step=40"` for a computer that draws only a few pictures a second.
 * `node tools/change.mjs [lost quick early keys memory]`: other cars and stages while the page stays: lost connection, quick choices, a start while a car is loading, keys only, and whether the number of buffers and textures is the same after a round through everything.
+* `node tools/career.mjs [first later away]`: plays the championship ([career.md](career.md)).
 * `BUILD_DIR=… python tools/compare.py world 150 270`: film | game | difference with the same exposure and numbers per region.
 * `node tools/manifest.mjs dist/assets`: part of the build, see below.
 

@@ -19,6 +19,7 @@ import { h } from './dom';
 import { loadDriver, saveDriver, type Driver } from './driver';
 import { EntryForm } from './entry';
 import { clock, distance } from './format';
+import { CareerPages, careerNote, rallyCard, type Desk } from './career';
 import { Hud } from './hud';
 import { StageMap } from './map';
 import { AUTHOR } from './author';
@@ -30,7 +31,7 @@ import { saveSettings } from './settings';
 import { TimesPage, standing } from './times';
 import { List, SettingsRows, hint, type Nav } from './widgets';
 
-export interface UIEvents { start(): void; restart(): void; resume(): void; menu(): void; replay(): void; settings(s: Settings): void; fullscreen(): void; /** another car is wanted; missing = there is no choice */ car?(id: CarId): void; /** another stage is wanted; missing = there is no choice */ stage?(id: StageId): void }
+export interface UIEvents { start(): void; restart(): void; resume(): void; menu(): void; replay(): void; settings(s: Settings): void; fullscreen(): void; /** another car is wanted; missing = there is no choice */ car?(id: CarId): void; /** another stage is wanted; missing = there is no choice */ stage?(id: StageId): void; /** the championship; missing = there is none */ career?: Desk }
 /** test: nobody plays. The entry form stays away, no time is kept. Missing = the browser decides: one without a window or steered by a program belongs to a test. */
 export interface UIOptions { test?: boolean; /** table of the world, only for tests of the interface */ table?: Table; /** the car that is driven */ car?: CarSpec; /** the stage that is driven */ stage?: StageSpec }
 /** pad = the button of a gamepad, not a key */
@@ -56,9 +57,15 @@ export class UI {
 
   constructor(readonly root: HTMLElement, settings: Settings, private on: UIEvents, o: UIOptions = {}) {
     this.test = o.test ?? robot(); this.car = o.car ?? CARS.varg; this.stage = o.stage ?? STAGES.trollvei; this.load = loadPage(this.stage); this.scores = new Scores(o.table ?? server); this.s = { ...settings }; if (isHandheld()) this.el.dataset.input = 'touch'; this.el.append(this.hud.el, this.load.el, ...this.made ? [this.made] : []); this.made?.addEventListener('mousedown', e => e.preventDefault()); root.append(this.el); this.apply(); this.show('loading');
+    const desk = on.career; if (desk) this.season = new CareerPages({ desk, units: () => this.s.units, name: () => this.driver.name, car: () => this.car.id, open: p => this.open(p), close: () => this.close(), side: (name, title, list, back, extra) => this.side(name, title, list, back, extra), back: () => this.backHint(), named: go => { if (this.test || this.driver.entered) go(); else this.open(this.entryPage(true, go)); } });
     this.resize(); addEventListener('resize', this.resize); addEventListener('keydown', this.keydown, true); addEventListener('keyup', this.keyup, true); addEventListener('pointermove', this.pointer, true); addEventListener('gamepadconnected', this.plugged);
     this.tick();
   }
+  private season: CareerPages | null = null;
+  /** The stage that runs belongs to a season. */
+  private get rally() { return this.on.career?.active ? this.on.career : null; }
+  /** A worn car drives with other numbers: its times belong into no list. */
+  private get listed() { return !this.rally || this.rally.counts; }
   /** The loading page moves by itself. */
   private tick = () => { this.raf = this.isReady ? 0 : requestAnimationFrame(this.tick); this.load.tick(); };
 
@@ -111,7 +118,7 @@ export class UI {
   private enter(p: Phase, s: HudState) {
     this.phase = p; this.due = 0; this.el.dataset.phase = p; const l = this.load.el; if (l.isConnected && !l.classList.contains('gone')) { l.classList.add('gone'); setTimeout(() => l.remove(), 900); }
     this.shut();
-    if (p === 'menu') this.open(this.menuPage(s)); else if (p === 'pause') this.open(this.pausePage(s)); else if (p === 'finish' && this.known(s)) this.finish(s); else { this.show('drive'); (document.activeElement as HTMLElement | null)?.blur?.(); this.hud.touch(); if (p === 'finish') { this.due = performance.now() + STAND; this.send(s); } }
+    this.hud.rally = !!this.rally; if (p === 'menu') { this.open(this.menuPage(s)); if (this.rally) this.open(this.season!.rally()); } else if (p === 'pause') this.open(this.pausePage(s)); else if (p === 'finish' && this.known(s)) this.finish(s); else { this.show('drive'); (document.activeElement as HTMLElement | null)?.blur?.(); this.hud.touch(); if (p === 'finish') { this.due = performance.now() + STAND; this.send(s); } }
   }
   private shut() { for (const q of this.pages) q.el.remove(); this.pages = []; this.refresh = null; }
   private open(p: Page) { this.pages.at(-1)?.el.classList.add('under'); this.pages.push(p); this.el.append(p.el); this.show(p.name); this.held = this.buttons(); p.open(); }
@@ -121,15 +128,15 @@ export class UI {
 
   /** writes the names, times and notes of the menu again */ private refresh: (() => void) | null = null; private best: number | null | undefined; private work = ''; private notice = '';
   private menuPage(s: HudState): Page {
-    const list: List = new List([
+    const list: List = new List([...(this.season ? [{ label: 'Career', note: ' ', run: () => this.season!.enter() }] : []),
       { label: 'Start stage', note: ' ', run: () => { if (this.test || this.driver.entered) this.on.start(); else this.open(this.entryPage(true)); } },
       ...(this.on.stage ? [{ label: 'Stage', note: ' ', run: () => this.open(this.placePage()) }] : []),
       ...(this.on.car ? [{ label: 'Car', note: ' ', run: () => this.open(this.carPage()) }] : []),
       { label: 'Best times', note: ' ', run: () => this.open(this.timesPage()) }, { label: 'Driver', note: ' ', run: () => this.open(this.entryPage(!this.test && !this.driver.entered)) },
-      { label: 'Settings', run: () => this.open(this.settingsPage()) }, { label: 'Controls', run: () => this.open(this.plain('controls plate', controlsPage())) }, { label: 'Credits', run: () => this.open(this.plain('credits plate', creditsPage())) }, { label: 'Full screen', run: () => this.on.fullscreen() }]);
-    const line = h('p'), warn = h('p', 'warn'), page = this.side('menu', h('header', '', h('h1', '', GAME), line, warn, h('p', 'touch', 'Driving needs a keyboard or a gamepad.')), list, () => {}, [this.gpu ? slowGpuNote(this.gpu) : null], this.made ?? undefined), open = page.open;
+      { label: 'Settings', run: () => this.open(this.settingsPage()) }, { label: 'Controls', run: () => this.open(this.plain('controls plate', controlsPage())) }, { label: 'Credits', run: () => this.open(this.plain('credits plate', creditsPage())) }, { label: 'Full screen', run: () => this.on.fullscreen() }], 480, 62);
+    if (this.season && !this.on.career!.season) list.index = 1; const line = h('p'), warn = h('p', 'warn'), page = this.side('menu', h('header', '', h('h1', '', GAME), line, warn, h('p', 'touch', 'Driving needs a keyboard or a gamepad.')), list, () => {}, [this.gpu ? slowGpuNote(this.gpu) : null], this.made ?? undefined), open = page.open;
     const note = (label: string, text: string) => { const i = list.items.findIndex(q => q.label === label); if (i >= 0) list.note(i, text); };
-    this.refresh = () => { const best = this.best === undefined ? s.best : this.best; line.textContent = stageLine(this.stage); warn.textContent = this.notice; note('Start stage', this.way); note('Stage', this.stage.name); note('Car', this.car.name + (this.work && ', ' + this.work)); note('Best times', best ? clock(best, 2, true) : ''); note('Driver', this.driver.entered ? this.driver.name : ''); };
+    this.refresh = () => { const best = this.best === undefined ? s.best : this.best; line.textContent = stageLine(this.stage); warn.textContent = this.notice; note('Career', careerNote(this.on.career?.season ?? null)); note('Start stage', this.way); note('Stage', this.stage.name); note('Car', this.car.name + (this.work && ', ' + this.work)); note('Best times', best ? clock(best, 2, true) : ''); note('Driver', this.driver.entered ? this.driver.name : ''); };
     const fresh = this.refresh; page.open = () => { fresh(); open(); }; return page;
   }
   /** First the country, then its stages. */
@@ -152,22 +159,24 @@ export class UI {
   private table() { if (this.scores.board < 0 && this.board) this.scores.board = this.board(); }
   private get way() { const m = this.map; return m ? distance(m.finish - m.start, this.s.units) : ''; }
   /** first = in front of the first start, else somebody only changes the name */
-  private entryPage(first: boolean): Page {
+  private entryPage(first: boolean, start = () => this.on.start()): Page {
     if (first) this.guard = performance.now() + 500;                                                    // a second, impatient Enter must not open the page of the author
-    return new EntryForm(this.driver, first, [['Car', this.car.name], ['Stage', this.way || 'SS' + this.stage.number], ['Road', 'Wet tarmac']], this.stage.number, { save: name => { this.driver = { ...this.driver, name, entered: true }; if (!this.test) saveDriver(this.driver); }, go: () => { if (first) this.on.start(); else this.close(); }, back: () => this.close() }, this.el.dataset.input !== 'touch', this.scores.any ? () => this.scores.remove(this.driver.id) : undefined);
+    return new EntryForm(this.driver, first, [['Car', this.car.name], ['Stage', this.way || 'SS' + this.stage.number], ['Road', 'Wet tarmac']], this.stage.number, { save: name => { this.driver = { ...this.driver, name, entered: true }; if (!this.test) saveDriver(this.driver); }, go: () => { if (first) start(); else this.close(); }, back: () => this.close() }, this.el.dataset.input !== 'touch', this.scores.any ? () => this.scores.remove(this.driver.id) : undefined);
   }
   private pausePage(s: HudState): Page {
-    const list = new List([{ label: 'Continue', run: () => this.on.resume() }, { label: 'Restart stage', run: () => this.on.restart() }, { label: 'Settings', run: () => this.open(this.settingsPage()) }, { label: 'Controls', run: () => this.open(this.plain('controls plate', controlsPage())) }, { label: 'Leave stage', run: () => this.on.menu() }]);
+    const D = this.rally, left = D?.season?.restarts ?? 0, on = !!D?.season?.running, cost = !D ? '' : !on ? ' ' : left ? `${left} left` : 'none left';
+    const list = new List([{ label: 'Continue', run: () => this.on.resume() }, { label: 'Restart stage', note: cost, run: () => { if (!D) this.on.restart(); else if (left || !on) D.restart(); } }, { label: 'Settings', run: () => this.open(this.settingsPage()) }, { label: 'Controls', run: () => this.open(this.plain('controls plate', controlsPage())) }, D && on && !left ? { label: 'Give up stage', note: 'costs 30 s', run: () => D.leave() } : { label: 'Leave stage', note: D && on ? 'costs a restart' : '', run: () => D ? D.leave() : this.on.menu() }]);
     return this.side('pause', h('header', '', h('h1', '', 'Paused'), h('p', '', `${clock(s.time, 1, true)}, ${distance(s.toGo, this.s.units)} to go`)), list, () => this.on.resume(), [this.gpu ? slowGpuNote(this.gpu) : null]);
   }
   /** The run goes to the table of the world while the instruments still stand, so that the place is there with the time card. Runs of the computer and of tests stay here. */
-  private send(s: HudState) { const r = s.result; this.world = null; if (!r || r.driver === 'computer' || this.test) return; this.table(); this.world = this.scores.send(r, this.driver.id, this.driver.name, this.s.gearbox, this.s.steeringHelp); }
+  private send(s: HudState) { const r = s.result; this.world = null; if (!r || r.driver === 'computer' || this.test || !this.listed) return; this.table(); this.world = this.scores.send(r, this.driver.id, this.driver.name, this.s.gearbox, this.s.steeringHelp); }
   /** The time card of this run was open before: somebody comes back from the replay. */
   private known(s: HudState) { const r = s.result, e = this.entry; return !!r && !!e && r.time === e.time && r.topSpeed === e.topSpeed; }
   private finish(s: HudState) {
-    const r = s.result, again = this.known(s); this.due = 0; if (r && !again) { this.entry = { time: r.time, splits: [...r.splits], penalties: r.penalties, topSpeed: r.topSpeed, gearbox: this.s.gearbox, date: Date.now(), name: this.driver.name, help: this.s.steeringHelp }; if (r.driver !== 'computer') addEntry(this.entry, this.car.id, this.stage.id); }   // runs of the computer and of tests do not count
-    const c = card(s, this.map, this.s.units, r?.driver === 'computer' ? 'Computer' : this.driver.name, !!this.world, this.car.name, this.stage); void this.world?.then(() => { const b = this.scores.table, t = r ? cut(r.time) : 0, best = this.scores.best(this.driver.name), tag = this.scores.tag(this.driver.id, this.driver.name); if (!b) return c.world(null); const known = best !== null && best < t, w = standing(b, known ? best : t, tag); c.world(w, known); });
+    const r = s.result, again = this.known(s), D = this.rally; this.due = 0; if (r && !again) { this.entry = { time: r.time, splits: [...r.splits], penalties: r.penalties, topSpeed: r.topSpeed, gearbox: this.s.gearbox, date: Date.now(), name: this.driver.name, help: this.s.steeringHelp }; if (r.driver !== 'computer' && this.listed) addEntry(this.entry, this.car.id, this.stage.id); }   // runs of the computer and of tests do not count
+    const c = card(s, this.map, this.s.units, r?.driver === 'computer' ? 'Computer' : this.driver.name, !!this.world, this.car.name, this.stage, D?.season ? rallyCard(D.season) : null); void this.world?.then(() => { const b = this.scores.table, t = r ? cut(r.time) : 0, best = this.scores.best(this.driver.name), tag = this.scores.tag(this.driver.id, this.driver.name); if (!b) return c.world(null); const known = best !== null && best < t, w = standing(b, known ? best : t, tag); c.world(w, known); });
     const say = (t: string) => { list.label(2, t); setTimeout(() => list.label(2, 'Copy result'), 1600); };
+    if (D) { const go = () => D.proceed(), list = new List([{ label: 'Continue', run: go }, { label: 'Watch replay', run: () => this.on.replay() }, { label: 'Results', run: () => this.open(this.season!.results()) }]), page = this.side('finish', null, list, go, [c.el]); page.el.classList.toggle('fresh', !again); if (!again) this.guard = performance.now() + 800; return this.open(page); }
     const list: List = new List([{ label: 'Drive again', run: () => this.on.restart() }, { label: 'Watch replay', run: () => this.on.replay() }, { label: 'Copy result', run: () => { (navigator.clipboard?.writeText(c.text) ?? Promise.reject()).then(() => say('Copied'), () => say('Not allowed here')); } }, { label: 'Best times', run: () => this.open(this.timesPage(this.entry)) }, { label: 'Main menu', run: () => this.on.menu() }]);
     const page = this.side('finish', null, list, () => this.on.menu(), [c.el]); page.el.classList.toggle('fresh', !again); if (!again) this.guard = performance.now() + 800; this.open(page);   // a hand still on the handbrake must not start the stage again
   }

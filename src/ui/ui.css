@@ -90,7 +90,7 @@
 
 /* ---------------------------------------------------------------- pages */
 .ui::before { content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity .3s; background: linear-gradient(90deg, rgba(8, 11, 10, .88), rgba(8, 11, 10, .62) 26%, rgba(8, 11, 10, 0) 60%); }
-.ui:is([data-page=menu], [data-page=pause], [data-page=stages], [data-page=cars], [data-page=settings], [data-page=controls], [data-page=besttimes], [data-page=credits], [data-page=finish], [data-page=entry])::before { opacity: 1; }
+.ui:is([data-page=menu], [data-page=pause], [data-page=places], [data-page=stages], [data-page=cars], [data-page=rally], [data-page=newseason], [data-page=service], [data-page=standings], [data-page=settings], [data-page=controls], [data-page=besttimes], [data-page=credits], [data-page=finish], [data-page=entry])::before { opacity: 1; }
 .page { position: absolute; pointer-events: auto; animation: page .16s ease-out both; }
 .page.under { display: none; }
 @keyframes page { from { opacity: 0; transform: translateX(-.1rem); } }
@@ -259,6 +259,50 @@
 .card .author .who { font-size: .34rem; }
 .card .logo { width: .235rem; height: .24rem; margin-left: .04rem; }
 
+/* ---------------------------------------------------------------- championship */
+.side > header .state { max-width: 6.6rem; font-size: .24rem; text-wrap: pretty; }
+.side.rally > header { margin-bottom: .36rem; }
+.side.rally > header h1 { font-size: .86rem; }
+/* timetable and standings: the form of the time card, set closer */
+.event { width: 8.5rem; padding: .36rem .44rem .3rem; }
+.event header { padding-bottom: .14rem; }
+.event .box { font-size: .34rem; line-height: .5rem; }
+.event .lines { flex: none; overflow: visible; scroll-snap-type: none; }
+.event .line { display: grid; align-items: center; height: .45rem; border-bottom: var(--hair) solid var(--line); white-space: nowrap; font-size: .25rem; }
+.event .line > span { overflow: hidden; text-overflow: ellipsis; }
+.event .line > :last-child { text-align: right; }
+.event .line.th { height: .38rem; font-size: .2rem; }
+.event .line > :nth-child(2) { font-weight: 700; }
+.event .line.todo { color: rgba(19, 22, 21, .72); }
+.event .line.next, .event .mark { background: rgba(247, 183, 29, .5); }
+.event .break { height: .32rem; font-size: .2rem; }
+.event .line.break > span { text-align: left; font-weight: 500; }
+.event .star { margin: .06rem 0 0; font-size: .19rem; line-height: .3rem; }
+.event .all { margin-top: .12rem; border-top: .04rem solid; }
+.event .all .line { height: .43rem; }
+.event .all .line > :first-child, .event .th + .lines .line > :first-child { padding-right: .16rem; text-align: right; }
+:is(.from4 .line, .from4.line) > :nth-child(n + 4), :is(.from3 .line, .from3.line) > :nth-child(n + 3) { text-align: right; }
+.standings .sheet .line > :last-child { padding-right: .12rem; }
+.ui .rows button.row { width: 100%; margin-top: .16rem; font-weight: 700; }
+.much { text-align: right; padding-right: .1rem; font-size: .22rem; }
+.newseason .rows { margin-bottom: .3rem; }
+.newseason .date { display: grid; grid-template-columns: .4rem 2.9rem 1fr; align-items: baseline; padding-left: .26rem; line-height: .42rem; }
+.newseason .date small { color: var(--dim); }
+.newseason .rules p { padding: .06rem .26rem 0; font-size: .22rem; line-height: .32rem; color: var(--dim); text-wrap: pretty; }
+.service .row { grid-template-columns: 1.9rem 2.5rem 1fr; height: .5rem; }
+/* what is left of a group: bone, and in yellow what the mechanics would add */
+.bar { position: relative; height: .16rem; margin-right: .95rem; background: rgba(239, 234, 221, .16); }
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; }
+.bar .now { background: var(--bone); }
+.bar .then { background: var(--sign); }
+.bar small { position: absolute; left: calc(100% + .14rem); top: -.09rem; line-height: .34rem; font-size: .22rem; white-space: nowrap; }
+.row.sel .bar { background: rgba(19, 22, 21, .24); }
+.row.sel .bar .now { background: var(--ink); }
+.row.sel .bar .then { background: #fff3cf; }
+.service .sum { display: flex; gap: .7rem; margin-top: .24rem; padding: .16rem .26rem 0; border-top: var(--hair) solid var(--faint); }
+.service .sum b { margin-left: .16rem; font-size: .32rem; }
+.service .sum .red { color: #ff6a55; }
+
 /* ---------------------------------------------------------------- entry form */
 .form { position: relative; width: 8.9rem; }
 .form > .th { margin: .28rem 0 .08rem; }
@@ -415,6 +459,8 @@
 .short .load > .hints { display: none; }
 .short .fatal h1 { font-size: .6rem; }
 .short .side > .hints { display: none; }
+/* from here down 1rem stays 50 px: the ten entries of the menu need the space of the hints */
+@media (max-height: 539px) { .side.menu > .hints { display: none; } }
 .short .side > header { margin-bottom: .3rem; }
 .short .side > header h1 { font-size: .8rem; }
 .short .card { zoom: .86; }

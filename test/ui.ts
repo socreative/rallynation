@@ -5,6 +5,11 @@ import type { Table } from '../src/net/scores';
 import { DashDisplay, UI, loadSettings } from '../src/ui';
 import { DEFAULT_SETTINGS, type CarState, type HudState, type Phase, type Settings } from '../src/types';
 import { loadPack } from '../src/core/pack';
+import { par } from '../src/career/rivals';
+import { begin, finish as close, inService, leave, newSeason, next, nextStage, serve, type Season } from '../src/career/state';
+import { healthy, suggested } from '../src/career/wear';
+import { COUNT } from '../src/damage/types';
+import type { Desk } from '../src/ui/career';
 
 Object.defineProperty(window, 'localStorage', { value: sessionStorage });                              // best times and settings of the real game stay as they are
 const q = new URLSearchParams(location.search), screen_ = q.get('screen') ?? 'menu', live = q.has('live'), win = window as any;
@@ -18,7 +23,7 @@ const drive = (time: number, progress: number, n: number) => Object.assign(hud, 
 if (screen_ === 'best') localStorage.setItem('trollvei84.times', JSON.stringify([61.38, 61.9, 62.44, 63.07, 65.81, 70.2].map((t, i) => ({ time: t, splits: [t * .252, t * .503, t * .752], penalties: i === 5 ? 5 : 0, topSpeed: 36 - i * .4, gearbox: i % 3 ? 'auto' : 'manual', date: Date.UTC(2026, 9, 24 - i * 2) }))));
 if (q.has('new')) localStorage.removeItem('trollvei84.driver'); else localStorage.setItem('trollvei84.driver', JSON.stringify({ name: q.get('name') ?? 'Moose 84', entered: screen_ !== 'entry' }));
 const rate = +(q.get('rate') ?? 1), go = (p: Phase) => { hud.phase = p; if (p === 'countdown') { hud.countdown = 5; hud.time = 0; hud.progress = 0; hud.splits = []; } if (p === 'drive') drive(33.4, .53, 2); if (p === 'finish') finish(); };
-const finish = () => { hud.phase = 'finish'; hud.progress = 1; hud.toGo = 0; hud.penalties = q.has('pen') ? 5 : 0; hud.time = 61.38 - hud.penalties; hud.splits = splits; hud.result = { time: 61.38, splits: splits.map(s => s.time), penalties: hud.penalties, best: !q.has('slow'), previousBest: q.has('first') ? null : q.has('slow') ? 60.2 : 61.9, topSpeed: 35.8 }; };
+const finish = () => { if (desk?.active && desk.season?.running) close(desk.season, 61.38, clean, healthy()); hud.phase = 'finish'; hud.progress = 1; hud.toGo = 0; hud.penalties = q.has('pen') ? 5 : 0; hud.time = 61.38 - hud.penalties; hud.splits = splits; hud.result = { time: 61.38, splits: splits.map(s => s.time), penalties: hud.penalties, best: !q.has('slow'), previousBest: q.has('first') ? null : q.has('slow') ? 60.2 : 61.9, topSpeed: 35.8 }; };
 const log: string[] = win.__log = []; document.addEventListener('click', e => { const a = (e.target as Element).closest?.('a'); if (a) { e.preventDefault(); log.push('link ' + a.href); } });   // links are written down, not opened
  const settings: Settings = q.has('keep') ? loadSettings() : { ...DEFAULT_SETTINGS, hud: q.get('hud') !== '0' };
 // a table of the world that nobody has driven: &world=off = no server, &world=empty, &mine=37 = the own place in the table
@@ -28,7 +33,18 @@ const table: Table = (() => {
   const hist = new Map<number, number>(); for (const l of top) hist.set(Math.floor(l.time / 100), (hist.get(Math.floor(l.time / 100)) ?? 0) + 1); for (let b = 565; b < 1200; b++) { const x = (b - 565) / 110; hist.set(b, (hist.get(b) ?? 0) + Math.round(74 * x * Math.exp(1 - x) * .55)); }
   const full = { board: 84, n: [...hist.values()].reduce((a, b) => a + b, 0), top, hist: [...hist].sort((a, b) => a[0] - b[0]) as [number, number][] }, w = q.get('world'), get = async () => w === 'off' ? null : w === 'empty' ? { board: 84, n: 0, top: [], hist: [] } : full; return { get, post: get, remove: async () => w !== 'off' };
 })();
-const ui = new UI(document.body, settings, { start: () => { log.push('start'); go('countdown'); }, restart: () => { log.push('restart'); go('countdown'); }, resume: () => { log.push('resume'); go('drive'); }, menu: () => { log.push('menu'); go('menu'); }, replay: () => { log.push('replay'); go('replay'); }, settings: s => { log.push('settings ' + JSON.stringify(s)); }, fullscreen: () => { log.push('fullscreen'); } }, { test: false, table }); ui.board = () => 84;
+/** &all=1: the menu with the entries Stage and Car, as long as in the game. */
+/** &career=<number of stages that are over>: a season without the game. Every stage is driven in &share (1.1) times the usual time of the computer. */
+const clean: any = { dents: [], fate: Array.from({ length: COUNT }, () => ({ loose: Infinity, gone: Infinity })), bent: [0, 1, 2, 3].map(() => ({ camber: 0 })), leak: 0, jerks: [], keep: () => null };
+const stage = (S: Season) => { begin(S); close(S, par(nextStage(S)!.stage, S.car) * +(q.get('share') ?? 1.1), clean, healthy()); };
+const desk = q.has('career') ? (() => {
+  const note = (t: string) => { log.push('career ' + t); }, D: { -readonly [k in keyof Desk]: Desk[k] } = {
+    season: null, active: false, news: q.get('news') ?? '', counts: true, open() { D.active = true; note('open'); }, close() { D.active = false; note('close'); }, create(car, level) { D.season = newSeason(car, level, 7); note(`create ${car} ${level}`); }, abandon() { D.season = null; note('abandon'); },
+    go() { note('go'); go('countdown'); begin(D.season!); }, serve(j) { serve(D.season!, j); note('serve ' + Object.values(j).join('')); }, proceed() { note('proceed'); go('menu'); }, nextRally() { next(D.season!); note('next'); }, restart() { note('restart ' + leave(D.season!)); go('countdown'); begin(D.season!); }, leave() { note('leave ' + leave(D.season!)); go('menu'); },
+  }; const n = Number(q.get('career')); if (q.get('career')) { const S = D.season = newSeason('varg', (q.get('level') ?? 'national') as any, +(q.get('seed') ?? 7)); for (let i = 0; i < n; i++) { if (S.podium) next(S); if (inService(S)) serve(S, suggested(S.wear)); stage(S); } if (q.has('next')) next(S); if (q.has('hurt')) S.wear = { engine: .46, suspension: .31, steering: .22, brakes: .14, body: .52 }; }
+  return D;
+})() : undefined;
+const ui = new UI(document.body, settings, { start: () => { log.push('start'); go('countdown'); }, restart: () => { log.push('restart'); go('countdown'); }, resume: () => { log.push('resume'); go('drive'); }, menu: () => { log.push('menu'); go('menu'); }, replay: () => { log.push('replay'); go('replay'); }, settings: s => { log.push('settings ' + JSON.stringify(s)); }, fullscreen: () => { log.push('fullscreen'); }, career: desk, ...q.has('all') ? { car: id => { log.push('car ' + id); }, stage: id => { log.push('stage ' + id); } } : {} }, { test: false, table }); ui.board = () => 84;
 Object.assign(win, { ui, hud, car, go }); if (q.has('touch')) ui.el.dataset.input = 'touch';
 
 const track = await loadPack('/assets/stage/track.pack'), [x, y, z] = await Promise.all(['x', 'y', 'z'].map(k => track.get(k))) as Float32Array[];

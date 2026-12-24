@@ -39,7 +39,9 @@ VARG, KESTREL, NORDLYS and all other brands on the car, the names on its windows
 
 *Pictures of the running game, nothing is retouched.*
 
-Ten stages on three roads, two cars. Trollvei in Norway goes through a wet forest. On the Isle of Skye there is an old moor road and a longer one, Quiraing: 3 km along a loch and over a pass, as a whole or in two halves. All of them can be driven in both directions. No rivals on the road, but a board with the best times of the world, and you can watch your run again from outside. The first visit loads about 220 MB; after that the browser has everything, and the roads on Skye add 37 MB (Skye) and 67 MB (Quiraing) the first time you choose them. Before the first start the entry form asks for a name.
+Ten stages on three roads, two cars. Trollvei in Norway goes through a wet forest. On the Isle of Skye there is an old moor road and a longer one, Quiraing: 3 km along a loch and over a pass, as a whole or in two halves. All of them can be driven in both directions. There is a board with the best times of the world, and you can watch your run again from outside. The first visit loads about 220 MB; after that the browser has everything, and the roads on Skye add 37 MB (Skye) and 67 MB (Quiraing) the first time you choose them. Before the first start the entry form asks for a name.
+
+**Career** is a championship of four rallies with 19 stages against nine invented drivers, on three levels. Everybody drives alone against the clock, so you never see the others on the road; their times come from runs of the computer. Damage stays on the car and slows it down until the next service, where 30 minutes have to do for everything. You have three restarts per rally. The season is saved in the browser after every stage. → [career](docs/career.md)
 
 ## What you need
 
@@ -95,12 +97,13 @@ A laptop with two graphics units may give the browser the slow one. If the pictu
 | `src/render`, `src/core` | WebGPU: passes, shaders (`wgsl/`), textures, packed data |
 | `src/rain`, `src/fx` | windscreen, wiper; spray, mud, smoke |
 | `src/physics`, `src/game` | car, tyres, computer driver; clock, replay, cameras |
+| `src/career` | the championship: calendar, rivals, wear, saved season |
 | `src/audio` | the synthesiser |
 | `src/ui` | menu, instruments, time card; `author.ts` = name and links of the author |
 | `src/world` | the road as numbers |
 | `functions` | the board of times (Cloudflare Pages) |
 | `pipeline` | turns the film scene into `public/assets`; `car2/` makes the second car out of a downloaded model |
-| `test` | one small page per part: `/test/road.html`, `/test/rain.html`, …; without a browser `node test/physics.test.ts`, `track.test.ts`, `scores.test.ts`, `pace.test.ts` (sharpness), `body.test.ts` (the driver's right hand) |
+| `test` | one small page per part: `/test/road.html`, `/test/rain.html`, …; without a browser `node test/physics.test.ts`, `track.test.ts`, `scores.test.ts`, `career.test.ts` (championship), `pace.test.ts` (sharpness), `body.test.ts` (the driver's right hand) |
 | `tools` | pictures, measurements, a robot that plays, the check before a release |
 
 TypeScript and WGSL. The only package inside the game is [meshoptimizer](https://github.com/zeux/meshoptimizer) (it unpacks the triangles).
