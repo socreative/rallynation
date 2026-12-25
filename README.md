@@ -103,7 +103,7 @@ A laptop with two graphics units may give the browser the slow one. If the pictu
 | `src/world` | the road as numbers |
 | `functions` | the board of times (Cloudflare Pages) |
 | `pipeline` | turns the film scene into `public/assets`; `car2/` makes the second car out of a downloaded model, `cars/` three more |
-| `test` | one small page per part: `/test/road.html`, `/test/rain.html`, …; without a browser `node test/physics.test.ts`, `track.test.ts`, `scores.test.ts`, `career.test.ts` (championship), `dry.test.ts` (the dry road), `pace.test.ts` (sharpness), `body.test.ts` (the driver's right hand) |
+| `test` | one small page per part: `/test/road.html`, `/test/rain.html`, …; without a browser `node test/physics.test.ts`, `track.test.ts`, `scores.test.ts`, `career.test.ts` (championship), `dry.test.ts` (the dry road), `wet.test.ts` (what stays wet on it), `pace.test.ts` (sharpness), `body.test.ts` (the driver's right hand) |
 | `tools` | pictures, measurements, a robot that plays, the check before a release |
 
 TypeScript and WGSL. The only package inside the game is [meshoptimizer](https://github.com/zeux/meshoptimizer) (it unpacks the triangles).

@@ -20,6 +20,8 @@ const P = new Probes(R); await P.load(loader);   // registers itself in R.before
 
 A second camera, mirrored at the plane of the road, half the size of the screen, with coarse plants. Its near plane is the road itself (oblique projection), so nothing below the road is drawn. The picture is 16 % wider than the screen and starts at the horizon, because nothing above it is ever looked up; `mirror_uv()` leads from the screen to it. Alpha = 1 / distance.
 
+*When.* In the rain always. On a dry day only where something can show it: near puddles that are too deep to dry up and near the wet sand by the sea (`WetPlaces` in `src/world/wet.ts`, `FrameInput.mirror`), and when a ditch or a pool is in sight and nearer than 90 m (`still()` in `ground.ts`). Without it the cube takes over. `node test/wet.test.ts` drives all roads and prints how much of them needs it: none of Winspit but the pool, a third of Hive Beach, most of Trollvei and Skye.
+
 *Levels.* Level k is blurred by sqrt(2 (4^k - 1)) pixels in the vertical and much less across: a rough film seen at a flat angle smears into upright streaks. `mirror_level(w)` is the inverse.
 
 *Slopes.* Where the plane of the road runs inside a slope, the camera behind the mirror looks at the land from below. These places (alpha -1) and the sky right above them are filled from further down in their column, otherwise white sky leaks into the blurred levels.

@@ -8,7 +8,7 @@ struct Step {
   dt: f32, time: f32, wind: f32, rate: f32,                 // rate: how fast the exposure to rain grows, 1/s
   acc: vec3f, exposure: f32,                                // what pulls at the water in car space, mm/s^2
   wipe0: f32, wipe1: f32, omega: f32, turn: f32,            // blade before and after the step; turn = direction of the stroke that has just ended, 0 = none
-  events: u32, side: f32, seed: u32, flags: u32,            // side: 0 windscreen, -1 / +1 side windows
+  events: u32, side: f32, seed: u32, dry: u32,              // side: 0 windscreen, -1 / +1 side windows; dry: 1 = a dry day
 }
 @group(0) @binding(0) var<uniform> S: Step;
 @group(0) @binding(1) var<storage, read_write> H: array<vec4f>;             // x, y, a, V; a = 0: free place
@@ -121,6 +121,8 @@ fn cap_radius(V: f32, tau: f32) -> f32 { return pow(1.2732395 * V / tau, 0.33333
     d.run += way; let lost = min(0.016 * na * way * min(sp / 60.0, 1.0), 0.10 * V); V -= lost * 0.4;
     if (d.run > d.next) { let v = clamp((0.010 + 0.035 * r * r) * V + 0.012, 0.018, 0.35); d.run = 0.0; d.next = na * (1.8 + 7.0 * h_f(d.seed + 77u) * r + 2.0 * r); d.seed = h_u(d.seed); if (V > 5.0 * v) { let side = vec2f(-d.tail.y, d.tail.x) / max(lt, 0.1) * na * 0.35 * (h_f(d.seed + 5u) - 0.5); if (bear(Birth(h.xy + d.tail * 1.02 + side, v, cap_radius(v, 0.95), vec2f(0), 0.0, h_u(d.seed + 9u)))) { V -= v; } } }
   }
+  // on a dry day what a splash has left dries up, small drops within some seconds, big ones within a minute, sooner in the wind
+  if (S.dry == 1u) { V = max(V - dt * na * (0.04 + 0.003 * S.wind), 0.0); }
   d.kick = d.kick * exp(-dt / 0.014); if (d.kick < 0.004) { d.kick = 0.0; }
   h.z = na; h.w = V;
 

@@ -128,6 +128,11 @@ export class Ground implements WorldPart {
     if (main) this.triangles = tris;
   }
 
+  /** Is a ditch or a pool in sight and nearer than `far`? Still water mirrors on a dry day too. */
+  still(far: number): boolean {
+    const { f, pos } = this.R.main.data; if (this.ready && this.show.water) for (let i = 0; i < this.waters.length; i++) { const q = this.waters[i], x = q.x - pos[0], y = q.y - pos[1], z = q.z - pos[2]; if (x * x + y * y + z * z < (far + q.r) ** 2 && inView(f, x, y, z, q.r)) return true; } return false;
+  }
+
   draw(pass: GPURenderPassEncoder, v: WorldView) {
     const L = this.lists.get(v); if (!this.ready || !L) return; pass.setBindGroup(1, v.around); pass.setBindGroup(2, this.group);
     this.run(pass, v, 'road', 'uint16', L.road); this.run(pass, v, 'land', 'uint32', L.land); this.run(pass, v, 'water', 'uint32', L.water);

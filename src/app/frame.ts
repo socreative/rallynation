@@ -5,6 +5,7 @@ import type { DamageNow } from '../damage/types';
 import type { FrameInput } from '../render/parts';
 import { FINAL, HERO, OUTSIDE, mixLooks, type FilmLook } from '../render/post/looks';
 import { centrePoint, type StagePoint, type Track, type Vec3 as Point } from '../world/track';
+import { WetPlaces } from '../world/wet';
 
 const RAD = Math.PI / 180;
 /** Exposure time of the film camera in seconds: half of a picture (1/30 s) in the car, .3 of it outside. The length of the blur per second of movement stays that of the film at every frame rate. */
@@ -44,7 +45,7 @@ function drift(t: number, seed: number) { const i = Math.floor(t), f = t - i, u 
 
 /** The plane that lies best in the road which a camera sees: least squares through the surface from 3 to 26 m in front of it. The places move evenly with the camera, so the plane never jumps. */
 export class RoadPlane {
-  readonly plane: [number, number, number, number] = [0, 0, 1, 0]; private at: StagePoint = { s: 0, d: 0 }; private p: Point = { x: 0, y: 0, z: 0 }; private c = centrePoint(); private hint = NaN;
+  readonly plane: [number, number, number, number] = [0, 0, 1, 0]; /** place of the camera */ readonly at: StagePoint = { s: 0, d: 0 }; private p: Point = { x: 0, y: 0, z: 0 }; private c = centrePoint(); private hint = NaN;
   constructor(private track: Track) {}
   /** m = camera to world; s = place of the car, tells which part of the road is meant. */
   update(m: ArrayLike<number>, s: number) {
@@ -67,12 +68,12 @@ export class FrameBuilder {
   flow = 1;
   /** how much higher the bonnet of this car is than that of the first one, m: the camera on it stands higher by that */
   raise = 0;
-  readonly plane: RoadPlane; private look: Partial<FilmLook> & { exposureRange: number } = { exposureRange: RANGE }; private lens: Lens = { tanX: 1, tanY: 1 }; private inside = true;
+  readonly plane: RoadPlane; private wet: WetPlaces; private look: Partial<FilmLook> & { exposureRange: number } = { exposureRange: RANGE }; private lens: Lens = { tanX: 1, tanY: 1 }; private inside = true;
   readonly input: FrameInput = {
     time: 0, dt: 0, camera: mat4.create(), tanX: 1, tanY: 1, sun: 0, sunDir: [0, 1, 0], sunColor: [3.4, 2.4, 1.5], sky: 1, fog: 1, rain: 0, wet: 1, haze: .8, wind: [0, 0, 0], car: mat4.create(), speed: 0, sd: [0, 0], road: [0, 0, 1, 0], cockpit: true, shutter: SHUTTER.inside, lodScale: 1, state: null, events: [], cut: true, look: HERO, grain: 1, autoExposure: 1, lamps: { head: 1, aux: 1, tail: 1 },
   };
   private length: number;
-  constructor(track: Track, private over: Overrides = {}) { this.plane = new RoadPlane(track); this.length = track.length; }
+  constructor(track: Track, private over: Overrides = {}) { this.plane = new RoadPlane(track); this.wet = new WetPlaces(track); this.length = track.length; }
 
   /** time = seconds of the picture (wind, water, grain), dt = since the last one, aspect = width / height, lod = coarseness of the plants. */
   build(g: Moment, st: Settings, time: number, dt: number, aspect: number, lod: number, calm = false): FrameInput {
@@ -81,7 +82,7 @@ export class FrameBuilder {
     i.sun = o.sun ?? w.sun; i.sunDir[0] = Math.sin(w.sunAzimuth) * ce; i.sunDir[1] = Math.cos(w.sunAzimuth) * ce; i.sunDir[2] = Math.sin(w.sunElevation); i.sunColor[0] = S[0]; i.sunColor[1] = S[1]; i.sunColor[2] = S[2]; i.haze = Math.round((HAZE[0] + (HAZE[1] - HAZE[0]) * Math.min(Math.max((c.s / this.length - HAZE_FROM) / (HAZE_TO - HAZE_FROM), 0), 1)) * 100) / 100; i.sky = w.sky; i.fog = o.fog ?? w.fog; i.rain = o.rain ?? w.rain; i.wet = w.wet;
     // gusts: the plants bend and tremble with the wind, in the still pictures of the film they stand still
     const gust = calm ? 0 : Math.max(.15, .62 + .34 * drift(time * .21, 1) + .22 * drift(time * .67, 2)), turn = calm ? 0 : .35 * drift(time * .13, 3); i.wind[0] = gust * (WIND[0] * Math.cos(turn) - WIND[1] * Math.sin(turn)); i.wind[1] = gust * (WIND[0] * Math.sin(turn) + WIND[1] * Math.cos(turn));
-    mat4.copy(i.car, v.car); i.speed = c.speed; i.sd[0] = c.s; i.sd[1] = c.d; i.road = this.plane.update(i.camera, c.s);
+    mat4.copy(i.car, v.car); i.speed = c.speed; i.sd[0] = c.s; i.sd[1] = c.d; i.road = this.plane.update(i.camera, c.s); i.mirror = i.wet !== 0 || this.wet.near(this.plane.at.s, this.plane.at.d, v.mode !== 'cockpit' && v.mode !== 'bonnet' && v.mode !== 'chase');
     // the cameras on the bonnet and at the wheel are fixed to the body too, but they see the car from outside
     const inside = i.cockpit = v.mode === 'cockpit' || (v.mode === 'trackside' && v.shot === 'cabin'); i.shutter = (inside || v.mode === 'bonnet' ? SHUTTER.inside : SHUTTER.outside) * (o.mb ?? st.motionBlur) * this.flow; i.lodScale = o.lod ?? lod * Math.min(1, Math.tan(v.fov * Math.PI / 360) / .649);     // a long lens brings far plants near: finer levels for them
     i.near = v.mode === 'chase' ? .9 : undefined;     // twigs that brush the lens are cut away; car and ground are never that near

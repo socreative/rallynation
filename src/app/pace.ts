@@ -70,12 +70,14 @@ export class Pace {
   private since = 0; private calm = 0; private late = 0; private over = 0; private under = 0; private sizeAt = -1e9; private rateAt = -1e9; private rateWait = 20e3; /** after a change of the size it may grow again during a drive when this time is over, ms: longer whenever a growth had to be taken back */ private sizeWait = 2500; private grownAt = -1e9; private roomy = 0; private light = 0; private at: Place = 'seat'; /** load and slowLoad of the places that are not on the screen now */ private loads: Record<Place, [number, number]> = { seat: [1, 1], outside: [1, 1], replay: [1, 1] };
 
   // ---------------------------------------------------------------- settings and measurement
-  /** Preset of the settings. gently = during a drive: the picture grows step by step from what it is. */
+  /** Preset of the settings: rate, size and scale for it. gently = during a drive: the picture grows step by step from what it is. */
   use(p: Preset, gently = false) {
-    this.range = p.scale; this.least = p.size; this.rateAt = -1e9; this.rateWait = 20e3; if (this.fixed !== null) { this.scale = this.fixed; this.size = 1; } else if (gently) { this.size = Math.max(this.size, p.size); this.scale = clamp(this.scale, p.scale[0], p.scale[1]); } else if (this.cost) this.plan(this.load); else this.scale = clamp(this.scale, p.scale[0], p.scale[1]); this.fresh();
+    this.range = p.scale; this.least = p.size; this.rateAt = -1e9; this.rateWait = 20e3; if (this.fixed !== null) { this.scale = this.fixed; this.size = 1; } else if (gently) { this.size = Math.max(this.size, p.size); this.scale = clamp(this.scale, p.scale[0], p.scale[1]); } else if (this.cost) { this.every = this.rate(Math.max(this.load, this.slowLoad, 1) * 1.04); this.plan(this.load); } else this.scale = clamp(this.scale, p.scale[0], p.scale[1]); this.fresh();
   }
   /** Result of the measurement: choose rate, size and scale for it. */
   learn(c: Cost) { this.cost = c; this.load = this.slowLoad = 1; for (const p in this.loads) this.loads[p as Place] = [1, 1]; if (this.fixed === null) { this.every = this.rate(1.04); this.plan(1.04); } this.fresh(); }
+  /** The preset that was chosen costs k times as much as the one that was measured. */
+  correct(k: number) { const c = this.cost; if (!c || !(k > 0)) return; k = clamp(k, .6, 1.2); this.cost = { fixed: c.fixed * k, output: c.output * k, world: c.world * k }; }
   /** The machine was busy with something else when it was measured: for some seconds pictures out of the seat have cost much less than expected. The costs follow. True: they have changed, a finer preset may fit now. */
   relearn(): boolean {
     const c = this.cost, k = Math.min(this.slowLoad, this.load * 1.05); if (!c || this.light < 2000) return false; this.cost = { fixed: c.fixed * k, output: c.output * k, world: c.world * k }; this.expect *= k; this.load /= k; this.slowLoad = 1; for (const p in this.loads) for (const n of [0, 1]) this.loads[p as Place][n] /= k; this.light = 0; return true;

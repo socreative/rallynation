@@ -24,7 +24,7 @@ import type { Moment } from './frame';
 import { tryOut } from './guard';
 import { Loading, nextFrame } from './loading';
 import { builtIn, onWindows } from './machine';
-import { Pace, PRESETS, shares } from './pace';
+import { Pace, PRESETS, price, shares } from './pace';
 import type { Params } from './params';
 import { Robot } from './robot';
 import { Scene } from './scene';
@@ -35,6 +35,10 @@ declare global { interface Window { __ready?: boolean; __fail?: string; __stats?
 
 /** pixels of the output while the page loads */
 const MODERATE = 1920 * 1080;
+/** scale of the world in the measurement of a picture with a coarse world */
+const LOW = .6;
+/** A drive costs this much more than the car that stands at the start line: blur of the movement, dust, spray. */
+const MOVING = 1.1;
 /** pictures that are drawn when something has changed while the game stands still: the anti-aliasing needs some to settle */
 const SETTLE = 24;
 
@@ -107,7 +111,7 @@ export class App {
   private async warmUp(tell: (done: number) => void) {
     const G = this.game!, S = this.scene, st = this.settings; await this.settleSize(); const places: [number, Settings['quality'] | null, typeof G.camera][] = this.p.test ? [[Math.max(this.p.s ?? 20, 11), null, 'cockpit']] : [[20, null, 'cockpit'], [520, null, 'cockpit'], [560, null, 'chase'], [900, null, 'trackside'], [1200, null, 'cockpit'], [1200, null, 'trackside'], [60, null, 'trackside']]; if (!this.p.test) for (const q of places) q[0] = this.along(q[0]);
     let n = 0; const steps = places.length + 4; for (const [s, , cam] of places) { tell(n++ / steps); G.demo(s); G.camera = cam; for (let k = 0; k < 3; k++) { G.update(1 / 60); this.time += 1 / 60; S.fit(st.maxPixels, this.first, this.pace.scale, performance.now()); S.draw(this.shown, G.hud, st, this.time, 1 / 60); } await S.done(); await nextFrame(); if (this.dead) return; }
-    await this.calibrate(() => tell(n++ / steps)); if (this.dead) return; this.choose(); this.preset(); G.camera = this.p.cam ?? 'cockpit'; G.toMenu(); S.restart(this.shown);
+    const old = this.settings.quality; await this.calibrate(() => tell(n++ / steps)); if (this.dead) return; this.choose(); this.preset(); if (this.settings.quality !== old) { await this.reprice(); if (this.dead) return; } G.camera = this.p.cam ?? 'cockpit'; G.toMenu(); S.restart(this.shown);
     // the pictures in the size that was chosen
     for (let k = 0; k < 3; k++) { G.update(1 / 60); this.time += 1 / 60; S.fit(st.maxPixels, this.pace.size, this.pace.scale, performance.now()); S.draw(this.shown, G.hud, this.settings, this.time, 1 / 60); await S.done(); }
   }
@@ -121,16 +125,17 @@ export class App {
 
   /** What does the picture cost on this machine? Three sizes, a third of a second each. The car stands at the start line and the camera sits in it: what the player sees first. */
   private async calibrate(tell: () => void) {
-    const P = this.pace, G = this.game!, S = this.scene, T = S.R.timer, st = this.settings, lo = .6; if (P.fixed !== null) return; G.restart(); G.camera = 'cockpit'; S.restart(this.shown);
-    // the quarter of the quickest pictures: other programs can only make them slower
-    const time = async (size: number, scale: number) => {
-      tell();
-      const one = () => { G.update(1 / 60); this.time += 1 / 60; S.fit(st.maxPixels, size, scale, performance.now()); S.draw(this.shown, G.hud, st, this.time, 1 / 60); return S.done(); }, list: number[] = [], t0 = performance.now(); for (let k = 0; k < 4; k++) await one();
-      for (let n = 0; n < 20 && (n < 6 || performance.now() - t0 < 350); n++) { delete T.ms['(gpu)']; const t1 = performance.now(); await one(); const wall = performance.now() - t1; if (T.ms['(gpu)'] === undefined) await new Promise(r => setTimeout(r)); list.push(T.ms['(gpu)'] ?? wall); } await nextFrame(); return list.sort((x, y) => x - y)[list.length >> 2];
-    };
+    const P = this.pace, G = this.game!, lo = LOW; if (P.fixed !== null) return; G.restart(); G.camera = 'cockpit'; this.scene.restart(this.shown); const time = (size: number, scale: number) => { tell(); return this.clock(size, scale); };
     // the small size tells what does not depend on the number of pixels
     const Z = this.first, small = Z * .35, a = await time(Z, 1), b = await time(Z, lo), c = this.p.w ? b * .3 : await time(small, lo); if (this.dead) return; P.learn(shares(a, b, c, Z, this.p.w ? 0 : small, lo));
   }
+  /** Milliseconds of a picture of this size: the quarter of the quickest ones, other programs can only make them slower. */
+  private async clock(size: number, scale: number) {
+    const G = this.game!, S = this.scene, T = S.R.timer, st = this.settings, one = () => { G.update(1 / 60); this.time += 1 / 60; S.fit(st.maxPixels, size, scale, performance.now()); S.draw(this.shown, G.hud, st, this.time, 1 / 60); return S.done(); }, list: number[] = [], t0 = performance.now(); for (let k = 0; k < 4; k++) await one();
+    for (let n = 0; n < 20 && (n < 6 || performance.now() - t0 < 350); n++) { delete T.ms['(gpu)']; const t1 = performance.now(); await one(); const wall = performance.now() - t1; if (T.ms['(gpu)'] === undefined) await new Promise(r => setTimeout(r)); list.push(T.ms['(gpu)'] ?? wall); } await nextFrame(); return list.sort((x, y) => x - y)[list.length >> 2];
+  }
+  /** Measured was the picture of one preset, chosen has been another one, with other plants, reflections and beams. One more look at the same place tells what they cost; rate and size follow. */
+  private async reprice() { const P = this.pace, c = P.cost; if (P.fixed !== null || !c) return; P.correct(MOVING * await this.clock(this.first, LOW) / price(c, this.first, LOW)); this.preset(); }
   /** As long as nobody has chosen the graphics: the finest preset that reaches 60 pictures a second with something to spare, all pixels of a large display when that costs little. */
   private choose() {
     if (!this.free) return; const P = this.pace, S = this.scene, side = Math.max(S.canvas.clientWidth, S.canvas.clientHeight) * devicePixelRatio, full = side > 2600 ? 3840 : 2560, grow = Math.max(1, Math.min(side, full) / Math.min(side, 2560)), s = this.settings;

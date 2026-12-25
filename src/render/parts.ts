@@ -21,6 +21,8 @@ export interface FrameInput {
   car: Mat4; speed: number; sd: [number, number];
   /** plane of the road in front of the car for reflections: unit normal and distance, dot(n, world) + d = 0 */
   road: [number, number, number, number];
+  /** false: road and sand near the camera are too dry to show the mirrored picture; then it is only drawn for ditches and pools. Missing = true */
+  mirror?: boolean;
   /** true: the camera sits in the car, cabin and glass are drawn over the world; false: the car stands in the world */
   cockpit: boolean;
   /** exposure time of the film camera in seconds, 0 = no motion blur */

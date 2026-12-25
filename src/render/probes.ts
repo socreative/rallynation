@@ -101,13 +101,16 @@ export class Probes {
     const T = d.createTexture({ size: [w, h, 6], format: 'rgba8unorm', usage: 6, label: 'light in the cabin panorama' }), C = d.createTexture({ size: [w, h], format: 'rgba8unorm', usage: 6, label: 'colour of the cabin panorama' }); d.queue.writeTexture({ texture: T }, t, { bytesPerRow: w * 4, rowsPerImage: h }, [w, h, 6]); d.queue.writeTexture({ texture: C }, c, { bytesPerRow: w * 4 }, [w, h]); this.panoBind(T, C, p.meta.scale ?? new Float32Array(24).fill(1));
   }
 
+  /** Is still water near enough to show the mirrored picture? */
+  private water() { for (const p of this.R.parts) if ('still' in p) return (p as unknown as { still(far: number): boolean }).still(90); return false; }
+
   // ---------------------------------------------------------------- every frame
   prepare(i: FrameInput) {
     const R = this.R, q = R.gpu.queue, now = transformPoint(i.car, CENTRE), was = this.before, jump = !was || !!(i as { cut?: boolean }).cut || Math.hypot(now[0] - was[0], now[1] - was[1], now[2] - was[2]) > 8; if (jump) { for (const s of this.shot) s[3] = 0; this.wait = [4, 3, 6, 5, 2, 1]; }
     this.centre = now; const best = () => { const f = this.wait.indexOf(Math.max(...this.wait)); this.wait[f] = 0; return f; }; this.drawn = []; if (this.options.cube) { if (!jump) HURRY.forEach((h, f) => this.wait[f] += h); this.drawn.push(best()); if (this.shot.some(s => !s[3])) this.drawn.push(best()); }
     this.drawn.forEach((f, k) => { this.shot[f] = [...now, 1]; const [r, u, w] = FACES[f], v = this.faces[k]; v.data.reset(); v.data.set([...r, 0, ...u, 0, -w[0], -w[1], -w[2], 0, ...now, 1], { tanX: 1, tanY: 1, near: NEAR }, CUBE, CUBE, 0, 0, 2, i.lodScale * this.options.lodCube); R.writeView(v.slot); });
     const f = this.cubeData, share = jump ? 1 : 1 - Math.exp(-Math.max(i.dt, 1 / 240) / .035); this.shot.forEach((s, k) => f.set([now[0] - s[0], now[1] - s[1], now[2] - s[2], s[3]], k * 4)); f.set(was && !jump ? [now[0] - was[0], now[1] - was[1], now[2] - was[2], share] : [0, 0, 0, 1], 24); q.writeBuffer(this.cubeUni[0], 0, f); this.before = [...now];
-    this.lobeData[0] = jump ? 1 : 1 - Math.exp(-Math.max(i.dt, 1 / 240) / .03); q.writeBuffer(this.lobeUni, 0, this.lobeData); this.resize(); this.mirrored = this.options.mirror && this.reflect(i); R.main.around = this.mirrored ? this.around : this.aroundCube;
+    this.lobeData[0] = jump ? 1 : 1 - Math.exp(-Math.max(i.dt, 1 / 240) / .03); q.writeBuffer(this.lobeUni, 0, this.lobeData); this.resize(); this.mirrored = this.options.mirror && (i.mirror !== false || this.water()) && this.reflect(i); R.main.around = this.mirrored ? this.around : this.aroundCube;
   }
 
   private resize() {

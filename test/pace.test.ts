@@ -11,10 +11,10 @@ let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 214748364
 /** what the place costs, 1 = the start line: up to 1.3 where the low sun shines; from outside the car the cabin is missing */
 const place = (t: number) => 1 + .15 * (1 + Math.sin(t / 9)) * (.5 + .5 * Math.sin(t / 2.3)), OUTSIDE = .71;
 
-/** busy(t) = how much longer a picture takes because of other programs. learned = busy during the measurement. menu = seconds before the start. */
-function run(real: Cost, busy: (t: number) => number, seconds: number, { learned = 1, skew = 0, preset = 'high', menu = 3, choose = true, timer = true } = {}) {
+/** busy(t) = how much longer a picture takes because of other programs. learned = busy during the measurement. menu = seconds before the start. again = measured once more with the preset that was chosen. */
+function run(real: Cost, busy: (t: number) => number, seconds: number, { learned = 1, skew = 0, preset = 'high', menu = 3, choose = true, timer = true, again = false } = {}) {
   const P = new Pace(); seed = 7; let q = preset; const ORDER = ['low', 'medium', 'high', 'ultra'] as const, fits = { low: () => true, medium: () => P.fits(PRESETS.medium, .5, .85), high: () => P.fits(PRESETS.high, .55), ultra: () => P.fits(PRESETS.ultra, .9, 1.6) };
-  P.use(PRESETS[q]); P.learn({ fixed: real.fixed * learned + skew, output: Math.max(.05, real.output * learned - skew * 2), world: real.world * learned + skew }); if (choose) { for (const k of [...ORDER].reverse()) if (fits[k]()) { q = k; break; } P.use(PRESETS[q]); }
+  P.use(PRESETS[q]); P.learn({ fixed: real.fixed * learned + skew, output: Math.max(.05, real.output * learned - skew * 2), world: real.world * learned + skew }); if (choose) { for (const k of [...ORDER].reverse()) if (fits[k]()) { q = k; break; } P.use(PRESETS[q]); if (again) { P.correct(1 / learned); P.use(PRESETS[q]); } }
   let now = 1000, gpu = 0, shown = now, late = 0, n = 0, sum = 0, sizes = 0, z = P.size, tail = 0, tailN = 0; const sharp: number[] = [];
   for (let t = 0; t < seconds; t += HZ / 1000) {
     now += HZ; if (!P.refresh(now, 0)) continue; const outside = t < menu, c = price(real, P.size, P.scale) * (outside ? OUTSIDE : place(t)) * busy(t) * (.97 + .06 * rnd()); gpu += (c - gpu) * (gpu ? .08 : 1);
@@ -33,6 +33,10 @@ const calm = run(MAC, free, 100); check(calm.q === 'high' && calm.sizes === 0 &&
 { const r = run(MAC, t => t % 30 < 12 ? 2.1 : 1, 300); check(r.sizes <= 22 && r.world > calm.world * .85, 'a program that comes and goes every 30 s for five minutes: at most once down and up each time', say(r)); }
 { const r = run(MAC, () => 1.9, 120, { learned: 1.9 }); const s = run({ fixed: MAC.fixed * 1.9, output: MAC.output * 1.9, world: MAC.world * 1.9 }, free, 120); check(Math.abs(r.world - s.world) < .03 && r.sizes <= 3, 'busy all the time: like a slower machine', say(r)); }
 { const r = run(SLOW, free, 120); check(r.sizes <= 3, 'a slow machine stays calm', say(r)); }
+// A machine for which the finest preset is far too much, but 30 pictures a second are not: the rate has to follow the preset that is chosen after the measurement, or every drive starts with 20.
+{ const M1: Cost = { fixed: 11.7, output: 58.8, world: 11.3 }, r = run(M1, free, 4, { menu: 1 }); check(r.q === 'low' && r.P.every === 2 && r.P.changes < 2 && r.sizes === 0, 'a small laptop drives with 30 pictures a second from the start', say(r)); const l = run(M1, free, 120); check(l.P.every === 2 && l.late < .02 && l.sizes <= 2, 'and stays there', say(l));
+  // measured with the finest plants and reflections, driven with the coarsest ones
+  const o = run({ fixed: 12.3, output: 51, world: 9.8 }, free, 4, { menu: 1, learned: 1.25, again: true }); check(o.P.every === 2 && o.P.changes < 2 && o.sizes === 0, 'the preset that is driven counts, not the one that was measured', say(o)); }
 { const r = run(FAST, free, 60); check(r.q === 'ultra' && r.world > .97 && r.sizes <= 1, 'a fast machine draws everything', say(r)); }
 { const r = run(FAST, t => t < 10 ? 6 : 1, 90, { learned: 6 }); check(r.q === 'ultra' && r.world > .95, 'a fast one that was very busy', say(r)); }
 { const r = run(MAC, t => 1 + Math.min(.45, t / 400), 240); check(r.sizes <= 4 && r.late < .06, 'a laptop that gets hot', say(r)); }

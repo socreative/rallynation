@@ -56,11 +56,12 @@ struct FsOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f }
 @vertex fn fs_vertex(@builtin(vertex_index) i: u32) -> FsOut { let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u)); var o: FsOut; o.pos = vec4f(p.x * 2 - 1, 1 - p.y * 2, 0, 1); o.uv = p; return o; }
 `;
 
-/** Times of the passes, averaged over some frames. */
+/** Times of the passes, averaged over some frames. A place in the query set keeps what was written there last, so a pass that was announced and then not drawn would answer with the times of an older picture: ask pass() only where the pass begins. end() also leaves out what has not changed since the last answer. */
 export class Timer {
   readonly ms: Record<string, number> = {};
-  private set: GPUQuerySet | null = null; private buf!: GPUBuffer; private free: GPUBuffer[] = []; private names: string[] = []; private on: boolean;
-  constructor(private gpu: Gpu, private max = 48) {
+  private set: GPUQuerySet | null = null; private buf!: GPUBuffer; private free: GPUBuffer[] = []; private names: string[] = []; private on: boolean; private was: BigInt64Array;
+  constructor(private gpu: Gpu, private max = 64) {
+    this.was = new BigInt64Array(max * 2);
     this.on = gpu.timestamps; if (!this.on) return; const d = gpu.device;
     this.set = d.createQuerySet({ type: 'timestamp', count: max * 2 }); this.buf = d.createBuffer({ size: max * 16, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
     for (let i = 0; i < 4; i++) this.free.push(d.createBuffer({ size: max * 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }));
@@ -75,9 +76,9 @@ export class Timer {
     if (!this.on || !this.names.length || !this.free.length) return () => {};
     const names = this.names, b = this.free.pop()!, n = names.length * 16; enc.resolveQuerySet(this.set!, 0, names.length * 2, this.buf, 0); enc.copyBufferToBuffer(this.buf, 0, b, 0, n);
     return () => { b.mapAsync(GPUMapMode.READ, 0, n).then(() => {
-      const q = new BigInt64Array(b.getMappedRange(0, n)), sum: Record<string, number> = {}; let lo = q[0], hi = q[0];
-      names.forEach((k, i) => { const t = Number(q[i * 2 + 1] - q[i * 2]) / 1e6; if (t >= 0 && t < 1000) sum[k] = (sum[k] ?? 0) + t; if (q[i * 2] < lo) lo = q[i * 2]; if (q[i * 2 + 1] > hi) hi = q[i * 2 + 1]; });
-      sum['(gpu)'] = Number(hi - lo) / 1e6; for (const k in sum) this.ms[k] = this.ms[k] === undefined ? sum[k] : this.ms[k] * .92 + sum[k] * .08; b.unmap(); this.free.push(b);
+      const q = new BigInt64Array(b.getMappedRange(0, n)), sum: Record<string, number> = {}, was = this.was; let lo = 0n, hi = 0n, some = false;
+      names.forEach((k, i) => { const a = q[i * 2], z = q[i * 2 + 1], old = a === was[i * 2] && z === was[i * 2 + 1]; was[i * 2] = a; was[i * 2 + 1] = z; if (old) return; const t = Number(z - a) / 1e6; if (t >= 0 && t < 1000) sum[k] = (sum[k] ?? 0) + t; if (!some || a < lo) lo = a; if (!some || z > hi) hi = z; some = true; });
+      if (some) sum['(gpu)'] = Number(hi - lo) / 1e6; for (const k in sum) this.ms[k] = this.ms[k] === undefined ? sum[k] : this.ms[k] * .92 + sum[k] * .08; b.unmap(); this.free.push(b);
     }).catch(() => {}); };
   }
 }

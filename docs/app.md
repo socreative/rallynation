@@ -23,7 +23,7 @@
 1. WebGPU first, then the download. Without WebGPU, without a graphics card, with a missing file or a lost driver a page of the interface says so in plain words.
 2. The files of the chosen car and stage come side by side (8 at a time, first what is needed first). Every part of the picture is loaded and draws two small test pictures inside of error scopes. A broken part is taken out again with everything that it has hooked in, one line in the console names it (`<name> is broken and stays out`), the game goes on without it.
 3. Seven places of the stage are drawn behind the loading screen, so that no shader and no texture arrives while somebody drives. Until the measurement is over the picture has at most 1920 x 1080 pixels: the targets of a full Retina window would come on top of the peak of memory while loading.
-4. `App.calibrate()` measures three sizes of the picture and `Pace` learns the cost of this machine. As long as nobody has chosen graphics or sharpness, the preset follows from that too, anew at every visit.
+4. `App.calibrate()` measures three sizes of the picture and `Pace` learns the cost of this machine. As long as nobody has chosen graphics or sharpness, the preset follows from that too, anew at every visit. Another preset than the measured one has other plants, reflections and beams, so its price is measured once more (`reprice()`).
 
 ## Another car, another stage (`changes.ts`)
 
@@ -49,7 +49,7 @@ The page stays; only what differs is loaded. `App.spec` and `App.stage` are what
 
 ## Speed control (`pace.ts`)
 
-Time of a picture = `fixed + output · size² + world · (size · scale)²`. `size` is the size of the output / pixels of the window (chosen behind the loading screen; during a drive it changes only when nothing else helps, or when it is much too coarse), `scale` the size of the world in front of the anti-aliasing (moves while driving, in steps of .05). `load` = measured / expected time: how heavy the place is and how busy the machine is.
+Time of a picture = `fixed + output · size² + world · (size · scale)²`. `size` is the size of the output / pixels of the window (chosen behind the loading screen; during a drive it changes only when nothing else helps, or when it is much too coarse), `scale` the size of the world in front of the anti-aliasing (moves while driving, in steps of .05). `load` = measured / expected time: how heavy the place is and how busy the machine is. How many refreshes one picture takes is chosen for the preset, and again whenever another preset comes.
 
 * The start measurement stands at the start line. The heaviest places (low sun) cost up to 1.3 times as much, so `size` is chosen for them with the smallest scale; the scale then uses what is left in the lighter places.
 * Too slow for .1–.35 s: the scale goes down to what fits. Enough room for 1.5–8 s: it goes up, large steps sooner than small ones. When the smallest scale is still too slow, `size` goes down, and only when the smallest size is too slow as well, every second refresh is used. 12 % of the time stay free.
@@ -57,6 +57,7 @@ Time of a picture = `fixed + output · size² + world · (size · scale)²`. `si
 * Seat, outside and replay have a `load` each: from outside the cabin is missing and everything is cheaper, which says nothing about the next drive.
 * Displays above 60 Hz: more than 60 pictures a second only when that costs hardly any sharpness.
 * Presets: `PRESETS` holds the limits of scale and size, coarseness of the plants, size of the mirror picture in the road, steps through the sun beams, shape of the car in its shadow.
+* The time comes from `Timer` in `src/core/gpu.ts`: end of the last pass - begin of the first one. A pass that asks for its place in the query set and is then not drawn answers with the times of an older picture, and the speed control believes in a picture of half a second. So `timer.pass()` is called where the pass begins, and `end()` leaves out what has not changed since the last answer.
 * Six seconds of slow pictures at the coarsest size on Windows with a graphics unit inside of the processor: a hint how to choose the real card.
 
 ## Address of the page

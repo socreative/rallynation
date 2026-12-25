@@ -99,12 +99,14 @@ export class Rain {
 
   /** Dry glass, wiper parked, the same random numbers as at the first start. */
   reset(seed = 7) {
-    this.fresh = true;
+    this.fresh = true; this.none = true; this.drawn = this.rest = false; this.last = -1; this.run++;
     const d = this.d, n = this.n, q = d.queue, idle = new Uint32Array(n); for (let i = 0; i < n; i++) idle[i] = n - 1 - i; q.writeBuffer(this.store.idle, 0, idle); q.writeBuffer(this.store.H, 0, new Float32Array(n * 4)); const c = new Int32Array(128); c[0] = n; q.writeBuffer(this.counters, 0, c);
     const e = d.createCommandEncoder(); e.beginRenderPass({ colorAttachments: [{ view: this.field.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, -100, 0, 0] }] }).end(); q.submit([e.finish()]);
     this.rnd = new Random(seed * 7919); this.exposure = 0; this.time = 0; this.spray = 0; this.debt = 0; this.way = 0; this.wetness = 0; this.wiper.reset(); this.lastAngle = this.wiper.angle; this.turns = [-99, -99, -99, -99];
     this.streaks = []; for (let k = 0; k < 13; k++) this.streaks.push({ r: SURFACE.wiper.r0 + (SURFACE.wiper.r1 - SURFACE.wiper.r0) * (k + .5 + .8 * (this.rnd.next() - .5)) / 13, w: .26 + 1.1 * this.rnd.next() ** 2, s: .15 + 2.2 * this.rnd.next() ** 3, at: 0, next: 2 });
   }
+  /** for a dry day: no drop is left on the glass; it has been drawn like that; so nothing has to be done; time of the last water or wipe; how often it has been reset */
+  private none = true; private drawn = false; private rest = false; private last = -1; private run = 0;
   private bare = false; private turns = [-99, -99, -99, -99]; private way = 0; private wetness = 0; /** beads that hang on the side windows even when it has just stopped raining */ private hang = .25; private speed = 0;
 
   /** Runs the weather for some seconds at once, so that the glass is wet from the first picture on. Whoever forgets it after reset() gets it with the first update(). */
@@ -112,27 +114,29 @@ export class Rain {
   private fresh = true;
 
   /** Next frame. Call once per picture, before the glass is drawn. */
-  update(enc: GPUCommandEncoder, p: RainInput, forced = 0, stamps?: { sim?: GPUComputePassTimestampWrites; splat?: GPURenderPassTimestampWrites; mips?: GPUComputePassTimestampWrites }, draw = true) {
+  update(enc: GPUCommandEncoder, p: RainInput, forced = 0, stamps?: { sim?: () => GPUComputePassTimestampWrites | undefined; splat?: () => GPURenderPassTimestampWrites | undefined; mips?: () => GPUComputePassTimestampWrites | undefined }, draw = true) {
     if (this.fresh && p.rain > .01) this.warm(9, { ...p, ax: 0, ay: 0, az: 0 });
     const d = this.d, dt = Math.min(Math.max(p.dt, 0), .1), bare = this.bare = !!p.bare, n = dt > 0 && !bare ? forced || Math.min(Math.max(1, Math.ceil(dt * 110)), SLOTS) : 0, h = n ? dt / n : 0, least = p.dry ? 0 : .02, f = new Float32Array(this.stepData), u = new Uint32Array(this.stepData), from = this.wiper.angle, counts: number[] = [];
     this.wiper.mode = bare ? 'off' : this.wiper.choose(p.rain); if (bare) { this.wiper.step(dt, p.speed); this.time += dt; this.exposure += dt * Math.min(Math.max(p.rain / .65, least), 1.6); } else if ((p.splash ?? 0) > .05) { this.spray = Math.min(1.6, this.spray + p.splash! * 1.3); this.spraySide = p.splashSide ?? 0; if (this.wiper.mode === 'off' || this.wiper.mode === 'interval') this.wiper.flick(); }
     for (let k = 0; k < n; k++) {
       const o = k * STEP / 4, a0 = this.wiper.angle, was = this.wiper.direction; this.wiper.step(h, p.speed); const a1 = this.wiper.angle, now = this.wiper.direction, turn = was && now !== was ? was : 0; if (turn || (!was && now)) { this.turns.pop(); this.turns.unshift(this.time); }
       this.time += h; const rate = Math.min(Math.max(p.rain / .65, least), 1.6); this.exposure += h * rate;
-      f.set([h, this.time, p.speed, rate, -p.ay * 1e3, -p.ax * 1e3, (-9.81 - p.az) * 1e3, this.exposure, a0, a1, (a1 - a0) / h, turn], o); counts[k] = this.events(k, h, p, a0, a1); u[o + 12] = counts[k]; f[o + 13] = 0; u[o + 14] = this.rnd.int(); u[o + 15] = 0; this.spray *= Math.exp(-h / .11); if (this.spray < .01) this.spray = 0;
+      f.set([h, this.time, p.speed, rate, -p.ay * 1e3, -p.ax * 1e3, (-9.81 - p.az) * 1e3, this.exposure, a0, a1, (a1 - a0) / h, turn], o); counts[k] = this.events(k, h, p, a0, a1); u[o + 12] = counts[k]; f[o + 13] = 0; u[o + 14] = this.rnd.int(); u[o + 15] = p.dry ? 1 : 0; this.spray *= Math.exp(-h / .11); if (this.spray < .01) this.spray = 0;
     }
     this.speed = p.speed; this.hang = p.dry ? 0 : .25; this.wetness += (p.rain - this.wetness) * (1 - Math.exp(-dt / 2.5)); this.way = (this.way + dt * Math.max(0, p.speed - 8) * 11 * Math.sqrt(Math.max(p.rain, 0))) % 1e5;
+    // a dry day: as long as nothing falls on the glass and nothing is left on it, its water rests
+    if (!p.dry || p.rain > 0 || this.exposure > 0 || this.wiper.angle !== from || counts.some(k => k > 0)) { this.last = this.time; this.none = this.drawn = false; } const rest = this.rest = this.none && this.drawn; if (rest) return;
     if (n) { d.queue.writeBuffer(this.steps, 0, this.stepData, 0, n * STEP); d.queue.writeBuffer(this.falls, 0, this.fallData, 0, n * RAINFALL * BIRTH); }
     const v = new Float32Array(16); v.set([this.exposure, this.time, (this.wiper.angle - from) / Math.max(dt, 1e-4), this.wiper.angle, from, this.wiper.angle, this.n, 0]); new Uint32Array(v.buffer).set([this.micro[0], this.micro[1]], 8); v[10] = this.micro[2]; v[11] = .9; d.queue.writeBuffer(this.P, 0, v);
     if (n) {
-      const c = enc.beginComputePass({ label: 'rain sim', timestampWrites: stamps?.sim }), gw = Math.floor(SX / CELL) + 1, gh = Math.floor(SY / CELL) + 1, all = Math.ceil(this.n / 64), run = (name: string, k: number) => { c.setPipeline(this.pipes[name]); c.dispatchWorkgroups(k); };
+      const c = enc.beginComputePass({ label: 'rain sim', timestampWrites: stamps?.sim?.() }), gw = Math.floor(SX / CELL) + 1, gh = Math.floor(SY / CELL) + 1, all = Math.ceil(this.n / 64), run = (name: string, k: number) => { c.setPipeline(this.pipes[name]); c.dispatchWorkgroups(k); };
       for (let k = 0; k < n; k++) { c.setBindGroup(0, this.simGroup, [k * STEP, k * RAINFALL * BIRTH]); run('clear_grid', Math.ceil(gw * gh / 256)); run('spawn_births', 16); if (counts[k]) run('spawn_rain', Math.ceil(counts[k] / 64)); run('insert', all); run('touch', all); run('drain', all); run('move_drops', all); run('ridge', 1); } c.end();
       const r = enc.beginRenderPass({ label: 'rain field', colorAttachments: [{ view: this.field.createView(), loadOp: 'load', storeOp: 'store' }] }); r.setBindGroup(0, this.trackGroup); if (this.wiper.angle !== from) { r.setPipeline(this.splat.sector); r.draw(240); } r.setPipeline(this.splat.track); r.draw(4, this.n); r.end();
     }
     if (!draw || bare) return;
-    const r = enc.beginRenderPass({ label: 'rain splat', timestampWrites: stamps?.splat, colorAttachments: [{ view: this.water.createView({ mipLevelCount: 1 }), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] }); r.setBindGroup(0, this.splatGroup); r.setPipeline(this.splat.drop); r.draw(4, this.n); r.setPipeline(this.splat.micro); r.draw(4, this.micro[0] * this.micro[1]); r.setPipeline(this.splat.ridge); r.draw(4, RIDGE); r.end();
-    this.levels(enc, stamps?.mips);
-    if (!this.reading && this.time - this.debt > .5) { this.debt = this.time; this.reading = true; enc.copyBufferToBuffer(this.counters, 0, this.readBuf, 0, 512); d.queue.onSubmittedWorkDone().then(() => this.readBuf.mapAsync(GPUMapMode.READ)).then(() => { this.count = new Int32Array(this.readBuf.getMappedRange())[3]; this.readBuf.unmap(); this.reading = false; }).catch(() => { this.reading = false; }); }
+    const r = enc.beginRenderPass({ label: 'rain splat', timestampWrites: stamps?.splat?.(), colorAttachments: [{ view: this.water.createView({ mipLevelCount: 1 }), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] }); r.setBindGroup(0, this.splatGroup); r.setPipeline(this.splat.drop); r.draw(4, this.n); if (this.exposure > 0) { r.setPipeline(this.splat.micro); r.draw(4, this.micro[0] * this.micro[1]); } r.setPipeline(this.splat.ridge); r.draw(4, RIDGE); r.end(); this.drawn = true;
+    this.levels(enc, stamps?.mips?.());
+    if (!this.reading && this.time - this.debt > .5) { const asked = this.debt = this.time, run = this.run; this.reading = true; enc.copyBufferToBuffer(this.counters, 0, this.readBuf, 0, 512); d.queue.onSubmittedWorkDone().then(() => this.readBuf.mapAsync(GPUMapMode.READ)).then(() => { this.count = new Int32Array(this.readBuf.getMappedRange())[3]; this.readBuf.unmap(); this.reading = false; if (!this.count && run === this.run && this.last < asked - .2) this.none = true; }).catch(() => { this.reading = false; }); }
   }
 
   /** Blurred levels of the water texture. */
@@ -167,7 +171,7 @@ export class Rain {
     const c = enc.beginComputePass({ label: 'behind the glass', timestampWrites: stamp }); b.groups.forEach((g, i) => { c.setPipeline(i ? this.downPipe : this.firstPipe); c.setBindGroup(0, g); c.dispatchWorkgroups(Math.ceil(b!.sizes[i][0] / 8), Math.ceil(b!.sizes[i][1] / 8)); }); c.end();
     // the light in the drops; the surroundings are those of the last bind(), so the very first picture has none
     const q = this.drops!; if (this.cube && q.cube !== this.cube) { q.cube = this.cube; q.group = d.createBindGroup({ label: 'glass drops', layout: this.dropsLayout, entries: [{ binding: 0, resource: { buffer: this.U } }, { binding: 1, resource: this.sampler }, { binding: 2, resource: this.water.createView() }, { binding: 6, resource: b.tex.createView() }, { binding: 7, resource: this.cube }] }); }
-    const r = enc.beginRenderPass({ label: 'glass drops', timestampWrites: stampDrops, colorAttachments: q.views.map(view => ({ view, loadOp: 'clear' as const, storeOp: 'store' as const, clearValue: [0, 0, 0, 0] })) }); if (q.group && !this.bare) { r.setPipeline(this.dropsPipe); r.setBindGroup(0, this.empty); r.setBindGroup(1, this.empty); r.setBindGroup(2, q.group); r.draw(48 * 24 * 6); } r.end();
+    const r = enc.beginRenderPass({ label: 'glass drops', timestampWrites: stampDrops, colorAttachments: q.views.map(view => ({ view, loadOp: 'clear' as const, storeOp: 'store' as const, clearValue: [0, 0, 0, 0] })) }); if (q.group && !this.bare && !this.rest) { r.setPipeline(this.dropsPipe); r.setBindGroup(0, this.empty); r.setBindGroup(1, this.empty); r.setBindGroup(2, q.group); r.draw(48 * 24 * 6); } r.end();
   }
   /** Bind group for @group(2). Call prepare() with the same picture first. */
   bind(world: GPUTextureView, env: GPUTextureView): GPUBindGroup {
