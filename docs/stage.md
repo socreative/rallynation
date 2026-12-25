@@ -138,7 +138,7 @@ What the code knows about it:
 - **Exposure.** `frame.ts` goes to a darker look (`BRIGHT`) as the high sun comes out, or the gravel would burn out.
 - After the jumps the belly may touch the gravel. That is heard, but leaves no dent and no wear.
 
-`node test/summer.test.ts [kuusijarvi | pitkaharju | worbarrow] [road | drive | people]` checks files, ground, light and weather, a drive of every car both ways, and drivers from careful to full throttle.
+`node test/summer.test.ts [kuusijarvi | pitkaharju | worbarrow | hive] [road | drive | people]` checks files, ground, light and weather, a drive of every car both ways, and drivers from careful to full throttle.
 
 ## The road in Dorset
 
@@ -163,3 +163,22 @@ What the code knows about it:
 - **`downs.wgsl`** is the chalk: beds, bands of flint, stains, scree and shingle by height above the sea. The land beside the road and the hills behind it both call `coast_at()`, so a cliff looks the same on either side of their border.
 - **The sea** is `downs_sea()` in `hills.wgsl`. The blue channel of `hills_shape.avif` is the distance to the water line here (0…255 = -100…100 m); surf and shallows follow it.
 - **`summer` in `ROADS`** makes a sunny day with a dry road the usual weather, also on tarmac.
+
+## The beach in Dorset
+
+`hive`, 1604 m of sand below golden sandstone, one jump at 1262 m in the dunes, a ford at 556 m, driven both ways: `public/assets/hive`, 21 MB. The land is invented; Hive Beach is a place on the real coast. Built with the same command as Worbarrow, `all.sh hive`. The switch for everything is `SAND = True` in `roads/hive.py`.
+
+| File | What it makes |
+|---|---|
+| `roads/hive.py` | the numbers of the road and of the beach: how wide it is, how high and how steep the cliff behind it (`BEACH`), dunes, the stream, blocks beside the track, and `THINGS`: huts, boats, groynes, flags |
+| `relief.py` | `strand()`: beach, scree, wall and the edge of the land, by the distance to the water; `sand()` is the slope of the beach |
+| `over_sand.py`, `over_strand.py` | the track: two ruts, ripples, the ford, no edge; what a wheel finds (`nature()`): firm where it is damp, soft beside the line where it is dry; and what grows there |
+| `setup.py` | blocks at the foot of the wall, the tide line, the water of the stream |
+| `things.py` | huts, groynes, boats, flags on canes that give way, and a row of solids along the foot of the cliff |
+| `light.py` | shadows of rocks, huts and grass with the tool of Finland, without grass above the ground |
+
+- **`A.d.z` = 3** means beach: `strand()` in `ambient.wgsl`. `downs()` and `summer()` stay true there, `gravel()` does not, although `gravel` in `track.pack` is true.
+- **`sand.wgsl`** makes the sand of the track and of the land from one function of the place in the world, `sand_at()`. Up to about 1.5 m above the sea it is damp. The waves on the sand are `swash()`. The road mesh and the land dive under each other at 3.2 m from the middle, where both have the same height; their normals turn upwards there, or the seam would show.
+- **`gold_at()`** in `downs.wgsl` is the sandstone, `sandstone()` in `scatter_shade.wgsl` a fallen block of it, `marram()` the grass of the dunes.
+- **Water.** On a dry day puddles run away everywhere but here (`meta.sea`): the ford stays. More than 6 m from the middle everything below the sea counts as water.
+- **Dust** rises only where the sand is dry (`emit.ts`).

@@ -6,9 +6,9 @@
  * Another road has its own data files (pipeline/skye) in the place of those of Trollvei. What the game must know about it besides is asked for by the name in the head of its track.pack (Track.roadId): weather, cameras, sound. */
 import { stretchOf, wayOf } from './world/course.ts';
 
-export type RoadId = 'trollvei' | 'skye' | 'quiraing' | 'kuusijarvi' | 'pitkaharju' | 'worbarrow';
+export type RoadId = 'trollvei' | 'skye' | 'quiraing' | 'kuusijarvi' | 'pitkaharju' | 'worbarrow' | 'hive';
 export type PlaceId = 'norway' | 'skye' | 'finland' | 'dorset';
-export type StageId = 'trollvei' | 'back' | 'skye' | 'skyeback' | 'quiraing' | 'quiraingback' | 'staffin' | 'staffinback' | 'flodigarry' | 'flodigarryback' | 'kuusijarvi' | 'kuusijarviback' | 'pitkaharju' | 'pitkaharjuback' | 'koivuranta' | 'koivurantaback' | 'karhunmaki' | 'karhunmakiback' | 'worbarrow' | 'worbarrowback';
+export type StageId = 'trollvei' | 'back' | 'skye' | 'skyeback' | 'quiraing' | 'quiraingback' | 'staffin' | 'staffinback' | 'flodigarry' | 'flodigarryback' | 'kuusijarvi' | 'kuusijarviback' | 'pitkaharju' | 'pitkaharjuback' | 'koivuranta' | 'koivurantaback' | 'karhunmaki' | 'karhunmakiback' | 'worbarrow' | 'worbarrowback' | 'hive' | 'hiveback';
 
 /** Where a rally is held. */
 export interface PlaceSpec { id: PlaceId; name: string; /** one line for the menu */ about: string }
@@ -16,10 +16,10 @@ export const PLACES: Record<PlaceId, PlaceSpec> = {
   norway: { id: 'norway', name: 'Norway', about: 'Narrow road through a dark forest' },
   skye: { id: 'skye', name: 'Isle of Skye', about: 'Open moor under the mountains, hardly a tree' },
   finland: { id: 'finland', name: 'Finland', about: 'Fast gravel through a summer forest' },
-  dorset: { id: 'dorset', name: 'Dorset', about: 'Narrow tarmac above white cliffs and the sea' },
+  dorset: { id: 'dorset', name: 'Dorset', about: 'White cliffs, golden sand and the sea' },
 };
 
-export interface RoadSpec { id: RoadId; place: PlaceId; /** metres, as in its track.pack */ length: number; /** open land: hills in the distance, another air */ moor: boolean; /** for the ear: how open the land is, 1 = no wood that answers; missing = Trollvei, of which the sound knows every metre */ open?: number; /** gravel in a green summer wood instead of tarmac in autumn: another surface, dust */ gravel?: boolean; /** a clear summer day is the usual one there, and the road is dry as long as it does not rain */ summer?: boolean; /** its own data files, by the name of the file of Trollvei that they take the place of */ files: Record<string, string> }
+export interface RoadSpec { id: RoadId; place: PlaceId; /** metres, as in its track.pack */ length: number; /** open land: hills in the distance, another air */ moor: boolean; /** for the ear: how open the land is, 1 = no wood that answers; missing = Trollvei, of which the sound knows every metre */ open?: number; /** gravel in a green summer wood instead of tarmac in autumn: another surface, dust */ gravel?: boolean; /** a track over the beach: loose like gravel, but sand, and the sea beside it is deep */ sand?: boolean; /** a clear summer day is the usual one there, and the road is dry as long as it does not rain */ summer?: boolean; /** its own data files, by the name of the file of Trollvei that they take the place of */ files: Record<string, string> }
 /** The land of a road on the moor. Sky, plants, the shapes of the litter and the materials of the roadside things are those of Trollvei. */
 const moor = (dir: string): Record<string, string> => ({
   ...Object.fromEntries(['track.pack', 'run.pack', 'road.pack', 'land.pack', 'scatter.pack', 'light.pack', 'ground_light.avif', 'props.pack', 'hills.pack', 'hills_color.avif', 'hills_shape.avif', 'hills_light.avif'].map(f => ['stage/' + f, dir + f])),
@@ -34,6 +34,7 @@ export const ROADS: Record<RoadId, RoadSpec> = {
   kuusijarvi: { id: 'kuusijarvi', place: 'finland', length: 1604, moor: false, open: .35, gravel: true, summer: true, files: wood('kuusijarvi/') },
   pitkaharju: { id: 'pitkaharju', place: 'finland', length: 3208, moor: false, open: .35, gravel: true, summer: true, files: wood('pitkaharju/') },
   worbarrow: { id: 'worbarrow', place: 'dorset', length: 1604, moor: true, open: 1, summer: true, files: moor('worbarrow/') },
+  hive: { id: 'hive', place: 'dorset', length: 1604, moor: true, open: 1, gravel: true, sand: true, summer: true, files: moor('hive/') },
 };
 
 export interface StageSpec {
@@ -65,6 +66,8 @@ export const STAGES: Record<StageId, StageSpec> = {
   karhunmakiback: stage('karhunmakiback', 'Karhunmäki reversed', 'Two jumps early, then the dark wood', 24, 'pitkaharju', true, FAR),
   worbarrow: stage('worbarrow', 'Worbarrow', 'Along the edge of the chalk, the sea on your right', 25, 'worbarrow', false),
   worbarrowback: stage('worbarrowback', 'Worbarrow reversed', 'Down into the bays, the sea on your left', 26, 'worbarrow', true),
+  hive: stage('hive', 'Hive Beach', 'Flat out over wet sand, the waves on your left', 27, 'hive', false),
+  hiveback: stage('hiveback', 'Hive Beach reversed', 'Over the dunes first, then along the golden cliffs', 28, 'hive', true),
 };
 
 /** The stage that is the whole road, driven this way. */

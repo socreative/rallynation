@@ -12,7 +12,7 @@
 
 struct AmbientParams {
   s: vec4f,          // volume: u = s * x + y; z = depth of one side; w = share of the ground mist that is left out, for the driver's view (sun.ts)
-  d: vec4f,          // v = .5 + asinh(d * x) * y; z = 1: open moor (another air, another tone of the grass), 2: green downs above the sea (the air of the moor, summer), -1: gravel road through a summer wood (another surface, green leaves, a blue sky), else 0; w = length of the road
+  d: vec4f,          // v = .5 + asinh(d * x) * y; z = 1: open moor (another air, another tone of the grass), 2: green downs above the sea (the air of the moor, summer), 3: the same with the road on the beach below, -1: gravel road through a summer wood (another surface, green leaves, a blue sky), else 0; w = length of the road
   h: vec4f,          // slice = min(log2(1 + max(height - x, 0) * y) * z, w)
   hs: vec4f,         // depth coordinate = slice * x + y; z = light on the ground of the wood / light from above just over its plants, on average; free
   open: vec4f,       // x0, y0, 1 / width, 1 / height of the openness map in metres
@@ -37,6 +37,8 @@ fn evening() -> f32 { return select(0.0, F.sun, F.sunDir.x < -.8 || summer()); }
 fn summer() -> bool { return A.d.z < 0.0 || A.d.z > 1.5; }
 fn gravel() -> bool { return A.d.z < 0.0; }
 fn downs() -> bool { return A.d.z > 1.5; }
+/** A track over the beach below the cliffs: everything of the downs, but sand instead of tarmac and golden sandstone instead of chalk. */
+fn strand() -> bool { return A.d.z > 2.5; }
 /** 1 in open country and in the summer wood, 0 in the wood of the film. */
 fn elsewhere() -> f32 { return min(abs(A.d.z), 1.0); }
 /** The evening alone, without the summer day: for everything that has to do with a low sun. */

@@ -25,7 +25,7 @@ from pack import write_pack, read_pack, oct_encode, snorm, unorm, interleave
 
 # Five more puddles that the outside shots of the film added to the road (ext_b.py). They belong to every shot, so they belong to the road of the game.
 for q in [(830.0, -.15, 4.5, .75, .034), (841.5, -.20, 4.2, .70, .032), (1260.0, .95, 4.5, .62, .034), (1261.0, -.65, 4.0, .55, .028), (1216.0, -.78, 4.2, .58, .029)]:
-    if not any(abs(q[0] - p[0]) < 3 and abs(q[1] - p[1]) < .5 for p in R.POOL): R.POOL.append(q)
+    if not getattr(R, "SAND", False) and not any(abs(q[0] - p[0]) < 3 and abs(q[1] - p[1]) < .5 for p in R.POOL): R.POOL.append(q)
 
 
 def sim(name):

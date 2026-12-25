@@ -26,7 +26,7 @@ export function authorLink(before = ''): HTMLAnchorElement { const a = h('a', 'a
 export function madeBy(): HTMLAnchorElement { const a = authorLink(); a.classList.add('made'); a.replaceChildren(h('small', '', 'Made by'), h('span', 'line', ...a.childNodes)); return a; }
 
 /** What a day does to the road: 'dry tarmac', 'wet tarmac, storm' */
-export const roadOn = (look: Look, road: RoadId) => `${isDry(look, road) ? 'dry' : 'wet'} ${ROADS[road].gravel ? 'gravel' : 'tarmac'}${look === 'own' || look === 'dry' ? '' : ', ' + lookText(road, look).name.toLowerCase()}`;
+export const roadOn = (look: Look, road: RoadId) => `${isDry(look, road) ? 'dry' : 'wet'} ${ROADS[road].sand ? 'sand' : ROADS[road].gravel ? 'gravel' : 'tarmac'}${look === 'own' || look === 'dry' ? '' : ', ' + lookText(road, look).name.toLowerCase()}`;
 /** look = null: the weather is not known before the start */
 export const stageLine = (s: StageSpec, look: Look | null) => `Special stage ${s.number}${s.back ? ', reversed' : ''}, ${look ? roadOn(look, s.road) : 'random weather'}`;
 /** The title of the game as a yellow direction sign, like those beside Norwegian roads. */

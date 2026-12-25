@@ -41,7 +41,7 @@ class Ground:
         import road_mat
         t.bites = road_mat.bites; t.strips = Strips(); t.mid = Grid("env_mid", .55); t.far = Grid("env_far", 2.6)
         q = sim("env_scatter"); s, d, z = q["grass_short|s"].astype(float), q["grass_short|d"].astype(float), q["grass_short|p"][:, 2]; k = (np.abs(d) < 3.3) & (np.abs(d) > 2.7); e = z[k] - (R._i(s[k], R.Z) + R.surface(s[k], d[k])["z"] + R.verge(s[k], d[k]))
-        t.low = float(np.clip(-np.median(e) - .025, 0, .10))                                 # road_mat.Terrain: the shoulder goes down to the roots of the grass
+        t.low = 0.0 if getattr(R, "SAND", False) else float(np.clip(-np.median(e) - .025, 0, .10))                                 # road_mat.Terrain: the shoulder goes down to the roots of the grass
 
     def land(t, s, d):
         """Terrain meshes only."""
@@ -55,7 +55,8 @@ class Ground:
         s, d = np.broadcast_arrays(np.asarray(s, float), np.asarray(d, float)); shape = s.shape; s, d = s.ravel(), d.ravel(); a = np.abs(d); z = np.empty(len(s)); m = a < 4.2
         if m.any():
             sm, dm, am = s[m], d[m], a[m]; r = R.surface(sm, dm) if q is None else {k: v.ravel()[m] for k, v in q.items()}; x = r["z"] + R.verge(sm, dm) - t.low * sst(.05, .46, r["over"] + t.bites(sm, np.sign(dm))); o = am > 3.0
-            if o.any():
+            if o.any() and getattr(R, "SAND", False): w = sst(3.24, 3.44, am[o]); x[o] = x[o] * (1 - w) + t.strips.at([t.strips.z], sm[o], dm[o])[0] * w       # sand: both meshes have the same height there
+            elif o.any():
                 n = fbm(sm[o] / .8, dm[o] / .8, 83, 3); l = t.strips.at([t.strips.z], sm[o], dm[o])[0]; w = sst(3.05, 3.50, am[o] + .15 * n); x[o] = np.maximum(x[o] * (1 - w) + (l + .014 + .045 * n - .085 * sst(3.35, 4.0, am[o])) * w, np.where(am[o] > 3.05, l, -9))
             z[m] = x
         if (~m).any(): z[~m] = t.land(s[~m], d[~m])
@@ -64,6 +65,7 @@ class Ground:
     def nature(t, s, d, q):
         """What lies there: standing water (m), loose dirt, softness, repair patch (0..1, .5 = its border, 25 cm wide ramp). q = route.surface(s, d)."""
         s, d = np.broadcast_arrays(np.asarray(s, float), np.asarray(d, float)); a = np.abs(d); over = q["over"]; bare, turf, moss, mud = (x.reshape(s.shape) for x in t.strips.at([t.strips.m[k] for k in ("bare", "turf", "moss", "mud")], s.ravel(), d.ravel()))
+        if getattr(R, "SAND", False): return np.where(over < .25, np.clip(q["water"], 0, None), 0), *R.nature(s, d, t.top(s, d, q), q), np.zeros(s.shape)
         out = sst(2.85, 3.55, a); edge = sst(-.05, .10, over + t.bites(s, np.sign(d)))                    # 0 -> 1: from the shoulder to the meadow; from the tarmac to the shoulder
         dirt = np.clip(q["dirt"], 0, 1) * (1 - out) + np.clip(.95 * np.maximum(bare, mud) + .25 * (1 - turf), 0, 1) * out; soft = .42 * edge * (1 - out) + np.clip(.92 - .48 * bare * (1 - mud) + .08 * np.maximum(moss, mud), 0, 1) * out
         if getattr(R, "GRAVEL", False): on = 1 - edge; dirt = np.maximum(dirt, on * (.84 + .16 * np.clip(q["dirt"], 0, 1))); soft = np.maximum(soft, on * .10 * np.clip(q["dirt"], 0, 1) ** 2)       # a gravel road is loose everywhere, a little less where the wheels have swept it

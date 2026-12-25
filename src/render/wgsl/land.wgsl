@@ -42,6 +42,7 @@ fn screen_slope(rel: vec3f, n: vec3f, h: f32) -> vec3f { let a = dpdx(rel); let 
 fn moor_tone(c: vec3f, spots: f32, k: f32) -> vec3f { return mix(c, mix(vec3f(1.50, .92, .28), vec3f(1.80, .81, .25), smoothstep(.40, .62, spots)) * (lum(c) * 1.25), k * A.d.z); }
 
 fn land_ground(i0: LandIn) -> Ground {
+  if (strand()) { return sand_land(i0); }
   var i = i0; if (REF > 0) { let q = fract(noise4(i.pix.xy, F.frame).xy + fract(f32(F.frame) * vec2f(.7548777, .5698403))) - .5; i.xy += dpdx(i0.xy) * q.x + dpdy(i0.xy) * q.y; i.m += dpdx(i0.m) * q.x + dpdy(i0.m) * q.y; i.k += dpdx(i0.k) * q.x + dpdy(i0.k) * q.y; }
   let near = 1 - REF; var p: Spot; p.xy = i.xy; p.origin = i.origin; p.dx = dpdx(i0.xy) * near; p.dy = dpdy(i0.xy) * near; let foot = max(vec2f(length(vec2f(p.dx.x, p.dy.x)), length(vec2f(p.dx.y, p.dy.y))), vec2f(1e-6)); let lg = log2(foot); let geo = normalize(i.normal);
   let fine = textureSampleGrad(noiseTex, softRepeat, p.xy * .1 + fract(p.origin * .1), N_FINE, p.dx * .1, p.dy * .1); let big = textureSampleLevel(noiseTex, softRepeat, (p.xy + p.origin) / 75, N_COARSE, 0);
@@ -74,9 +75,9 @@ fn land_ground(i0: LandIn) -> Ground {
 fn land_surface(i: LandIn) -> Surface { return land_ground(i).s; }
 
 /** Mean colours by the masks, for the mirror, the cube around the car and far away. */
-fn land_color(m: vec4f, wet: f32) -> vec3f { var c = vec3f(.128, .078, .034); c = mix(c, vec3f(.070, .079, .020), smoothstep(.3, .7, m.y)); c = mix(c, vec3f(.107, .108, .041), smoothstep(.3, .7, m.x)); if (downs()) { c = vec3f(.116, .118, .045) * downs_lift(); } else if (A.d.z > 0) { c = moor_tone(c, .5, .85); } c = mix(c, vec3f(.104, .083, .056), smoothstep(.35, .65, m.z)); return c * mix(1, .6, wet) * (1.25 * shot_tone(.9)); }
+fn land_color(m: vec4f, wet: f32) -> vec3f { var c = vec3f(.128, .078, .034); c = mix(c, vec3f(.070, .079, .020), smoothstep(.3, .7, m.y)); c = mix(c, vec3f(.107, .108, .041), smoothstep(.3, .7, m.x)); if (strand()) { return mix(sand_mean(1.4), vec3f(.150, .145, .058) * downs_lift(), smoothstep(.3, .7, m.x)); } if (downs()) { c = vec3f(.116, .118, .045) * downs_lift(); } else if (A.d.z > 0) { c = moor_tone(c, .5, .85); } c = mix(c, vec3f(.104, .083, .056), smoothstep(.35, .65, m.z)); return c * mix(1, .6, wet) * (1.25 * shot_tone(.9)); }
 
 @vertex fn land_vs(v: LandVertex, @builtin(instance_index) id: u32) -> LandIn { return land_vertex(v, id); }
 @fragment fn land_fs(i: LandIn) -> @location(0) vec4f { return vec4f(shade_ground(land_ground(i), i.rel, i.k.zw, i.pix.xy, 0), 1); }
 /** Slopes that the mirror sees from below get the alpha -1: they are holes of the world and not sky. */
-@fragment fn land_far(i: LandIn, @builtin(front_facing) front: bool) -> @location(0) vec4f { return vec4f(land_color(i.m, i.k.x) * ground_light(i.k.zw, 1), select(-1.0, 1.0, front)); }
+@fragment fn land_far(i: LandIn, @builtin(front_facing) front: bool) -> @location(0) vec4f { if (strand()) { return vec4f(sand_far(i), select(-1.0, 1.0, front)); } return vec4f(land_color(i.m, i.k.x) * ground_light(i.k.zw, 1), select(-1.0, 1.0, front)); }

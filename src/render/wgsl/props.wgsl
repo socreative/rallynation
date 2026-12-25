@@ -64,6 +64,18 @@ fn props_noise(pix: vec2f) -> f32 { let p = floor(pix) + 5.588238 * f32(F.frame 
 /** Part of the footprint w around x where fract(x) > .5. */
 fn props_wave(x: f32, w: f32) -> f32 { let a = x - w * .5; let b = x + w * .5; return ((floor(b) * .5 + max(fract(b) - .5, 0)) - (floor(a) * .5 + max(fract(a) - .5, 0))) / w; }
 
+/** Paint and wood without a picture (pipeline/dorset/things.py): the level of the pictures is 20.48 and more there, what is above it is the colour, 4 bits each. uv = metres / 16 across the boards and along them, u = 0: no boards. */
+fn is_painted(i: PropsIn) -> bool { return i.level > 20.4; }
+fn grain(p: vec2f) -> f32 { let i = floor(p); let f = p - i; let u = f * f * (3 - 2 * f); let q = vec2u(vec2i(i) + 32768); let k = q.x + q.y * 65536u; return mix(mix(hash1(k), hash1(k + 1u), u.x), mix(hash1(k + 65536u), hash1(k + 65537u), u.x), u.y); }
+/** foot = fwidth of the uv and of the place, taken before any branch */
+fn painted(i: PropsIn, foot: vec2f) -> vec3f {
+  let k = u32(i.level * 100 + .5) - 2048u; var c = pow(vec3f(vec3u(k >> 8u, k >> 4u, k) & vec3u(15u)) / 15, vec3f(2.2)) * .80; let u = i.uv.x * 16 / .145; let v = i.uv.y * 16; let w = max(foot.x * 16 / .145, 1e-4); let p = i.rel + V.cam; let id = floor(u);
+  if (i.uv.x > .002) { let f = abs(fract(u) - .5); let line = sat((f - .5 + .05 + w * .5) / w) * min(.05 / (w * .5), 1.0); c *= (1 - .55 * line) * mix(1, .84 + .30 * hash1(u32(i32(id) + 900)), sat(1.5 - w)); }
+  let see = 1 - smoothstep(.02, .09, foot.y); let n = mix(vec4f(.5), vec4f(grain(vec2f(u * 6.9 + 3, v * 1.1)), grain(vec2f((p.x + p.y) * 7, p.z * 9)), grain(vec2f(u * 2.3, v * 3.7 + 9)), grain(vec2f((p.x - p.y) * 3, p.z * 4))), see); c *= .86 + .28 * n.x; let low = i.place.z; c = mix(c, vec3f(.34, .26, .165), .45 * smoothstep(.55, .02, low + (n.y - .5) * .3) + .10 * n.z);           // sand on the lowest boards, salt all over
+  let sea = p.z + 6; return mix(c, vec3f(.062, .066, .030), .78 * smoothstep(.95, .30, sea + (n.w - .5) * .5));                                                    // weed as far up as the tide goes
+}
+fn props_foot(i: PropsIn) -> vec2f { return vec2f(fwidth(i.uv.x), length(fwidth(i.rel))); }
+fn props_paint(i: PropsIn, foot: vec2f) -> Surface { var s = surface_default(); s.geo = normalize(i.n); s.normal = s.geo; s.albedo = painted(i, foot); s.ao = i.k.y; s.rough = .55; return s; }
 fn props_surface(i: PropsIn) -> Surface {
   // level of detail limited per picture, so that neighbours in the atlas do not bleed into each other
   let size = vec2f(textureDimensions(propsBase)); var dx = dpdx(i.uv); var dy = dpdy(i.uv); let a = length(dx * size); let b = length(dy * size); let level = log2(max(max(a, b) / min(max(a, b) / max(min(a, b), 1e-4), 8.0), 1e-4)); let k = exp2(min(i.level - level, 0)); dx *= k; dy *= k;
@@ -75,12 +87,12 @@ fn props_ribbon(i: PropsIn) -> Surface { var s = surface_default(); let x = i.uv
 
 fn props_gone(i: PropsIn) -> bool { return (i.k.z > .001 && i.k.z < .999) || i.k.x < props_noise(i.pos.xy); }
 fn props_lit(i: PropsIn, s: Surface) -> vec4f { return vec4f(shade(s, i.rel, ambient_fetch(i.place.xy, i.place.z), sun_visible(i.rel, s.geo, i.pos.xy), vec3f(0)), 1); }
-@fragment fn props_fs(i: PropsIn) -> @location(0) vec4f { let s = props_surface(i); if (props_gone(i)) { discard; } return props_lit(i, s); }
+@fragment fn props_fs(i: PropsIn) -> @location(0) vec4f { let foot = props_foot(i); var s = props_surface(i); if (is_painted(i)) { s = props_paint(i, foot); } if (props_gone(i)) { discard; } return props_lit(i, s); }
 @fragment fn props_tape_fs(i: PropsIn) -> @location(0) vec4f { let s = props_ribbon(i); if (props_gone(i)) { discard; } return props_lit(i, s); }
 
 /** Mirror and cube: no bumps, no gloss. */
 fn props_plain(i: PropsIn, c: vec3f, n: vec3f, ao: f32) -> vec4f {
   var o = c * ambient_eval(ambient_fetch(i.place.xy, i.place.z), n) * ao; if (F.sun > 0) { let NoL = dot(n, F.sunDir); if (NoL > 0) { o += F.sunColor * F.sun * sun_visible_vertex(i.rel) * NoL * c / PI; } } return vec4f(o, 1);
 }
-@fragment fn props_far(i: PropsIn) -> @location(0) vec4f { let c = textureSampleBias(propsBase, propsSampler, i.uv, 1).rgb; let ao = textureSampleBias(propsOrm, propsSampler, i.uv, 1).r * i.k.y; return props_plain(i, c, normalize(i.n), ao); }
+@fragment fn props_far(i: PropsIn) -> @location(0) vec4f { let foot = props_foot(i); let c = textureSampleBias(propsBase, propsSampler, i.uv, 1).rgb; let ao = textureSampleBias(propsOrm, propsSampler, i.uv, 1).r * i.k.y; if (is_painted(i)) { return props_plain(i, painted(i, foot), normalize(i.n), i.k.y); } return props_plain(i, c, normalize(i.n), ao); }
 @fragment fn props_tape_far(i: PropsIn) -> @location(0) vec4f { let s = props_ribbon(i); if (i.k.z > .001 && i.k.z < .999) { discard; } return props_plain(i, s.albedo, s.normal, 1); }

@@ -142,13 +142,16 @@ def wide_volume(m, mu, mv, px, u0, a0, cell, z, zx, zy, U, ahead, se, ce, disc, 
 def avif(name, a, q): f = os.path.join(OUT, name); Image.fromarray(np.round(np.sqrt(np.clip(a, 0, 1)) * 255).astype(np.uint8)).save(f + ".tmp.avif", quality=q, subsampling="4:4:4", speed=6); os.replace(f + ".tmp.avif", f); say(name, a.shape, os.path.getsize(f))
 
 
-def sun(w, g):
+def sun(w, g, low=None):
+    """low: other things for the ground, with the grass that would only darken itself in the volume."""
     se, ce = np.sin(EL), np.cos(EL); U, V, D = np.array([*RIGHT, 0.]), UP, DIR; s, x, y, head = road_line(); X, Y = np.meshgrid(np.arange(g.w) + g.x0, np.arange(g.h) + g.y0); cu, ca = X * RIGHT[0] + Y * RIGHT[1], X * AHEAD[0] + Y * AHEAD[1]
     # ---- tiles that touch the road and its surroundings
     u0, a0 = np.floor(cu.min() / TILE) * TILE, np.floor(ca.min() / TILE) * TILE; cols, rows = int((cu.max() - u0) / TILE) + 1, int((ca.max() - a0) / TILE) + 1; cx = u0 + (np.arange(cols) + .5) * TILE; cy = a0 + (np.arange(rows) + .5) * TILE; ru, ra = x * RIGHT[0] + y * RIGHT[1], x * AHEAD[0] + y * AHEAD[1]
     d = np.sqrt((np.maximum(np.abs(cx[None, :, None] - ru) - TILE / 2, 0)) ** 2 + (np.maximum(np.abs(cy[:, None, None] - ra) - TILE / 2, 0)) ** 2).min(-1); at = np.argwhere(d < NEAR)[:, ::-1]; on = d[at[:, 1], at[:, 0]] < ON_ROAD; want = np.where(on, np.cumsum(on) - 1, -1); say(len(at), "tiles of", cols, "x", rows, "-", on.sum(), "with ground")
     vol = np.zeros((len(at), LAYERS, VOL + 2, VOL + 2), np.float32); gnd = np.zeros((on.sum(), GND, GND), np.float32); f = w.foot; box = np.stack([f @ U, f @ V], 1)
-    tiles(at.astype(np.int64), u0, a0, w.tri, w.first[w.var], w.count[w.var], w.turn, f, box, w.size, w.wide, U, V, D, DISC, g.z, g.x0, g.y0, AHEAD, want, vol, gnd, .05, TILE, VOL, GND, GND_IN, LAYERS, STEP, 0); say("tiles: mean sun on the ground", gnd.mean().round(3), "in the volume, bottom to top", vol.mean((0, 2, 3))[[0, 9, 18, 27]].round(2).tolist())
+    tiles(at.astype(np.int64), u0, a0, w.tri, w.first[w.var], w.count[w.var], w.turn, f, box, w.size, w.wide, U, V, D, DISC, g.z, g.x0, g.y0, AHEAD, want, vol, gnd, .05, TILE, VOL, GND, GND_IN, LAYERS, STEP, 0)
+    if low: o = np.stack([low.foot @ U, low.foot @ V], 1); k = np.nonzero(on)[0]; tiles(at[k].astype(np.int64), u0, a0, low.tri, low.first[low.var], low.count[low.var], low.turn, low.foot, o, low.size, low.wide, U, V, D, DISC, g.z, g.x0, g.y0, AHEAD, want[k], np.zeros((len(k), 1, VOL + 2, VOL + 2), np.float32), gnd, .05, TILE, VOL, GND, GND_IN, 1, STEP, 0)
+    say("tiles: mean sun on the ground", gnd.mean().round(3), "in the volume, bottom to top", vol.mean((0, 2, 3))[[0, 9, 18, 27]].round(2).tolist())
     # ---- the rest of the wood, coarse
     px = .25; mu, mv = u0 - 4, (f @ V).min() - 20; m = np.full((int(((f @ V + w.size).max() - mv) / px) + 60, int((cols * TILE + 8) / px)), -1e9, np.float32); draw(m, mu, mv, px, w.tri, w.far_first[w.var], w.far_count[w.var], w.turn, f, U, V, D, np.arange(len(f))); nu, na = int(cols * TILE / WIDE), int(rows * TILE / WIDE); far = np.zeros((LAYERS, na, nu), np.float32)
     wide_volume(m, mu, mv, px, u0, a0, WIDE, g.z, g.x0, g.y0, RIGHT, AHEAD, se, ce, DISC, STEP, far); mean = np.stack([gaussian_filter(k, 2.0) for k in far])[:, :na // 2 * 2, :nu // 2 * 2]; mean = mean.reshape(LAYERS, na // 2, 2, nu // 2, 2).mean((2, 4)); say("wide", far.shape, far.mean((1, 2))[[0, 9, 18, 27]].round(2).tolist())

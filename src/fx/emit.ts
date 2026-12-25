@@ -77,7 +77,7 @@ export class Emitter {
 
   private wheel(k: number, w: number, e0: number, e1: number, a: Float64Array, b: Float64Array) {
     const at = w * W, g = (n: number) => a[at + n] + (b[at + n] - a[at + n]) * e1; if (g(10) < .5) return;
-    const v = g(5), U = g(6), speed = Math.max(Math.abs(v), Math.abs(U) * .7), h = g(7), soft = g(9), wet = this.film * (1 - .85 * soft), rear = w > 1 ? 1 : 0; if (speed < 1.5) return;
+    const v = g(5), U = g(6), speed = Math.max(Math.abs(v), Math.abs(U) * .7), h = g(7), soft = g(9), sea = Track.last?.meta.sea, wet = Math.max(this.film, sea === undefined ? 0 : clamp(h / .02)) * (1 - .85 * soft) /* a ford is wet on a dry day too */, rear = w > 1 ? 1 : 0; if (speed < 1.5) return;
     const q = Math.min(speed / 30, 1.5) ** 1.6, deep = clamp((h - .0025) / .024, 0, 1.8), film = ((.0011 + h) / .0011) ** .4;
     const put = (kind: number, area: number, count: number, aim?: Aim) => this.job(kind, k, w, area * TICK, count * TICK, e0, e1, a, b, aim), slipL = Math.abs(g(15)), slipQ = Math.abs(g(16)), slide = Math.hypot(slipL, slipQ), dirt = g(8);
     // m² of drops per second and how many of them are drawn
@@ -92,8 +92,8 @@ export class Emitter {
     const across = clamp((slipQ - 1.2) / 9), rub = clamp((slide - 1.5) / 13, 0, 1.3); if (across > 0) put(KIND.plough, 1.5 * across * wet * AMOUNT.plough, 5200 * across * wet, { water: Math.min(slipQ, 16) });
     const gravel = Track.last?.meta.gravel === true; if (rub > 0 && soft < .8 && !gravel) { const sx = g(3) * v - g(13) * U, sy = g(4) * v - g(14) * U, l = Math.hypot(sx, sy) || 1; put(KIND.steam, 2.6 * rub * (1 - soft) * AMOUNT.steam * (.35 + .65 * this.wet), 420 * Math.min(rub, 1), { fx: sx / l, fy: sy / l, spin: .30 * Math.min(l, 18), hx: g(3), hy: g(4), v: v * .38 }); }
     // dirt that sticks to the tread, much more of it beside the road and when the wheel spins or slides
-    const src = clamp(dirt + soft * 1.2) + .05 * wet; put(KIND.mud, .01, 900 * src * Math.min(1.4, .25 + speed / 26 + slide / 9) * (.55 + .9 * hash(k >> 4, w) / 4294967296)); const dust = (1 - this.wet) * clamp(dirt * .9 + soft * .8 - .06) * clamp((speed - 3) / 22, 0, 1.3) * (1 + 1.2 * clamp(slide / 8)); if (dust > .01) { if (gravel && soft < .5) put(KIND.cloud, 130 * dust * (rear ? 1.3 : .7) * AMOUNT.cloud, 300 * Math.min(dust * 1.2, 1), { spin: -.06 * speed, hx: g(3), hy: g(4), v: v * .42 }); else put(KIND.dust, 3.4 * dust * (rear ? 1.2 : .8) * AMOUNT.dust, 260 * Math.min(dust * 1.5, 1), { spin: -.10 * speed, hx: g(3), hy: g(4), v: v * .30 }); }
-    if (soft > .25) put(KIND.leaf, .01, (gravel ? 8 : 26) * soft * Math.min(1, speed / 14));
+    const src = clamp(dirt + soft * 1.2) + .05 * wet; put(KIND.mud, .01, (sea === undefined ? 900 : 420) * src * Math.min(1.4, .25 + speed / 26 + slide / 9) * (.55 + .9 * hash(k >> 4, w) / 4294967296)); const dust = (1 - this.wet) * (sea === undefined ? 1 : clamp((g(2) - sea - 1) / 1.1)) /* wet sand does not rise */ * clamp(dirt * .9 + soft * .8 - .06) * clamp((speed - 3) / 22, 0, 1.3) * (1 + 1.2 * clamp(slide / 8)); if (dust > .01) { if (gravel && soft < (sea === undefined ? .5 : .8)) put(KIND.cloud, 130 * dust * (rear ? 1.3 : .7) * AMOUNT.cloud, 300 * Math.min(dust * 1.2, 1), { spin: -.06 * speed, hx: g(3), hy: g(4), v: v * .42 }); else put(KIND.dust, 3.4 * dust * (rear ? 1.2 : .8) * AMOUNT.dust, 260 * Math.min(dust * 1.5, 1), { spin: -.10 * speed, hx: g(3), hy: g(4), v: v * .30 }); }
+    if (soft > .25 && sea === undefined) put(KIND.leaf, .01, (gravel ? 8 : 26) * soft * Math.min(1, speed / 14));
   }
 
   private gas = 0;

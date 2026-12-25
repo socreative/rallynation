@@ -23,7 +23,7 @@ class Things:
     """The pieces of props.pack with their old places, their new ones and the turn between them. more, plan: a line of PLAN; what belongs to the race comes with the first one."""
     def __init__(t, more, plan):
         t.meta, t.A = read_pack(os.path.join(OLD, "props.pack")); t.p = t.A["pieces"].astype(float); t.type = [t.meta["pieceTypes"][int(k)] for k in t.p[:, 4]]; beyond = (t.p[:, 1] < 0) | ((t.p[:, :2] - [R0.X[-1], R0.Y[-1]]) @ [np.sin(R0.HEAD[-1]), np.cos(R0.HEAD[-1])] > 0)
-        t.s, t.d = stage_of(R0.X, R0.Y, t.p[:, :2]); t.race = (t.p[:, 3] >= 10104) & (t.p[:, 3] < 10121); t.s2, t.d2 = t.s + np.where(t.race, (L - L0) * (t.s > 800), more), t.d.copy(); keep = ~beyond & ~t.race & np.isin(t.type, ("post", "fence")); keep |= t.race & (more == 0)
+        t.s, t.d = stage_of(R0.X, R0.Y, t.p[:, :2]); t.race = (t.p[:, 3] >= 10104) & (t.p[:, 3] < 10121); t.s2, t.d2 = t.s + np.where(t.race, (L - L0) * (t.s > 800), more), t.d.copy(); keep = ~beyond & ~t.race & np.isin(t.type, ("post", "fence")); keep &= getattr(R._N, "POSTS", True); keep |= t.race & (more == 0)
         for kind, a, b, to, d in plan:
             k = (np.array(t.type) == kind) & (t.s >= a) & (t.s <= b) & ~t.race & ~beyond; assert k.any(), (kind, a); t.s2[k] += to - more - (a if kind == "tape" else (a + b) / 2); keep |= k
             if d is not None: m = np.abs(t.d[k]).mean(); t.d2[k] = np.sign(d) * (np.abs(t.d[k]) - m) + d
@@ -41,9 +41,10 @@ def furniture():
     sys.path.insert(0, os.path.join(GAME, "pipeline", "stage")); _, T = read_pack(os.path.join(GAME, "public/assets/stage/track.pack")); old = T["solids"].astype(float); rows, kinds = [], []
     for t in (Things(*p) for p in PLANS):
         for i in np.nonzero(t.keep & ~t.race)[0]: kinds.append(t.type[i]); q = old[int(t.p[i, 3])]; rows.append([t.foot[i, 0], t.foot[i, 1], q[2], t.foot[i, 2] + q[3] - t.p[i, 2], q[4]])
+    if hasattr(R._N, "THINGS"): rows += things().solids()
     np.save(os.path.join(BUILD, "furniture.npy"), np.array(rows)); print("furniture", {k: kinds.count(k) for k in sorted(set(kinds))})
     # ---- what lies on the tarmac
-    m, A = read_pack(os.path.join(OLD, "scatter.pack")); W, sd = A["inst"].reshape(-1, 16).copy().view("<u4").reshape(-1, 4), A["sd"].reshape(-1, 2); r = np.random.default_rng(8); out = {"classes": []}; share = dict(litter_leaf=.10, litter_twig=.35, litter_spray=0)
+    m, A = read_pack(os.path.join(OLD, "scatter.pack")); W, sd = A["inst"].reshape(-1, 16).copy().view("<u4").reshape(-1, 4), A["sd"].reshape(-1, 2); r = np.random.default_rng(8); out = {"classes": []}; share = dict(litter_leaf=.10, litter_twig=.35, litter_spray=0) | getattr(R._N, "LITTER", {})
     for c in m["classes"]:
         if c["name"] not in m["litter"] or share.get(c["name"], 1) == 0: continue
         a, b = c["cell"][-m["firstCell"]], c["cell"][-m["firstCell"] + 161]; n = c["name"]; u = c["tilt"]; parts = []; out["classes"].append(n); out[n + "|variants"] = np.array([m["variants"][v] for v in c["variants"]]); out[n + "|tilt"] = u
@@ -78,6 +79,13 @@ def props():
         nodes.append(dict(name=f"s{b * 50:04d}", parent=None, lo=lo.round(5).tolist(), size=sz.round(5).tolist(), draws=draws))
     meta = dict(t.meta, nodes=nodes); meta.pop("triangles", None); publish("props.pack", meta, dict(vb=np.concatenate(VB), wh=np.concatenate(WH), ib=np.concatenate(IB), pieces=pieces), dict(vb="vertex", wh="vertex", ib="index", pieces="vertex")); print(len(nodes), "nodes", base, "points", len(pieces), "pieces")
 
+    if hasattr(R._N, "THINGS"): things().mesh()
+
+
+def things():
+    """What else stands beside a road in Dorset."""
+    sys.path.append(os.path.join(HERE, "..", "dorset")); import things as q; return q
+
 
 def copy(so, trees, t, more, before):
     """All points at their new places for one line of PLAN: N, s; ok = the point is used; its pieces, whose numbers follow after `before` others."""
@@ -88,7 +96,9 @@ def copy(so, trees, t, more, before):
     lo, size = (np.array([n[k] for n in t.meta["nodes"]], float) for k in ("lo", "size")); P = lo[node] + half[:, :3] / 65535 * size[node]; k = (half[:, 3] >> 6).astype(int); w = (half[:, 3] & 63) / 63.0
     # firm things: only the heads of the culverts stay
     import side_plan as PL
-    s, d = stage_of(R0.X, R0.Y, P[:, :2]); cul = np.array([(a - more, b * PL.HEAD) for a, b in PL.CULVERTS if 0 <= a - more < L0], float); near = cKDTree(cul * [1, .5]).query(np.c_[s, d * .5])[1]; firm = k == 0; ok = np.where(firm, (np.abs(s - cul[near, 0]) < 2.2) & (np.abs(d - cul[near, 1]) < 2.6) & (P[:, 1] > 0), False)
+    s, d = stage_of(R0.X, R0.Y, P[:, :2]); cul = np.array([(a - more, b * PL.HEAD) for a, b in PL.CULVERTS if 0 <= a - more < L0], float); firm = k == 0
+    if not len(cul): cul = np.array([[-1e4, 9.0]])                                                             # no pipe under this road
+    near = cKDTree(cul * [1, .5]).query(np.c_[s, d * .5])[1]; ok = np.where(firm, (np.abs(s - cul[near, 0]) < 2.2) & (np.abs(d - cul[near, 1]) < 2.6) & (P[:, 1] > 0), False)
     ref = lambda Q, a, q: Q._i(a, Q.Z) + Q.surface(a, q)["z"] + Q.verge(a, q); q3 = np.sign(cul[:, 1]) * 3.15; f0 = np.c_[R0.xy(cul[:, 0], cul[:, 1]), ref(R0, cul[:, 0], q3)]; c1 = cul[:, 0] + more; f1 = np.c_[R.xy(c1, cul[:, 1]), ref(R, c1, q3)]; ct = R.heading(c1) - R0._i(cul[:, 0], R0.HEAD)
     N = np.empty_like(P); N[firm] = f1[near[firm]] + turned(P[firm] - f0[near[firm]], ct[near[firm]]); a = np.where(firm, ct[near], 0.0); i = np.maximum(k - 1, 0); j = np.minimum(i + 1, len(t.p) - 1); two = ~firm & np.isin(np.array(t.type)[i], ("tape", "fence")) & (w > 0); ok |= ~firm & t.keep[i] & (~two | (t.keep[j] & (np.hypot(*(t.foot[i, :2] - t.foot[j, :2]).T) < 9)))
     A1, A2 = (t.foot[x] + turned(P - t.p[x, :3], t.turn[x]) for x in (i, j)); g = np.where(two, w, 0)[:, None]; N[~firm] = (A1 * (1 - g) + A2 * g)[~firm]; a = np.where(firm, a, t.turn[i] * (1 - g[:, 0]) + t.turn[j] * g[:, 0])

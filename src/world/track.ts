@@ -65,7 +65,7 @@ export interface RunPoint {
 
 interface GridMeta { ds: number; d0: number; dd: number; unit: number; ns: number; nd: number }
 export interface TrackMeta {
-  /** the road is gravel from edge to edge */ gravel?: boolean;
+  /** the road is gravel from edge to edge */ gravel?: boolean; /** a track over the beach: height of the sea beside it, metres of the world */ sea?: number;
   length: number; ds: number; n: number; halfWidth: number; jump: number; /** all of them, when there is more than one */ jumps?: number[]; /** missing = Trollvei */ road_id?: RoadId; /** x, y and direction of the road where it ends; missing = Trollvei */ finish?: number[];
   road: GridMeta; land: GridMeta; surf: { ds: number; d0: number; dd: number; ns: number; nd: number; waterUnit: number };
   sdmap: { x0: number; y0: number; step: number; w: number; h: number; sUnit: number; dUnit: number };
@@ -230,7 +230,7 @@ export class Track {
   /** Water, dirt, softness at (s, d). Further than 8 m from the centre line the values of the border are used. */
   surface(s: number, d: number, out: SurfacePoint = surfacePoint()): SurfacePoint {
     s = foldS(s); const g = this.meta.surf, a = this.surf, f = clamp(s / g.ds, 0, g.ns - 1.000001), i = Math.floor(f), u = f - i, e = clamp((d - g.d0) / g.dd, 0, g.nd - 1.000001), j = Math.floor(e), v = e - j, p = 4 * (i * g.nd + j), q = p + 4 * g.nd, w00 = (1 - u) * (1 - v), w01 = (1 - u) * v, w10 = u * (1 - v), w11 = u * v, k = 1 / 255;
-    out.water = (a[p] * w00 + a[p + 4] * w01 + a[q] * w10 + a[q + 4] * w11) * g.waterUnit; out.dirt = (a[p + 1] * w00 + a[p + 5] * w01 + a[q + 1] * w10 + a[q + 5] * w11) * k; out.soft = (a[p + 2] * w00 + a[p + 6] * w01 + a[q + 2] * w10 + a[q + 6] * w11) * k; out.patch = (a[p + 3] * w00 + a[p + 7] * w01 + a[q + 3] * w10 + a[q + 7] * w11) * k; return out;
+    out.water = (a[p] * w00 + a[p + 4] * w01 + a[q] * w10 + a[q + 4] * w11) * g.waterUnit; out.dirt = (a[p + 1] * w00 + a[p + 5] * w01 + a[q + 1] * w10 + a[q + 5] * w11) * k; out.soft = (a[p + 2] * w00 + a[p + 6] * w01 + a[q + 2] * w10 + a[q + 6] * w11) * k; out.patch = (a[p + 3] * w00 + a[p + 7] * w01 + a[q + 3] * w10 + a[q + 7] * w11) * k; if (this.meta.sea !== undefined && Math.abs(d) > 6) out.water = Math.max(out.water, this.meta.sea - this.height(s, d)); return out;
   }
 
   // ---------------------------------------------------------------- solid things

@@ -28,7 +28,7 @@ def heights():
     s, d = axes(LAND); h = 0; o = (np.arange(4) + .5) / 4 - .5
     for a in o:
         for b in o: h = h + rows(np.clip(s + a * LAND["ds"], 0, R.L), d + b * LAND["dd"], G.top) / 16
-    log("land", h.shape, "range", h.min().round(3), h.max().round(3)); land = np.round(h / LAND["unit"]); assert np.abs(land).max() < 32767; return road.astype(np.int16), land.astype(np.int16)
+    log("land", h.shape, "range", h.min().round(3), h.max().round(3)); land = np.round((np.clip(h, -16, 16) if getattr(R, "SAND", False) else h) / LAND["unit"]); assert np.abs(land).max() < 32767; return road.astype(np.int16), land.astype(np.int16)
 
 
 def nature():
@@ -53,6 +53,6 @@ meta = dict(length=R.L, ds=R.DS, n=len(R.S), halfWidth=R.HALF_W, road=ROAD, land
                  "h_road, h_land: height above z(s), times unit. sdmap: s (read it without a sign: up to 3276 m), d. surf: water depth (times waterUnit m), loose dirt, 0 tarmac .. 255 soft, repair patch (> 127 = inside).",
             pools=dict(columns=["s", "d", "halfLength", "halfWidth", "depth"], rows=L3(R.POOL)), wash=dict(columns=["s", "halfLength", "side", "strength"], rows=L3(R.WASH)), patches=dict(columns=["s0", "s1", "d0", "d1", "skew"], rows=L3(R.PATCH)),
             segments=dict(columns=["s", "length", "radius (0 = straight, + = right)"], rows=L3((a, l, r) for a, (l, r) in zip(s0, R.SEG))), jump=getattr(R, "JUMP", 1238.0), **({"jumps": R.JUMPS} if getattr(R, "JUMPS", None) else {}), **({"road_id": os.environ["STAGE_ROAD"]} if "STAGE_ROAD" in os.environ else {}), finish=[float(R.X[-1]), float(R.Y[-1]), float(np.sin(R.HEAD[-1])), float(np.cos(R.HEAD[-1]))],
-            zones=dict(columns=["s", "clearLeft", "clearRight", "densityLeft", "densityRight", "deepForest", "birchLeft", "birchRight"], rows=L3(R.ZONE)), **(dict(gravel=True) if getattr(R, "GRAVEL", False) else {}), rough=dict(amp=.0060 if getattr(R, "GRAVEL", False) else .0035, ds=.23, dd=.3, seed=77, note="fine noise that the film's car felt on top of h_road: amp * vnoise(s / ds, d / dd, seed) of route.py"))
+            zones=dict(columns=["s", "clearLeft", "clearRight", "densityLeft", "densityRight", "deepForest", "birchLeft", "birchRight"], rows=L3(R.ZONE)), **(dict(gravel=True) if getattr(R, "GRAVEL", False) else {}), **(dict(sea=R.SEA_LEVEL) if getattr(R, "SAND", False) else {}), rough=dict(amp=.0060 if getattr(R, "GRAVEL", False) else .0035, ds=.23, dd=.3, seed=77, note="fine noise that the film's car felt on top of h_road: amp * vnoise(s / ds, d / dd, seed) of route.py"))
 # No "vertex" or "index" hints in track.pack and run.pack, plain gzip only: the server of the leaderboard drives every run again with these files, and it cannot load the WebAssembly decoder of the mesh codecs.
 publish("track.pack", meta, {**line, "h_road": road, "h_land": land, "surf": surf, "solids": so, "sdmap": smap}); log("done")

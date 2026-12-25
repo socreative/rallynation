@@ -24,4 +24,5 @@ except ImportError:
     _empty("env_scene", G=type("G", (), {}), SIM=SIM, TEX=TEX)
 import route as R          # noqa: E402
 import ext_b               # noqa: E402,F401  puts five more pools into route.POOL, as in every shot of the film
+if getattr(R, "SAND", False): R.POOL[:] = R._N.POOL          # but not on a beach
 import road_mat as RM      # noqa: E402
