@@ -36,7 +36,8 @@ const calm = run(MAC, free, 100); check(calm.q === 'high' && calm.sizes === 0 &&
 // A machine for which the finest preset is far too much, but 30 pictures a second are not: the rate has to follow the preset that is chosen after the measurement, or every drive starts with 20.
 { const M1: Cost = { fixed: 11.7, output: 58.8, world: 11.3 }, r = run(M1, free, 4, { menu: 1 }); check(r.q === 'low' && r.P.every === 2 && r.P.changes < 2 && r.sizes === 0, 'a small laptop drives with 30 pictures a second from the start', say(r)); const l = run(M1, free, 120); check(l.P.every === 2 && l.late < .02 && l.sizes <= 2, 'and stays there', say(l));
   // measured with the finest plants and reflections, driven with the coarsest ones
-  const o = run({ fixed: 12.3, output: 51, world: 9.8 }, free, 4, { menu: 1, learned: 1.25, again: true }); check(o.P.every === 2 && o.P.changes < 2 && o.sizes === 0, 'the preset that is driven counts, not the one that was measured', say(o)); }
+  const o = run({ fixed: 12.3, output: 51, world: 9.8 }, free, 4, { menu: 1, learned: 1.25, again: true }); check(o.P.every === 2 && o.P.changes < 2 && o.sizes === 0, 'the preset that is driven counts, not the one that was measured', say(o));
+  const k: Cost = { fixed: 15, output: 46.9, world: 35.3 }, e = run(k, free, 4, { menu: 1 }), f = run(k, free, 120); check(e.P.every === 2 && e.P.changes < 2 && e.sizes === 0, 'at the limit: 30 as well', say(e)); check(f.P.every === 2 && f.late < .02 && f.sizes === 0, 'and it holds in the heavy places', say(f)); }
 { const r = run(FAST, free, 60); check(r.q === 'ultra' && r.world > .97 && r.sizes <= 1, 'a fast machine draws everything', say(r)); }
 { const r = run(FAST, t => t < 10 ? 6 : 1, 90, { learned: 6 }); check(r.q === 'ultra' && r.world > .95, 'a fast one that was very busy', say(r)); }
 { const r = run(MAC, t => 1 + Math.min(.45, t / 400), 240); check(r.sizes <= 4 && r.late < .06, 'a laptop that gets hot', say(r)); }

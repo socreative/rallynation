@@ -105,9 +105,9 @@ export class Pace {
   }
   private quality = 0;
   private plan(load: number) { const ok = this.best(this.room * .94, load); this.size = this.planSize; this.scale = this.planScale; return ok; }
-  /** Refreshes per picture: 60 pictures a second as fine as possible, more of them when that costs hardly any sharpness, fewer when nothing else helps. */
+  /** Refreshes per picture: 60 pictures a second as fine as possible, more of them when that costs hardly any sharpness, fewer when nothing else helps. Less than 30 only when the start line itself is too much for that: step() can still do it where a place turns out to be too heavy. */
   private rate(load: number): number {
-    if (!this.live) return 1; const p = this.period, slow = Math.max(1, Math.floor(1000 / 58 / p)), can = (e: number, heavy: number) => this.best(p * e * (1 - SPARE) * .92, load, heavy); if (!can(slow, MOST)) { let e = slow + 1; while (p * e < 40 && !can(e, MOST)) e++; return e; }
+    if (!this.live) return 1; const p = this.period, slow = Math.max(1, Math.floor(1000 / 58 / p)), can = (e: number, heavy: number) => this.best(p * e * (1 - SPARE) * .92, load, heavy); if (!can(slow, MOST)) { let e = slow + 1; while (p * e < 40 && !can(e, p * e > 30 ? 1 : MOST)) e++; return e; }
     const q = this.quality; for (let e = 1; e < slow; e++) if (can(e, HEAVY) && this.quality > q - .25) return e; return slow;
   }
 
