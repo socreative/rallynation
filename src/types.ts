@@ -88,6 +88,8 @@ export interface Weather {
   sunAzimuth: number; sunElevation: number;
   /** 1 = fog of the film */
   fog: number;
+  /** 1 = in a tunnel or close to one: the lamps are on, also on a dry day */
+  dark?: number;
   /** brightness of the sky, 1 = film */
   sky: number;
   /** 1 = the road is wet and has puddles, 0 = it has dried; always what the tyres feel (CarParams.dry) */

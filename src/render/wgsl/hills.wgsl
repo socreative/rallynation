@@ -1,4 +1,4 @@
-// Moor, hills, mountains and the sea around the road of Skye, from 130 m to 7 km. Data: pipeline/skye/hills.py. Comes after SHARED and downs.wgsl. The downs of Dorset (pipeline/dorset/hills.py) have the same mesh and pictures with other colours: downs_shade().
+// Moor, hills, mountains and the sea around the road of Skye, from 130 m to 7 km. Data: pipeline/skye/hills.py. Comes after SHARED and downs.wgsl. The downs of Dorset (pipeline/dorset/hills.py) have the same mesh and pictures with other colours: downs_shade(). So have the mountains of Norway (pipeline/norway/hills.py): fell_shade().
 
 struct HillParams { lo: vec2f, cell: f32, low: f32, unit: f32, sea: f32, size: f32, free: f32 }
 @group(1) @binding(0) var<uniform> G: HillParams;
@@ -53,8 +53,32 @@ fn downs_shade(rel: vec3f) -> vec3f {
   return c * (l + sun * (max(dot(n, F.sunDir), 0) * (1 - .15 * grass) + .10 * grass));
 }
 
+/** The fjord: dark green water, calm, so that it shows the mountains on its other side and the sky only from high up. light.y = wood on the shore */
+fn fjord(rel: vec3f, dist: f32) -> vec3f {
+  let v = rel / dist; let p = rel.xy + V.cam.xy; let near = 1 - smoothstep(60.0, 700.0, dist); let e = max(.35, dist * .004); let h = water_height(p / 1.6); let m = vec2f(water_height((p + vec2f(e, 0)) / 1.6) - h, water_height((p + vec2f(0, e)) / 1.6) - h) * (near * .16 / e);
+  let up = (A.up.rgb * (closed_gain() * (1 - evening())) + A.lateUp.rgb * evening()) * F.sky; var r = normalize(vec3f(v.xy, abs(v.z) + .07)); r = normalize(r - vec3f(m * (2 * abs(v.z) + .35), 0)); let f = .02 + .98 * pow(1 - sat(-v.z + .10 + dot(v.xy, m) * -1.2), 5.0);
+  let gust = smoothstep(.45, .75, hill_noise(p / vec2f(240, 90)) + .3 * (hill_noise(p / 31.0) - .5)); let walls = mix(vec3f(.085, .082, .066), vec3f(.200, .215, .235), smoothstep(.10, .34, r.z)) * (up + F.sunColor * (F.sun * .10));
+  var c = mix(vec3f(.010, .024, .024) * (up + F.sunColor * (F.sun * .10)), mix(walls, sky_color(r), smoothstep(.16, .46, r.z + .22 * gust + .10 * (hill_noise(p / 9.0) - .5))), f);
+  if (F.sun > 0) { let q = normalize(F.sunDir - v); let a = q.xy / max(q.z, .02) - m * .5; let s2 = .016; c += F.sunColor * F.sun * f * exp(-dot(a, a) / s2) / (4 * PI * s2 * max(-v.z, .04) * sq(sq(q.z))) * .35; }
+  return c;
+}
+/** Mountains around the fjord: golden wood, fell in rust and straw, gneiss, snow. The light map has the sun, the wood, the open sky. */
+fn fell_shade(rel: vec3f) -> vec3f {
+  let p = rel + V.cam; let uv = (p.xy - G.lo) / G.size; let dist = length(rel); let a = dpdx(rel); let b = dpdy(rel); let px = max(length(a), length(b)); var g = normalize(cross(a, b)); if (dot(g, rel) > 0) { g = -g; }
+  let col = textureSample(hillColor, hillSampler, uv).rgb; let shape = textureSample(hillShape, hillSampler, uv).rgb; let light = textureSample(hillLight, hillSampler, uv).rgb; if (p.z < G.sea + .12) { return fjord(rel, dist); }
+  var n = vec3f(shape.xy * 2 - 1, 0); n.z = sqrt(max(1 - dot(n.xy, n.xy), .02)); var c = col; let far = smoothstep(260.0, 1300.0, dist); let tree = light.y; var deep = 0.0;
+  if (far < 1) {                                                             // the pictures have 7 m per dot: crowns, tufts and stones come from noise
+    let q = mat2x2f(.8, .6, -.6, .8) * p.xy; let x = hill_noise(q / 9.0) - .5; let y = hill_noise(p.xy / 3.1 + 17) - .5; let k = (hill_noise(q / .9 + 5) - .5) * (1 - smoothstep(120.0, 420.0, dist)); let kind = hill_noise(q / 5.3 + 40);
+    c *= 1 + (1 - far) * (x * .50 + y * mix(.45, .95, tree) + k * mix(.45, .70, tree)); c = mix(c, mix(vec3f(.030, .042, .017), vec3f(.310, .185, .030), smoothstep(.46, .54, kind)) * (.7 + 1.2 * (y + .5) * (k + .7)), .45 * tree * (1 - far)); n = normalize(n + vec3f(y, x, 0) * ((1 - far) * mix(.22, .75, tree))); deep = tree * (1 - far) * sat(.35 - y);
+  }
+  let snow = smoothstep(.42, .62, col.b); let see = 1 - smoothstep(900.0, 2200.0, dist); var rock = 0.0; if (see > 0 && snow < 1) { let q = gneiss_at(p, normalize(mix(g, n, .35)), min(px, dist * .004)); rock = max(q.rock, smoothstep(.55, .9, shape.z)) * (1 - tree) * (1 - snow) * see; if (q.rock > 0) { c = mix(c, q.color, rock * min(q.rock * 1.4, 1)); n = normalize(mix(n, q.normal, rock * .8)); } }
+  let w = evening(); let up = (A.up.rgb * (closed_gain() * (1 - w)) + A.lateUp.rgb * w) * F.sky; let sun = F.sunColor * (F.sun * light.x / PI); let soft = (1 - max(rock, shape.z)) * (1 - snow);
+  var l = up * ((.5 + .5 * n.z) * light.z * (1 - .55 * deep)) + sun * (.10 * (1 - n.z)); if (F.sun > w) { l += sun_tint() * (haze() * .174 * max(dot(n, F.sunDir), 0)); }
+  return c * shot_tone(.9 * soft) * (l + sun * (max(dot(n, F.sunDir), 0) * (1 - .25 * soft) + .16 * soft) * (1 - .4 * deep));
+}
+
 fn hill_shade(rel: vec3f) -> vec3f {
-  if (downs()) { return downs_shade(rel); }
+  if (downs()) { return downs_shade(rel); } if (fell()) { return fell_shade(rel); }
   let p = rel.xy + V.cam.xy; let uv = (p - G.lo) / G.size; let dist = length(rel); let far = smoothstep(260.0, 1300.0, dist);
   let col = textureSample(hillColor, hillSampler, uv).rgb; let shape = textureSample(hillShape, hillSampler, uv).rgb; let light = textureSample(hillLight, hillSampler, uv).rgb;
   if (rel.z + V.cam.z < G.sea + .12) { return hill_water(rel, dist); }

@@ -39,7 +39,7 @@ fn scan2(p: Spot, layer: i32, size: f32, k: f32) -> Scan {
 fn screen_slope(rel: vec3f, n: vec3f, h: f32) -> vec3f { let a = dpdx(rel); let b = dpdy(rel); let r1 = cross(b, n); let r2 = cross(n, a); let det = dot(a, r1); return (r1 * dpdx(h) + r2 * dpdy(h)) * (sign(det) / max(abs(det), 1e-9)); }
 
 /** On open moor (A.d.z = 1) the turf under the plants is not green but dead: straw and rust in large patches, the same tones as those of the hills behind it (pipeline/skye/hills.py). k = share of turf and moss */
-fn moor_tone(c: vec3f, spots: f32, k: f32) -> vec3f { return mix(c, mix(vec3f(1.50, .92, .28), vec3f(1.80, .81, .25), smoothstep(.40, .62, spots)) * (lum(c) * 1.25), k * A.d.z); }
+fn moor_tone(c: vec3f, spots: f32, k: f32) -> vec3f { return mix(c, mix(vec3f(1.50, .92, .28), vec3f(1.80, .81, .25), smoothstep(.40, .62, spots)) * (lum(c) * 1.25), k * elsewhere()); }
 
 fn land_ground(i0: LandIn) -> Ground {
   if (strand()) { return sand_land(i0); } if (quarry()) { return quarry_land(i0); }
@@ -47,7 +47,7 @@ fn land_ground(i0: LandIn) -> Ground {
   let near = 1 - REF; var p: Spot; p.xy = i.xy; p.origin = i.origin; p.dx = dpdx(i0.xy) * near; p.dy = dpdy(i0.xy) * near; let foot = max(vec2f(length(vec2f(p.dx.x, p.dy.x)), length(vec2f(p.dx.y, p.dy.y))), vec2f(1e-6)); let lg = log2(foot); let geo = normalize(i.normal);
   let fine = textureSampleGrad(noiseTex, softRepeat, p.xy * .1 + fract(p.origin * .1), N_FINE, p.dx * .1, p.dy * .1); let big = textureSampleLevel(noiseTex, softRepeat, (p.xy + p.origin) / 75, N_COARSE, 0);
   let vf = .0042 * (1 - keep(lg, vec4f(1.44, 1.57, 1.40, 1.40), vec4f(.23, -.02, -.01, -1.85), vec4f(.20, -.05, -.25, -1.96))) * near; p.cut = cov(fine.x, .46, .54, vf.x);
-  let turf = i.m.x; let moss = i.m.y; let bare = i.m.z; let mud = i.m.w; let wet = i.k.x; let f = fine.w - .5; let px = in_pixel(fine.w);
+  let turf = i.m.x; let moss = i.m.y; let bare = i.m.z; let mud = i.m.w; let wet = i.k.x; let f = fine.w - .5; let px = in_pixel(fine.w); let high = select(1.0, above_wood(i0.rel.z + V.cam.z), fell());
 
   // litter: wet brown leaves and needles over humus
   let L = scan2(p, T_LITTER, 1.26, 1.31); var c = mix(saturate_color(L.color, .92) * .84, vec3f(.046, .031, .017), cov(fine.y, .30, .70, vf.y) * .55); var g = L.slope; var vs = .159;
@@ -55,7 +55,7 @@ fn land_ground(i0: LandIn) -> Ground {
   let va = moss + f * 1.25; var a = 0.0;
   if (va > .30) { let M = scan2(p, T_MOSS, 2.6, 1.31); a = cov(va + (M.h - .65) * .7, .37, .63, 1.5625 * (vf.w + px)); c = mix(c, M.color * (.87 + (big.x - .5) * vec3f(1.4, 1.17, 1.09)), a); g = mix(g, M.slope, a); vs = mix(vs, .087, a); }
   // turf: short green and dead blades under the grass
-  let vg = turf + f; if (vg > .30) { let t = cov(vg, .32, .68, vf.w + px); let M = scan2(p, T_TURF, 2.0, 1.31); c = mix(c, M.color, t); g = mix(g, M.slope, t); vs = mix(vs, .066, t); a *= 1 - t; if (A.d.z > 0 && !downs()) { c = moor_tone(c, big.x, max(t, a) * .85); } else if (summer()) { c = mix(c, vec3f(.84, 1.03, .34) * lum(c), .55 * t); } }
+  let vg = turf + f; if (vg > .30) { let t = cov(vg, .32, .68, vf.w + px); let M = scan2(p, T_TURF, 2.0, 1.31); c = mix(c, M.color, t); g = mix(g, M.slope, t); vs = mix(vs, .066, t); a *= 1 - t; if (A.d.z > 0 && !downs()) { c = moor_tone(c, big.x, max(t, a) * .85 * high); } else if (summer()) { c = mix(c, vec3f(.84, 1.03, .34) * lum(c), .55 * t); } }
   if (downs()) { c = mix(c, vec3f(1.05, 1.12, .42) * lum(c), .80); c *= mix(vec3f(1.20, 1.08, .92), vec3f(.92, 1.03, .92), smoothstep(.36, .62, big.x)) * downs_lift(); }          // short grass everywhere, a little yellow where the soil is thin
   // bare gravel like the shoulder of the road, and mud with stones in it
   let edge = i.k.y; let vb = max(bare, edge) + f * .7; let vu = mud + f * .8; var b = 0.0; var u = 0.0;
@@ -68,6 +68,7 @@ fn land_ground(i0: LandIn) -> Ground {
   // wet ground at the water, damp patches everywhere
   c = mix(c, saturate_color(c, 1.1) * .42, wet * mix(.35, .7, F.wet)); c *= mix(1, .78, cov(big.y, .35, .75, 0)) * 1.44; let damp = cov(fine.z, .42, .68, vf.z); let bu = b * u; let gloss = max(wet, bu * (1 - .8 * elsewhere())) * mix(.25, 1, F.wet);
   var cut = geo; var rock = 0.0; if (downs() && abs(i.k.w) > 9) { let q = coast_at(i0.rel + V.cam, geo, max(foot.x, foot.y)); rock = q.rock; c = mix(c, q.color, rock); g *= 1 - .7 * rock; cut = normalize(mix(geo, q.normal, rock)); }
+  if (fell() && abs(i.k.w) > 4.4) { let q = gneiss_at(i0.rel + V.cam, geo, max(foot.x, foot.y)); rock = q.rock * smoothstep(4.4, 5.2, abs(i.k.w)); c = mix(c, q.color, rock); g *= 1 - .7 * rock; cut = normalize(mix(geo, q.normal, rock)); }
   let kept = .5 * (keep(lg, vec4f(1.35), vec4f(-7.6), vec4f(-6.3)).x + keep(lg, vec4f(1.35), vec4f(-6.3), vec4f(-7.6)).x); let lost = vs * (1 - kept) * near;
   var o: Ground; var s = surface_default(); let east = world_image_dir(vec3f(1, 0, 0), i.end); let T = normalize(east - geo * dot(geo, east)); let B = cross(geo, T) * hand(i.end); s.geo = geo; s.albedo = c * mix(shot_tone(.9), 1, smoothstep(.1, .7, edge) * b); s.normal = seen(normalize(tilt(cut, g, T, B) - screen_slope(i0.rel, geo, a) * (.020 * near)), geo, normalize(-i.rel), 1); s.rough = mix(.85, .62, damp); s.f0 = .034 * 2 * mix(.16, .20, gloss);
   s.coatNormal = normalize(mix(s.normal, geo, .4)); s.coat = gloss; s.coatRough = mix(.34, .18, wet); s.ao = 1 - .5 * min(lost, .5); o.s = s; o.sheet = 0; o.sheetNormal = vec3f(0, 0, 1); o.lost = lost; o.coatLost = lost * .36; o.glitter = 1 - .85 * elsewhere(); return o;
@@ -75,9 +76,9 @@ fn land_ground(i0: LandIn) -> Ground {
 fn land_surface(i: LandIn) -> Surface { return land_ground(i).s; }
 
 /** Mean colours by the masks, for the mirror, the cube around the car and far away. */
-fn land_color(m: vec4f, wet: f32) -> vec3f { var c = vec3f(.128, .078, .034); c = mix(c, vec3f(.070, .079, .020), smoothstep(.3, .7, m.y)); c = mix(c, vec3f(.107, .108, .041), smoothstep(.3, .7, m.x)); if (strand()) { return mix(sand_mean(1.4), vec3f(.150, .145, .058) * downs_lift(), smoothstep(.3, .7, m.x)); } if (downs()) { c = vec3f(.116, .118, .045) * downs_lift(); } else if (A.d.z > 0) { c = moor_tone(c, .5, .85); } c = mix(c, vec3f(.104, .083, .056), smoothstep(.35, .65, m.z)); return c * mix(1, .6, wet) * (1.25 * shot_tone(.9)); }
+fn land_color(m: vec4f, wet: f32, z: f32) -> vec3f { var c = vec3f(.128, .078, .034); c = mix(c, vec3f(.070, .079, .020), smoothstep(.3, .7, m.y)); c = mix(c, vec3f(.107, .108, .041), smoothstep(.3, .7, m.x)); if (strand()) { return mix(sand_mean(1.4), vec3f(.150, .145, .058) * downs_lift(), smoothstep(.3, .7, m.x)); } if (downs()) { c = vec3f(.116, .118, .045) * downs_lift(); } else if (A.d.z > 0) { c = moor_tone(c, .5, .85 * select(1.0, above_wood(z), fell())); } c = mix(c, vec3f(.104, .083, .056), smoothstep(.35, .65, m.z)); return c * mix(1, .6, wet) * (1.25 * shot_tone(.9)); }
 
 @vertex fn land_vs(v: LandVertex, @builtin(instance_index) id: u32) -> LandIn { return land_vertex(v, id); }
 @fragment fn land_fs(i: LandIn) -> @location(0) vec4f { return vec4f(shade_ground(land_ground(i), i.rel, i.k.zw, i.pix.xy, 0), 1); }
 /** Slopes that the mirror sees from below get the alpha -1: they are holes of the world and not sky. */
-@fragment fn land_far(i: LandIn, @builtin(front_facing) front: bool) -> @location(0) vec4f { if (strand()) { return vec4f(sand_far(i), select(-1.0, 1.0, front)); } if (quarry()) { return vec4f(quarry_far(i), select(-1.0, 1.0, front)); } return vec4f(land_color(i.m, i.k.x) * ground_light(i.k.zw, 1), select(-1.0, 1.0, front)); }
+@fragment fn land_far(i: LandIn, @builtin(front_facing) front: bool) -> @location(0) vec4f { if (strand()) { return vec4f(sand_far(i), select(-1.0, 1.0, front)); } if (quarry()) { return vec4f(quarry_far(i), select(-1.0, 1.0, front)); } return vec4f(land_color(i.m, i.k.x, i.rel.z + V.cam.z) * ground_light(i.k.zw, 1), select(-1.0, 1.0, front)); }

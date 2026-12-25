@@ -36,6 +36,8 @@ const AIR: Record<RoadId, Air> = {
   hive: { sun: [[0, 1]], fog: [[0, .75]], late: 0, suns: [[238, 31], [238, 31]], rain: [[0, 0]] },
   /** In the quarry the sun stands high over the sea: the walls behind the road are lit, those before the sea lie in their own shadow. */
   winspit: { sun: [[0, 1]], fog: [[0, .75]], late: 0, suns: [[214, 43], [214, 43]], rain: [[0, 0]] },
+  /** A cold clear day in October: the sun stands low in the south-west and lights the walls ahead. */
+  ravneskar: { sun: [[0, 1]], fog: [[0, .6]], late: 0, suns: [[214, 27], [214, 27]], rain: [[0, 0]] },
 };
 /** Another day on the same road: as the road has it, dry, a storm, fog, or the evening from the start. The player chooses one in the menu, a rally has one for each stage (src/career). On a dry day the car has other tyres' numbers (onDry() of src/cars.ts), between the others only picture and sound differ. */
 export type Look = 'own' | 'dry' | 'storm' | 'fog' | 'dusk';
@@ -50,7 +52,9 @@ const ON_DOWNS: Partial<typeof LOOKS> = { own: { name: 'Summer day', about: 'Dry
 const ON_SAND: Partial<typeof LOOKS> = { own: { name: 'Summer day', about: 'Dry sand, firm near the water, deep in the dunes' }, storm: { name: 'Rain', about: 'Rain from the sea, dark wet sand' }, fog: { name: 'Sea mist', about: 'Damp sand, the cliffs are gone' } };
 /** And in the quarry. */
 const IN_QUARRY: Partial<typeof LOOKS> = { own: { name: 'Summer day', about: 'Dry white gravel, dust hangs in the pit' }, storm: { name: 'Rain', about: 'Wet stone, white mud, water in the holes' }, fog: { name: 'Sea mist', about: 'Damp gravel, the walls come out of nothing' } };
-export const lookText = (road: RoadId, look: Look) => (ROADS[road].summer && (ROADS[road].quarry ? IN_QUARRY : ROADS[road].sand ? ON_SAND : ROADS[road].gravel ? ON_GRAVEL : ON_DOWNS)[look]) || LOOKS[look];
+/** And in the mountains. */
+const ON_FELL: Partial<typeof LOOKS> = { own: { name: 'Clear day', about: 'Cold air, dry road, snow on the peaks' }, storm: { name: 'Storm', about: 'Heavy rain on the mountain, a wet road' }, fog: { name: 'Fog', about: 'The clouds hang on the pass, a wet road' } };
+export const lookText = (road: RoadId, look: Look) => (ROADS[road].summer && (ROADS[road].fell ? ON_FELL : ROADS[road].quarry ? IN_QUARRY : ROADS[road].sand ? ON_SAND : ROADS[road].gravel ? ON_GRAVEL : ON_DOWNS)[look]) || LOOKS[look];
 /** The evening is a matter of open land: in the wood its light is baked for the last part of the road alone. In summer the usual day is the dry one. */
 export const looksOf = (road: RoadId): Look[] => ROADS[road].summer ? ['own', 'storm', 'fog'] : ROADS[road].moor ? ['own', 'dry', 'storm', 'fog', 'dusk'] : ['own', 'dry', 'storm', 'fog'];
 export const isLook = (v: unknown): v is Look => typeof v === 'string' && Object.hasOwn(LOOKS, v);
@@ -58,7 +62,7 @@ export const isLook = (v: unknown): v is Look => typeof v === 'string' && Object
 export const isDry = (look: Look, road: RoadId) => look === 'dry' || (look === 'own' && !!ROADS[road].summer);
 /** Fog of a foggy day and of a storm. On the moor the eye reaches so much farther that the same picture needs other numbers. */
 const THICK = { storm: [1.5, 14], fog: [8.5, 95] };
-export const newWeather = (): Weather => ({ rain: .8, sun: 0, sunAzimuth: -41 * RAD, sunElevation: 9 * RAD, fog: 1, sky: 1, wet: 1 });
+export const newWeather = (): Weather => ({ rain: .8, sun: 0, sunAzimuth: -41 * RAD, sunElevation: 9 * RAD, fog: 1, sky: 1, wet: 1, dark: 0 });
 /** s along the road as its data has it (Track.origin) */
 export function weatherAt(s: number, o: Weather, road: RoadId = 'trollvei', look: Look = 'own') {
   const A = AIR[road], late = s > A.late || look === 'dusk', [azimuth, elevation] = A.suns[late ? 1 : 0], moor = ROADS[road].moor ? 1 : 0, slow = .5 + .5 * Math.sin(s / 97) * Math.sin(s / 41 + 1);
@@ -67,6 +71,8 @@ export function weatherAt(s: number, o: Weather, road: RoadId = 'trollvei', look
   else if (look === 'fog') { o.sun = 0; o.rain = .06; o.fog *= THICK.fog[moor] * (.75 + .5 * slow); o.sky = .94; }
   else if (look === 'dry') { o.rain = 0; o.fog = .6 * Math.min(o.fog, 1); }
   else if (look === 'dusk') { o.sun = .7 + .3 * slow; o.rain = 0; }
+  // under the rock it does not rain, and fog hangs only before the mouths
+  const T = ROADS[road].tunnel; o.dark = 0; if (T) { const deep = Math.min(s - T[0], T[1] - s), k = Math.min(Math.max(deep / 6, 0), 1); o.rain *= 1 - k; o.fog *= 1 - .3 * k; o.dark = deep > -14 ? 1 : 0; }
 }
 
 // ---------------------------------------------------------------- pace notes

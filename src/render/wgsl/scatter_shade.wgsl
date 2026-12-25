@@ -16,7 +16,7 @@ const RATIO = array<vec2f, 8>(vec2f(1.1, 1.24), vec2f(1), vec2f(1), vec2f(1), ve
 const SUN_LOW = 2.6; const SUN_HIGH = 1.3; const SUN_WRAP = 0.3; const SUN_GLOSS = 1.6;
 fn sun_gain(low: f32) -> f32 { return mix(mix(SUN_HIGH, SUN_LOW, low), mix(1, 1.5, low), dusk()); }
 /** The leaves of the film are those of October. In the summer wood everything that is yellow, orange or red turns green, as light or dark as it was against its neighbours. k = 1 for leaves, 0 for wood */
-fn summer_leaf(c: vec3f, k: f32) -> vec3f { if (!summer()) { return c; } let l = lum(c); let g = mix(c, select(vec3f(.76, 1.07, .20), vec3f(.97, 1.0, .33), downs()) * (.088 * pow(l * 8, .55)), k * smoothstep(.70, 1.02, c.r / max(c.g, 1e-4))); return vec3f(max(g.r, .66 * g.g * k), g.g, g.b); }
+fn summer_leaf(c: vec3f, k: f32) -> vec3f { if (!summer() || fell()) { return c; } let l = lum(c); let g = mix(c, select(vec3f(.76, 1.07, .20), vec3f(.97, 1.0, .33), downs()) * (.088 * pow(l * 8, .55)), k * smoothstep(.70, 1.02, c.r / max(c.g, 1e-4))); return vec3f(max(g.r, .66 * g.g * k), g.g, g.b); }
 
 /** A leaf has two sides: the viewer sees the light on the side that looks at him, and what comes through from the other one. The change from one side to the other is soft, because one vertex stands for several leaves.
     Colour, sky visibility and translucency of the plants are fitted to renders of the film with exactly these formulas (pipeline/veg/build.py, shader()): changes here must go there too. */

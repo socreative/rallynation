@@ -28,7 +28,7 @@ def heights():
     s, d = axes(LAND); h = 0; o = (np.arange(4) + .5) / 4 - .5
     for a in o:
         for b in o: h = h + rows(np.clip(s + a * LAND["ds"], 0, R.L), d + b * LAND["dd"], G.top) / 16
-    log("land", h.shape, "range", h.min().round(3), h.max().round(3)); land = np.round((np.clip(h, -16, 16) if getattr(R, "SAND", False) else h) / LAND["unit"]); assert np.abs(land).max() < 32767; return road.astype(np.int16), land.astype(np.int16)
+    log("land", h.shape, "range", h.min().round(3), h.max().round(3)); land = np.round((np.clip(h, -16, 16) if getattr(R, "SAND", False) or getattr(R, "STEEP", False) else h) / LAND["unit"]); assert np.abs(land).max() < 32767; return road.astype(np.int16), land.astype(np.int16)
 
 
 def nature():

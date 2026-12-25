@@ -12,7 +12,7 @@
 
 struct AmbientParams {
   s: vec4f,          // volume: u = s * x + y; z = depth of one side; w = share of the ground mist that is left out, for the driver's view (sun.ts)
-  d: vec4f,          // v = .5 + asinh(d * x) * y; z = 1: open moor (another air, another tone of the grass), 2: green downs above the sea (the air of the moor, summer), 3: the same with the road on the beach below, -1: gravel road through a summer wood (another surface, green leaves, a blue sky), else 0; w = length of the road
+  d: vec4f,          // v = .5 + asinh(d * x) * y; z = 1: open moor (another air, another tone of the grass), 2: green downs above the sea (the air of the moor, summer), 3: the same with the road on the beach below, 4: through a quarry, 5: fjord and fell in autumn (the leaves of the film under the clear day of the downs), -1: gravel road through a summer wood (another surface, green leaves, a blue sky), else 0; w = length of the road
   h: vec4f,          // slice = min(log2(1 + max(height - x, 0) * y) * z, w)
   hs: vec4f,         // depth coordinate = slice * x + y; z = light on the ground of the wood / light from above just over its plants, on average; free
   open: vec4f,       // x0, y0, 1 / width, 1 / height of the openness map in metres
@@ -36,11 +36,15 @@ fn evening() -> f32 { return select(0.0, F.sun, F.sunDir.x < -.8 || summer()); }
 /** Summer: the gravel road through the wood, the downs. Its clear day takes the place of the evening: when the sun is out, the second volume of light and the second sky count, and they are those of a blue day; without sun it lies under the closed sky of the film. */
 fn summer() -> bool { return A.d.z < 0.0 || A.d.z > 1.5; }
 fn gravel() -> bool { return A.d.z < 0.0 || quarry(); }
-fn downs() -> bool { return A.d.z > 1.5; }
+fn downs() -> bool { return A.d.z > 1.5 && A.d.z < 4.5; }
+/** Fjord and mountain pass: the wood of the film below, bare fell above, on a clear autumn day. */
+fn fell() -> bool { return A.d.z > 4.5; }
+/** Roads with a panorama of fair-weather clouds over open land. */
+fn wide_sky() -> bool { return A.d.z > 1.5; }
 /** A track over the beach below the cliffs: everything of the downs, but sand instead of tarmac and golden sandstone instead of chalk. */
 fn strand() -> bool { return A.d.z > 2.5 && A.d.z < 3.5; }
 /** A white gravel road through a limestone quarry on the downs. */
-fn quarry() -> bool { return A.d.z > 3.5; }
+fn quarry() -> bool { return A.d.z > 3.5 && A.d.z < 4.5; }
 /** What the white floor of the quarry throws back at walls and blocks: without it they would stand in the shade as blue as the sky. n = normal. */
 fn quarry_bounce(n: vec3f) -> vec3f { if (F.sun <= 0) { return vec3f(0); } return F.sunColor * (F.sun * max(F.sunDir.z, 0) / PI) * vec3f(.400, .368, .305) * (.63 - .5 * n.z); }
 /** 1 in open country and in the summer wood, 0 in the wood of the film. */
@@ -122,7 +126,7 @@ fn sky_color(dir: vec3f) -> vec3f {
   return c * F.sky;
 }
 /** The sky as the camera sees it. Over the dark wood a clear sky would burn out to white: the camera gets it darker than it shines, as through a filter in front of the lens. Over open land hardly so. */
-fn sky_seen(dir: vec3f) -> vec3f { return sky_color(dir) * select(1.0, 1.0 - select(.45, .12, downs()) * F.sun, summer()) + low_sun(dir); }
+fn sky_seen(dir: vec3f) -> vec3f { return sky_color(dir) * select(1.0, 1.0 - select(.45, .12, wide_sky()) * F.sun, summer()) + low_sun(dir); }
 
 /** Bright clouds around the first sun, part of sky_color. */
 fn sun_glow(dir: vec3f) -> vec3f {
@@ -136,7 +140,7 @@ fn haze() -> f32 { return A.up.w * pow(max(F.sun - evening(), 0.0), .8); }
 
 /** Evening after the rain: torn clouds, cool grey-blue away from the sun, warm and hazy near the horizon under it, the thin edges of the clouds shine (ext_b_air.evening). Only the clouds are a picture, all the light is this formula. */
 fn evening_sky(dir: vec3f) -> vec3f {
-  if (downs()) { return downs_sky(dir); } if (summer()) { return summer_sky(dir); } let l = F.sunDir; let ahead = normalize(l.xy); let z = max(dir.z, .012); let q = clamp(vec2f(dir.x * ahead.y - dir.y * ahead.x, dot(dir.xy, ahead)) * (A.lateUp.w / (z + .055)), vec2f(-.999), vec2f(.999));
+  if (wide_sky()) { return downs_sky(dir); } if (summer()) { return summer_sky(dir); } let l = F.sunDir; let ahead = normalize(l.xy); let z = max(dir.z, .012); let q = clamp(vec2f(dir.x * ahead.y - dir.y * ahead.x, dot(dir.xy, ahead)) * (A.lateUp.w / (z + .055)), vec2f(-.999), vec2f(.999));
   let den = textureSampleLevel(skyMap, linearClamp, vec2f(q.x * .5 + .5, q.y * .25 + .75), 0.0).r;
   let c = max(dot(dir, l), 0.0); let c2 = c * c; let c4 = c2 * c2; let c16 = c4 * c4 * c4 * c4; let lc = log2(max(c, 1e-4)); let near = exp2(110.0 * lc); let side = c4 * c; let low = exp(-10.0 * z);
   let light = vec3f(1, .7551, .4767) * (7.8 * exp2(500.0 * lc)) + vec3f(1, .6, .26) * (3.9 * near) + vec3f(1, .5701, .2272) * (.9 * c16);
@@ -184,7 +188,7 @@ fn ground_mist(p: vec3f, dir: vec3f, l: f32) -> f32 {
 
 /** The sky just over the horizon, without its single clouds: the colour that distant things fade into. */
 fn horizon(dir: vec3f, w: f32) -> vec3f {
-  let d = normalize(vec3f(dir.xy, .10)); if (summer() && w >= 1.0) { return select(summer_sky(d), clear_sky(normalize(vec3f(dir.xy, .03))), downs()) * F.sky; } var c = vec3f(0); if (w < 1.0) { c = sky_color(d) / max(F.sky, 1e-3); } if (w <= 0.0) { return c * F.sky; }
+  let d = normalize(vec3f(dir.xy, .10)); if (summer() && w >= 1.0) { return select(summer_sky(d), clear_sky(normalize(vec3f(dir.xy, .03))), wide_sky()) * F.sky; } var c = vec3f(0); if (w < 1.0) { c = sky_color(d) / max(F.sky, 1e-3); } if (w <= 0.0) { return c * F.sky; }
   let g = max(dot(d, F.sunDir), 0.0); let g2 = g * g; let g4 = g2 * g2; let e = (mix(vec3f(.36, .42, .51), vec3f(.72, .50, .31), g4 * g) * .80 + vec3f(1, .5701, .2272) * (.55 * g4 * g4 * g4 * g4)) * .315; return select(mix(c, e * F.sky, w), e * F.sky, w >= 1.0);
 }
 

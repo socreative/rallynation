@@ -16,14 +16,22 @@ export const RALLIES: readonly Rally[] = [
     days: [['own', 'own', 'own', 'storm', 'fog', 'own'], ['storm', 'fog', 'own', 'own', 'own', 'own'], ['fog', 'own', 'own', 'own', 'storm', 'own'], ['own', 'own', 'storm', 'fog', 'own', 'own']] },
   { id: 'smugglers', name: 'Smugglers Rally', place: 'dorset', about: 'Six stages on tarmac, sand and white stone', stages: [on('worbarrow'), on('worbarrowback'), service('hive'), on('hiveback', 'storm'), service('winspitback', 'fog'), on('winspit')],
     days: [['own', 'own', 'own', 'storm', 'fog', 'own'], ['fog', 'own', 'own', 'own', 'own', 'storm'], ['storm', 'storm', 'fog', 'own', 'own', 'own'], ['own', 'fog', 'storm', 'own', 'own', 'own']] },
-  { id: 'autumn', name: 'Autumn Rally', place: 'norway', about: 'The forest again, in the worst week of the year', stages: [on('trollvei', 'fog'), on('back', 'storm'), service('trollvei', 'storm'), on('back', 'fog')],
-    days: [['fog', 'storm', 'storm', 'fog'], ['storm', 'storm', 'fog', 'own'], ['own', 'fog', 'storm', 'storm']] },
+  { id: 'mountain', name: 'Autumn Rally', place: 'norway', about: 'Six stages between the fjord and the first snow', stages: [on('langvik'), on('femsvingen'), service('femsvingenback', 'fog'), on('langvikback', 'storm'), service('ravneskarback'), on('ravneskar')],
+    days: [['own', 'own', 'fog', 'storm', 'own', 'own'], ['storm', 'fog', 'own', 'own', 'own', 'own'], ['fog', 'own', 'storm', 'storm', 'own', 'own'], ['own', 'storm', 'own', 'own', 'fog', 'own']] },
   { id: 'quiraing', name: 'Quiraing Rally', place: 'skye', about: 'Six stages, and the title is decided at dusk', stages: [on('skyeback', 'storm'), on('skye', 'fog'), service('staffinback'), on('flodigarryback', 'fog'), service('flodigarry', 'dusk'), on('quiraingback', 'dusk')],
     days: [['storm', 'fog', 'own', 'fog', 'dusk', 'dusk'], ['dry', 'dry', 'own', 'storm', 'dusk', 'dusk'], ['fog', 'own', 'dry', 'dry', 'dusk', 'dusk']] },
 ];
 
+/** Rallies that new seasons do not have any more: those that were begun with them drive them to the end. */
+export const PAST: readonly Rally[] = [
+  { id: 'autumn', name: 'Autumn Rally', place: 'norway', about: 'The forest again, in the worst week of the year', stages: [on('trollvei', 'fog'), on('back', 'storm'), service('trollvei', 'storm'), on('back', 'fog')],
+    days: [['fog', 'storm', 'storm', 'fog'], ['storm', 'storm', 'fog', 'own'], ['own', 'fog', 'storm', 'storm']] },
+];
+/** Every rally that a season can have. */
+export const rallyNamed = (id: string): Rally | undefined => RALLIES.find(r => r.id === id) ?? PAST.find(r => r.id === id);
+
 /** A season keeps the calendar that it was begun with: `ids` = its rallies in their order, missing = begun when there were only the first four. */
-export const calendar = (ids: readonly string[] = ['trollvei', 'isles', 'autumn', 'quiraing']): Rally[] => ids.map(id => RALLIES.find(r => r.id === id)!);
+export const calendar = (ids: readonly string[] = ['trollvei', 'isles', 'autumn', 'quiraing']): Rally[] => ids.map(id => rallyNamed(id)!);
 
 /** The weather of a whole season; dice(rally) = 0 … 1. */
 export const forecast = (dice: (rally: number) => number): Look[][] => RALLIES.map((r, i) => [...r.days[Math.min(Math.floor(dice(i) * r.days.length), r.days.length - 1)]]);

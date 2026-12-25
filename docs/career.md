@@ -12,7 +12,7 @@
 
 ## Rules
 
-* Six rallies of 4 to 6 stages: Trollvei, the Isles, Finland, Dorset, Trollvei in autumn, Quiraing. Points 25-17-15-12-10-8-6-4-2-1, and 5-4-3-2-1 for the last stage, the Power Stage. With equal points more wins count, then more second places. With equal times in a rally, whoever was faster on the first stage that differs stands in front.
+* Six rallies of 4 to 6 stages: Trollvei, the Isles, Finland, Dorset, the mountain road in Norway, Quiraing. Points 25-17-15-12-10-8-6-4-2-1, and 5-4-3-2-1 for the last stage, the Power Stage. With equal points more wins count, then more second places. With equal times in a rally, whoever was faster on the first stage that differs stands in front.
 * Three restarts per rally. Starting again or leaving while the clock runs costs one, and so does closing the page (the season is saved with `running` as soon as the clock starts). Before the clock starts nothing is lost. Without a restart the stage counts as given up: slowest time of the others + 30 s, which is also the slowest time that anybody can get by driving.
 * A stage that is finished is finished, there is no second try from the time card. The key that starts again opens the pause instead.
 * No crash ends a rally. The penalty for being put back on the road is the usual one.
@@ -20,7 +20,7 @@
 
 ## Weather
 
-Every rally has three or four ways for its weather to go (`days` in `RALLIES`), one kind of day per stage: rain that comes in, fog that lifts, a storm that dries up. `newSeason()` draws one per rally from the seed and writes all of them into the season (`sky`), so the timetable is a forecast that comes true. A season has 9 to 16 dry stages of 31, most of them in Finland and Dorset; the Autumn Rally never has one, the Rally of the Isles has at least two. What the player has chosen for single stages does not count here.
+Every rally has three or four ways for its weather to go (`days` in `RALLIES`), one kind of day per stage: rain that comes in, fog that lifts, a storm that dries up. `newSeason()` draws one per rally from the seed and writes all of them into the season (`sky`), so the timetable is a forecast that comes true. A season has 13 to 20 dry stages of 33, most of them in Finland, Dorset and on the mountain in Norway; the Rally of the Isles has at least two. What the player has chosen for single stages does not count here.
 
 Seasons that were begun before there was a dry road have no `sky`. They keep the weather of the calendar (`look` in `RALLIES`), always ask `stagesOf(S)` for it.
 
@@ -70,7 +70,7 @@ In single stages damage never changes how the car drives, and that stays so. In 
 
 ## Another country
 
-Stages in `src/stages.ts`, their paces with `node tools/rivals.mjs`, a rally with its `days` in `RALLIES`. A new rally can stand anywhere in the list. A season writes down the ids of its rallies when it begins (`cal`) and keeps them, whatever the calendar says later; ask `ralliesOf(S)`, not `RALLIES`. Seasons without `cal` were begun when there were four, `calendar()` knows which; those of the version before Dorset have five in `cal` and keep them. Only when the stages of a rally change that somebody may be in the middle of, `v` in `Season` has to go up, and then those seasons are lost.
+Stages in `src/stages.ts`, their paces with `node tools/rivals.mjs`, a rally with its `days` in `RALLIES`. A new rally can stand anywhere in the list. A season writes down the ids of its rallies when it begins (`cal`) and keeps them, whatever the calendar says later; ask `ralliesOf(S)`, not `RALLIES`. Seasons without `cal` were begun when there were four, `calendar()` knows which; those of the version before Dorset have five in `cal` and keep them. When a rally gets other stages, give it a new id and move the old one to `PAST`: seasons that were begun with it drive it to the end. That is how the Autumn Rally moved from Trollvei (`autumn`) to the mountain (`mountain`).
 
 ## Tests
 

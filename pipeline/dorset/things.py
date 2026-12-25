@@ -7,7 +7,7 @@ import route as R
 import env_build as E
 from film import BUILD, oct_encode, publish, read_pack, snorm
 import solids as SO
-N = getattr(R._N, "THINGS", {}); YARD = hasattr(R._N, "YARD"); RELIEF = E.RELIEF; T = SO.T; WOOD, OLD, FELT, WHITE, CANE, RED = 0x986, 0xA97, 0x445, 0xEEE, 0xCA6, 0xC22                               # colours, 4 bits each for red, green and blue as they look on the screen
+N = getattr(R._N, "THINGS", {}); YARD = N.get("BUILDER") or ("yard" if hasattr(R._N, "YARD") else None); RELIEF = E.RELIEF; T = SO.T; WOOD, OLD, FELT, WHITE, CANE, RED = 0x986, 0xA97, 0x445, 0xEEE, 0xCA6, 0xC22                               # colours, 4 bits each for red, green and blue as they look on the screen
 HUT = dict(w=2.05, l=2.45, up=.42, wall=2.0, ridge=.92)
 
 
@@ -82,6 +82,11 @@ def groyne(s, d0):
     return t.done(), rows
 
 
+def builder():
+    """The module that makes the rest: the quarry of Dorset, or tunnel and water of Norway."""
+    import importlib; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "norway")); return importlib.import_module(YARD)
+
+
 def places():
     """(shape, turn, foot in the world, name) of everything that stands firm, and the cylinders that the car hits."""
     out, rows = [], []; r = np.random.default_rng(4); paint = N.get("PAINT", []); last = -1
@@ -94,7 +99,7 @@ def places():
         P = R.xy(np.array([float(s)]), np.array([float(d)]))[0]; z = E.height(P[None])[0]; h = R.heading(np.array([float(s)]))[0] + np.radians(turn); f = np.array([np.sin(h), np.cos(h)]); out.append((boat(c, inside, over), h, (*P, z - .03), "boat"))
         for y, w in ((-1.45, .45), (-.7, .62), (.1, .66), (.9, .52), (1.6, .25)): rows.append((*(P + f * y), w, z + .55, T["log"]))
     for s, d in N.get("GROYNES", []): q, w = groyne(s, d); out.append((q, None, (0, 0, 0), "groyne")); rows += w
-    if YARD: import yard; q, w = yard.places(); out += q; rows += w
+    if YARD: q, w = builder().places(); out += q; rows += w
     return out, rows
 
 
@@ -106,7 +111,7 @@ def flags():
 
 def wall():
     """The foot of the cliff as a row of cylinders where a car could come to it."""
-    if YARD: import yard; return yard.wall()
+    if YARD: return builder().wall()
     s = np.arange(2, R.L, 1.9); d = np.arange(5.5, 27, .5); a, b = np.meshgrid(s, d, indexing="ij"); out = []
     for side in (-1, 1):
         P = R.xy(a.ravel(), side * b.ravel()); _, _, f, _, hard = RELIEF.strand(P, RELIEF.shore(P), b.ravel()); hit = ((f > .7) & (hard > .6)).reshape(a.shape); k = np.nonzero(hit.any(1))[0]; q = b[k, hit[k].argmax(1)] + 1.5
@@ -153,4 +158,4 @@ def mesh():
         o = np.sign(d[i]) * w * .36 + f * .05; q = np.array([foot + up, foot + up - [0, 0, .24], foot + up - [0, 0, .15] + o]); c = Shape(); c.flat(q, col[i]); c.flat(q[::-1], col[i]); c = c.done(); cloth.setdefault(b, []).append((*c, np.full(6, no)))
     for b, v in sticks.items(): q = join(v); tris += put(f"canes {b * 50}", *q[:6], piece=q[6], stick=.011, kind="thin")
     for b, v in cloth.items(): q = join(v); tris += put(f"flags {b * 50}", *q[:6], piece=q[6])
-    pieces.append(np.array(rows, np.float32)); assert count + len(rows) < 1024; publish("props.pack", m, dict(vb=np.concatenate(VB), wh=np.concatenate(WH), ib=np.concatenate(IB), pieces=np.concatenate(pieces)), dict(vb="vertex", wh="vertex", ib="index", pieces="vertex")); print("on the beach:", tris, "triangles,", len(m["nodes"]), "nodes in all")
+    pieces.append(np.array(rows, np.float32).reshape(-1, A["pieces"].shape[1])); assert count + len(rows) < 1024; publish("props.pack", m, dict(vb=np.concatenate(VB), wh=np.concatenate(WH), ib=np.concatenate(IB), pieces=np.concatenate(pieces)), dict(vb="vertex", wh="vertex", ib="index", pieces="vertex")); print("on the beach:", tris, "triangles,", len(m["nodes"]), "nodes in all")

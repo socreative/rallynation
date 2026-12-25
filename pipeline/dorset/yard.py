@@ -7,7 +7,7 @@ import env_build as E
 import solids as SO
 from things import Shape, T, WOOD, OLD
 from nets import surface
-CUT, DRY, ROCK, METAL = (k << 12 for k in (1, 2, 3, 4)); N = R._N.YARD; RELIEF = E.RELIEF; WHITE, GREY, BROWN = 0xEEE | CUT, 0xDDC | CUT, 0xEED | CUT; YELLOW, BLACK, STEEL, GLASS = 0xEA2 | METAL, 0x333 | METAL, 0x887 | METAL, 0x235 | METAL
+CUT, DRY, ROCK, METAL = (k << 12 for k in (1, 2, 3, 4)); N = getattr(R._N, "YARD", None); RELIEF = E.RELIEF; WHITE, GREY, BROWN = 0xEEE | CUT, 0xDDC | CUT, 0xEED | CUT; YELLOW, BLACK, STEEL, GLASS = 0xEA2 | METAL, 0x333 | METAL, 0x887 | METAL, 0x235 | METAL
 sst = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 
 

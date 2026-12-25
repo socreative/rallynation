@@ -74,6 +74,6 @@ fn sand_land(i: LandIn) -> Ground {
 fn sand_mean(up: f32) -> vec3f { return mix(SAND_DRY, SAND_DAMP, max(1 - smoothstep(.62, 1.55, up), F.wet * .92)) * .95; }
 fn sand_far(i: LandIn) -> vec3f {
   let n = normalize(i.normal); let p = i.rel + V.cam; let flat = vec3f(dot(n, world_image_dir(vec3f(1, 0, 0), i.end)), dot(n, world_image_dir(vec3f(0, 1, 0), i.end)), n.z); let r = coast_at(vec3f(i.origin + i.xy, p.z), flat, .25); let rock = r.rock * (1 - r.wet) * step(9.0, abs(i.k.w));
-  let c = mix(land_color(i.m, i.k.x), r.color, rock); var e = ground_light(i.k.zw, 1) * mix(1, .5 + .5 * n.z, rock); if (F.sun > 0) { let s = F.sunColor * (F.sun / PI); e += s * (sun_visible_vertex(i.rel) * max(dot(n, F.sunDir), 0) + .30 * rock * (.5 - .5 * n.z)); } return c * e;
+  let c = mix(land_color(i.m, i.k.x, 0), r.color, rock); var e = ground_light(i.k.zw, 1) * mix(1, .5 + .5 * n.z, rock); if (F.sun > 0) { let s = F.sunColor * (F.sun / PI); e += s * (sun_visible_vertex(i.rel) * max(dot(n, F.sunDir), 0) + .30 * rock * (.5 - .5 * n.z)); } return c * e;
 }
 fn sand_simple(i: RoadIn) -> vec3f { let n = normalize(i.normal); let p = world_fold(i.rel + V.cam); var e = ground_light(vec2f(i.p.y + i.s0, i.p.x), 1); if (F.sun > 0) { e += F.sunColor * (F.sun * sun_visible_vertex(p - V.cam) * max(dot(n, F.sunDir), 0) / PI); } return sand_mean(p.z - SEA_LEVEL) * e; }

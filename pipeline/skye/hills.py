@@ -13,6 +13,7 @@ from scipy.ndimage import binary_dilation, distance_transform_edt, gaussian_filt
 from film import BUILD, R, publish
 import skye_relief as RE, env_build as E
 OUT = os.environ["STAGE_OUT"]; T0 = time.time(); log = lambda *a: print(f"[{time.time() - T0:5.1f}s]", *a, flush=True); sst, fbm = RE.sst, RE.fbm
+FINE = .0028, .25                                                                  # how far the mesh may lie beside the land: share of the distance to the road, metres at least
 N = 4096; CELL = RE.SIZE / N; LO = RE.MID - RE.SIZE / 2; SEA = -6.0; UNIT = .02; LOW = -60.0; TILES = 14; L = R.L; SUNS = getattr(RE, "SUNS", ((212.0, 13.0), (-100.0, 8.0))); FLOOR = getattr(RE, "FLOOR", 8.0)                 # azimuth, elevation as in src/game/stage.ts
 A0, A1 = R.centre(np.array([0.0, L]))[:, :2], R.ahead(np.array([0.0, L]))[:, :2]; PLANES = ((A0[0], -A1[0]), (A0[1], A1[1]))
 
@@ -100,7 +101,7 @@ def mesh(h, D, inside, more=()):
     """more: other shapes, each (points in metres of the world, triangles)"""
     wet = binary_dilation(h < SEA + .4, iterations=3) if RE.WATER is not None else np.zeros(h.shape, bool); z = np.maximum(h, SEA); z = z - np.where((inside > -25) & ~wet, .30 * sst(-25, -2, inside) + .16 * np.maximum(inside, 0), 0); core = (inside > 8) & ~wet                       # a loch beside the road goes on below the land: that is its water
     if getattr(RE, "CLIFFS", False): z = np.where(wet & (inside > 3), SEA, z)                 # the beach is that of land.pack alone
-    tol = np.clip(.0028 * D, .25, 16); w = (1 / tol).astype(np.float32); w[core] = 0; e = z.astype(np.float32); err = errors(e.T, w.T, N); ring = (inside > -4) & (inside < 13); ring[1::2] = False; ring[:, 1::2] = False; ring = ring.T.ravel()
+    tol = np.clip(FINE[0] * D, FINE[1], 16); w = (1 / tol).astype(np.float32); w[core] = 0; e = z.astype(np.float32); err = errors(e.T, w.T, N); ring = (inside > -4) & (inside < 13); ring[1::2] = False; ring[:, 1::2] = False; ring = ring.T.ravel()
     # the ring where both lands overlap is split finely: every larger triangle above it as well
     w2 = np.where(ring.reshape(N + 1, N + 1), 1e6, 0).astype(np.float32); bump = np.zeros((N + 1, N + 1), np.float32); bump[::2, ::2] = ((np.add.outer(np.arange(N // 2 + 1), np.arange(N // 2 + 1)) % 2) * 1.0); err = np.maximum(err, errors(bump, w2, N))
     tri = np.empty((4000000, 3), np.int64); n = split(err, N, tri); tri = tri[:n]; c = core.T.ravel(); tri = tri[~c[tri].all(1)]; Z = z.T.ravel(); sea = (Z[tri] <= SEA + 1e-3).all(1); log("triangles", len(tri), "of them water", int(sea.sum()))

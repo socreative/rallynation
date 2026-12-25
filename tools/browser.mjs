@@ -2,7 +2,7 @@
 // More browsers, also on other computers: file .browsers.json next to package.json, for example { "remote": ["http://127.0.0.1:9331"], "local": 1 }
 // = addresses of Chrome with --remote-debugging-port that see the dev server under the same name, and how many may run here. Whoever comes when all are busy waits for the next free one.
 // "near": { "//localhost:5199": "//localhost:5198" } = over there the files are kept by a small cache under another address; without an answer from it the usual address is taken.
-import puppeteer from 'puppeteer-core'; import fs from 'fs'; import os from 'os'; import path from 'path'; import { fileURLToPath } from 'url';
+import puppeteer from 'puppeteer-core'; import { execFile } from 'child_process'; import fs from 'fs'; import os from 'os'; import path from 'path'; import { fileURLToPath } from 'url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), wait = ms => new Promise(r => setTimeout(r, ms));
 const chrome = process.env.CHROME || { darwin: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', win32: (process.env.ProgramFiles ?? '') + '/Google/Chrome/Application/chrome.exe', linux: '/usr/bin/google-chrome' }[process.platform];
 const args = ['--enable-unsafe-webgpu', '--enable-gpu', '--no-first-run', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--disable-frame-rate-limit', '--disable-gpu-vsync', '--enable-webgpu-developer-features'];
@@ -35,6 +35,13 @@ const mirror = () => {
   };
   window.__mirrored = async () => { do await new Promise(r => setTimeout(r, 40)); while ([...list].some(m => m.busy || m.fresh || m.wait)); };
 };
+/** A page that loads the game again and again can take all the memory of the computer before the old copies are freed: with 8 GB the whole screen has frozen once. On a Mac this looks every second at what the browser and its helpers hold, and stops them above `most` megabytes (RALLY_MEMORY). → { peak(), stop() } */
+const guard = (pid, most = +(process.env.RALLY_MEMORY ?? 3500)) => {
+  let peak = 0, busy = false; if (process.platform !== 'darwin' || !pid) return { peak: () => peak, stop() {} }; const size = t => parseFloat(t) * ({ K: 1 / 1024, M: 1, G: 1024 }[t.replace(/[^KMG]/g, '')] ?? 0);
+  const look = () => { if (busy) return; busy = true; execFile('top', ['-l', '1', '-stats', 'pid,ppid,mem'], { maxBuffer: 1 << 22 }, (e, out) => { busy = false; if (e) return; const rows = out.split('\n').map(l => l.trim().split(/\s+/)).filter(r => r.length === 3 && /^\d+$/.test(r[0])), own = new Set([String(pid)]); for (let n = -1; n !== own.size;) { n = own.size; for (const [a, b] of rows) if (own.has(b)) own.add(a); }
+    const sum = rows.reduce((q, [a, , m]) => q + (own.has(a) ? size(m) : 0), 0); peak = Math.max(peak, sum); if (sum > most) { console.error(`STOPPED: the test browser held ${Math.round(sum)} MB, more than ${most}`); try { process.kill(-pid, 'SIGKILL'); } catch { try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ } } } }); };
+  const timer = setInterval(look, 1000); timer.unref(); return { peak: () => Math.round(peak), stop: () => clearInterval(timer) };
+};
 /** on = 'remote' or 'local' to insist on a place (measuring times), else the first free one. copy = false: pages of other computers stay white, but nothing disturbs the times. → { browser, where, close() } */
 export async function openBrowser({ w = 1920, h = 1080, timeout = 210000, on = '', copy = true } = {}) {
   let c = {}; try { c = JSON.parse(fs.readFileSync(path.join(root, '.browsers.json'), 'utf8')); } catch { /* only this computer */ } const remote = on === 'local' ? [] : c.remote ?? [], local = on === 'remote' ? 0 : c.local ?? 1, bad = new Set(), t0 = Date.now();
@@ -47,7 +54,7 @@ export async function openBrowser({ w = 1920, h = 1080, timeout = 210000, on = '
       } catch (e) { free(d); bad.add(url); } }
     // when other computers help, this one steps in only after a moment
     if (!remote.length || bad.size === remote.length || Date.now() - t0 > 4000) for (let i = 0; i < Math.max(local, bad.size === remote.length ? 1 : 0); i++) { const d = take('l' + i); if (!d) continue;
-      const b = await puppeteer.launch({ executablePath: chrome, headless: true, protocolTimeout: timeout, args: [...args, `--window-size=${w},${h}`] }); return { browser: b, where: 'here', close: async () => { await b.close().catch(() => {}); free(d); } }; }
+      const b = await puppeteer.launch({ executablePath: chrome, headless: true, protocolTimeout: timeout, args: [...args, `--window-size=${w},${h}`] }); const g = guard(b.process()?.pid); return { browser: b, where: 'here', peak: g.peak, close: async () => { g.stop(); await b.close().catch(() => {}); free(d); } }; }
     await wait(300 + Math.random() * 300);
   }
 }

@@ -9,6 +9,7 @@ import numpy as np
 from film import R, SIM, BUILD
 from pack import write_pack, read_pack, oct_encode, snorm, unorm, interleave
 BANDS = dict(verge=dict(bin=20.0, q=2048.0), mid=dict(bin=40.0, q=512.0), far=dict(bin=80.0, q=128.0))      # length of a chunk along s; grid of the stored positions in 1/m (equal for all chunks of a band)
+if getattr(R, "STEEP", False): BANDS["verge"]["q"], BANDS["mid"]["q"] = 1024.0, 256.0                      # walls more than 16 m high beside the road, wide fans around the hairpins
 SHOULDER = 1.71                           # the road mesh reaches so far beyond the edge of the tarmac, metres (mesh.py, columns)
 MASKS = ("turf", "moss", "bare", "mud", "wet", "shoulder")          # shoulder: 1 at the border of the road mesh, 0 from .8 m on
 

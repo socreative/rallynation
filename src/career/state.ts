@@ -8,7 +8,7 @@ import { isCar } from '../cars.ts';
 import { metres, STAGES } from '../stages.ts';
 import type { Damage } from '../damage/model.ts';
 import { looksOf, type Look } from '../game/stage.ts';
-import { calendar, forecast, GIVEN_UP, POINTS, POWER, RALLIES, RESTARTS, roadOf, type Rally, type RallyStage } from './season.ts';
+import { calendar, forecast, GIVEN_UP, POINTS, POWER, RALLIES, rallyNamed, RESTARTS, roadOf, type Rally, type RallyStage } from './season.ts';
 import { chance, isLevel, rivalTime, RIVALS, type Driven, type LevelId } from './rivals.ts';
 import { GROUPS, healthy, late, mend, read, repaired, wearAfter, type Jobs, type Kept, type Wear } from './wear.ts';
 
@@ -101,7 +101,7 @@ const num = (x: unknown, a = -1e9, b = 1e9): x is number => typeof x === 'number
 /** What was written, or null when it is damaged or comes from a calendar that is not known any more. */
 export function parse(text: string | null): Season | null {
   try {
-    const S = JSON.parse(text ?? 'null') as Season | null; if (!S || S.v !== 1 || !num(S.seed, 0, 2 ** 31) || !isCar(S.car) || !isLevel(S.level) || S.cal !== undefined && !(list(S.cal, id => RALLIES.some(r => r.id === id)) && S.cal.length && new Set(S.cal).size === S.cal.length)) return null;
+    const S = JSON.parse(text ?? 'null') as Season | null; if (!S || S.v !== 1 || !num(S.seed, 0, 2 ** 31) || !isCar(S.car) || !isLevel(S.level) || S.cal !== undefined && !(list(S.cal, id => !!rallyNamed(id)) && S.cal.length && new Set(S.cal).size === S.cal.length)) return null;
     const cal = ralliesOf(S); if (!num(S.rally, 0, cal.length) || !Number.isInteger(S.rally) || !num(S.restarts, 0, RESTARTS)) return null;
     const n = Math.min(S.rally + 1, cal.length); if (!Array.isArray(S.results) || S.results.length !== n || !list(S.late, x => num(x, 0)) || S.late.length !== n) return null;
     for (let i = 0; i < n; i++) { const most = cal[i].stages.length; if (!list(S.results[i], r => list(r?.times, t => num(t, 1)) && r.times.length === FIELD) || S.results[i].length > most || i < S.rally && S.results[i].length !== most) return null; }

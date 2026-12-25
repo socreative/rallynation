@@ -6,6 +6,7 @@ import type { Renderer } from './renderer';
 import type { WorldPart, WorldView } from './parts';
 import { SHARED } from './shared';
 import downs from './wgsl/downs.wgsl?raw';
+import fell from './wgsl/fell.wgsl?raw';
 import code from './wgsl/hills.wgsl?raw';
 
 interface HillsMeta { lo: [number, number]; cell: number; low: number; unit: number; size: number; sea: number; tiles: number }
@@ -17,7 +18,7 @@ export class Hills implements WorldPart {
   /** triangles in the last main view */ triangles = 0;
 
   constructor(private R: Renderer) {
-    const { uni, smp, tex } = entry, F = 2; this.layout = layoutOf(R.gpu, 'hills', [uni(0, false, 3), { ...smp(1), visibility: F }, tex(2, 'float', '2d', F), tex(3, 'float', '2d', F), tex(4, 'float', '2d', F)]); this.module = shader(R.gpu.device, [SHARED, downs, code].join('\n'), 'hills');
+    const { uni, smp, tex } = entry, F = 2; this.layout = layoutOf(R.gpu, 'hills', [uni(0, false, 3), { ...smp(1), visibility: F }, tex(2, 'float', '2d', F), tex(3, 'float', '2d', F), tex(4, 'float', '2d', F)]); this.module = shader(R.gpu.device, [SHARED, downs, fell, code].join('\n'), 'hills');
   }
 
   /** Another road is loaded: the hills go, and load() brings them back. The shaders stay. */

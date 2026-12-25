@@ -138,7 +138,7 @@ What the code knows about it:
 - **Exposure.** `frame.ts` goes to a darker look (`BRIGHT`) as the high sun comes out, or the gravel would burn out.
 - After the jumps the belly may touch the gravel. That is heard, but leaves no dent and no wear.
 
-`node test/summer.test.ts [kuusijarvi | pitkaharju | worbarrow | hive | winspit] [road | drive | people]` checks files, ground, light and weather, a drive of every car both ways, and drivers from careful to full throttle.
+`node test/summer.test.ts [kuusijarvi | pitkaharju | worbarrow | hive | winspit | ravneskar] [road | drive | people]` checks files, ground, light and weather, a drive of every car both ways, and drivers from careful to full throttle.
 
 ## The road in Dorset
 
@@ -202,3 +202,24 @@ What the code knows about it:
 - **`stuff()`** in `props.wgsl` gives painted things a material: cut blocks, dry stone, rock, sheet metal.
 - **`quarry_bounce()`** in `ambient.wgsl` is the sunlight that the white floor throws back at walls and blocks. Without it everything in the shade was as blue as the sky.
 - **The pool** is 1.4 m deep and can be driven through, slowly. `Track.surface()` knows it from `meta.pool`; spray and wet tyre marks come from water deeper than 6 cm, on a dry day too.
+
+## The mountain road in Norway
+
+`ravneskar` ("raven pass"), 3208 m of tarmac, cut in two halves like Quiraing: Langvik ("long bay", 0-1640 m) runs along a fjord through autumn forest and through a tunnel of 49 m at 717 m, Femsvingen ("five bends", 1568-3208 m) climbs five hairpins out of the wood to an open pass. One jump, at 1495 m, 41 m before the finish of Langvik; on the pass, at 2932 m, there is only a crest, because it lies in a bend. `public/assets/ravneskar`. The land and the names are invented.
+
+    FILM_ROAD=<film project> BUILD_DIR=<folder> sh pipeline/norway/all.sh ravneskar        # everything, no Blender
+
+| File in `pipeline/norway` | What it makes |
+|---|---|
+| `roads/ravneskar.py` | the numbers of the road: line, heights, rock cuts (`CUTS`), walls on the side of the valley (`DROPS`), the spur with the tunnel (`NOSE`, `TUNNEL`), the waterfall and its stream (`FALL`, `STREAM`), how dense the wood is on either side (`ZONE`) and where it opens to the water (`VIEWS`) |
+| `over_relief.py` | the country: fjord, slopes that hold the hairpins, peaks, beds dug for falling and running water |
+| `over_route.py`, `over_side.py`, `setup.py` | the surface, what grows where up to the tree line, the changed copy of the film's tools |
+| `works.py` | what is built: tunnel, guard stones, dry walls below the road, ribbons of water. `things.py` of Dorset puts it into `props.pack` (`THINGS = dict(BUILDER="works")`) |
+| `hills.py` | the distant country, with the snow line and the crowns of the wood in its picture |
+| `light.py` | the shadows and the sky of Finland, the clouds of Dorset, walls that throw shadows, and darkness in the tunnel (`dark()`) |
+
+- **`STEEP = True`** in the road file: rock beside the road is higher than the usual formats hold, so `land.py` and `make_track.py` store it in coarser steps.
+- **`A.d.z` = 5** means fell: `fell()` in `ambient.wgsl`. `wide_sky()` is true for everything from 2 on, `downs()` only up to 4.
+- **`fell.wgsl`** is the rock (`gneiss()`, one function of the place in the world for land, hills and built things), white water, and how far up the wood goes (`above_wood()`). The fjord is `fjord()` in `hills.wgsl`.
+- **`tunnel` in `ROADS`**: no rain inside, little fog, lamps on (`Weather.dark`), and the engine echoes (`open`, a curve along the road here).
+
