@@ -109,7 +109,9 @@ fn car_shade(i: CarOut, m: Mat) -> vec3f {
 /** Alpha of the picture = which part of the car this is, for the anti-aliasing: (node + 1) / 64. Parts that hang loose (nodes from 64 on) go with the bodywork, those on the road (bit 22) belong to the world. */
 fn tag(i: CarOut) -> f32 { let k = i.id & 255u; return select(select(f32(k + 1u) / 64.0, .5, k >= 64u), 1.0, ((i.id >> 22u) & 1u) == 1u); }
 
-fn shade_opaque(i: CarOut) -> vec4f { let m = material(i); var c = car_shade(i, m); if (U.emit > 0) { c += textureSample(tEmit, linearClamp, i.uv).rgb * U.emit; } return vec4f(c, tag(i)); }
+/** What glows at this place: the button of the head lamps in the cockpit and the green lights over it and its neighbour are dark as long as the lamps are switched off. */
+fn lit_switch(p: vec3f) -> f32 { let q = abs(p - vec3f(-.042, .35, .698)); return select(1.0, 0.0, all(q < vec3f(.030, .020, .018)) && F.lamps.x + F.lamps.y + F.lamps.w <= 0); }
+fn shade_opaque(i: CarOut) -> vec4f { let m = material(i); var c = car_shade(i, m); if (U.emit > 0) { c += textureSample(tEmit, linearClamp, i.uv).rgb * (U.emit * lit_switch(i.p)); } return vec4f(c, tag(i)); }
 fn shade_cutout(i: CarOut) -> vec4f { let m = material(i); let a = textureSample(tBase, linearClamp, i.uv).a; let c = car_shade(i, m); if (a < .5) { discard; } return vec4f(c, tag(i)); }
 fn shade_emissive(i: CarOut) -> vec4f { let m = material(i); return vec4f(car_shade(i, m) + textureSample(tEmit, linearClamp, i.uv).rgb * max(U.emit, 1), tag(i)); }
 fn shade_screen(i: CarOut) -> vec4f { let c = textureSample(screenTex, linearClamp, i.uv).rgb; let v = normalize(C.cam - i.p); let n = normalize(i.normal); let f = fresnel1(.04, max(dot(n, v), .02)); return vec4f(c * C.screenGain + inside_mirror(i.p, reflect(-v, n), .12) * f, tag(i)); }

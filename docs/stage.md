@@ -43,7 +43,7 @@ Storm, fog and evening change picture and sound only: the road is as wet as on t
 
 * **Physics:** the car gets other numbers (`onDry(spec)` in `src/cars.ts`, [physics.md](physics.md)). `Game.dry` says so, and `Weather.wet` (1 or 0) always follows it, so picture, sound and grip cannot disagree.
 * **Times:** another `CarParams` means another fingerprint, so a dry run has its own table of the world, best time, ghost and list on this computer (`.dry` behind the names in the store). The wet ones are what they were.
-* **Picture:** standing water sinks by 45 mm, which empties the puddles and leaves the ditches full; the tarmac is rougher and loses its mirror; no rain, no drops on the panes, no spray. Loose ground gives dust ([fx.md](fx.md)).
+* **Picture:** standing water sinks by 45 mm, which empties the puddles and leaves the ditches full; the tarmac is rougher and loses its mirror; no rain, no drops on the panes, no spray; the car drives without lights ([outside.md](outside.md)). Loose ground gives dust ([fx.md](fx.md)).
 
 **Who chooses:** `src/game/day.ts`. The player takes one of the looks in the menu, or *Random*: then every start from the menu draws another one, never the same twice running, and "Drive again" keeps it. A look that a road does not know becomes the road's own. A rally has its own weather ([career.md](career.md)).
 
