@@ -8,7 +8,7 @@ fn loose_more(p: vec2f, s0: f32, dx: vec2f, dy: vec2f, size: f32, density: f32, 
 }
 
 fn gravel_ground(i: RoadIn) -> Ground {
-  let near = 1 - REF; let p = i.p; let d = p.x; let s0 = i.s0; let dx = dpdx(p) * near; let dy = dpdy(p) * near; let foot = max(vec2f(length(vec2f(dx.x, dy.x)), length(vec2f(dx.y, dy.y))), vec2f(1e-6)); let lg = log2(foot); let dist = length(i.rel); let e2 = foot.x * foot.x * .0833;
+  let near = 1 - REF; let p = i.p; let d = p.x; let s0 = i.s0; let dx = dpdx(p) * near; let dy = dpdy(p) * near; let wx = dpdx(i.rel).xy * near; let wy = dpdy(i.rel).xy * near; let foot = max(vec2f(length(vec2f(dx.x, dy.x)), length(vec2f(dx.y, dy.y))), vec2f(1e-6)); let lg = log2(foot); let dist = length(i.rel); let e2 = foot.x * foot.x * .0833;
   let geo = normalize(i.normal); let T = normalize(vec3f(i.c.yz, 0) - geo * dot(vec3f(i.c.yz, 0), geo)); let B = cross(geo, T) * i.hand; let over = i.a.y; let wide = in_pixel(over);
 
   // --- noises as on tarmac: four at 7.3 m, four at 1.13 m, one along the road only, long waves
@@ -36,11 +36,11 @@ fn gravel_ground(i: RoadIn) -> Ground {
   let nd = i.b.z * cov(n1.w + (n2.w - .5) * .35, .56, .86, .1225 * v2.w) * .8; let lv = loose(T_NEEDLES, p * 1.25 + vec2f(.43, fract(s0 * 1.25 + .11)), dx * 1.25, dy * 1.25, nd, 1.30, .0499, vec3f(.116, .070, .032), mip + .32); let lm = lv.cover; col = mix(col, lv.color, lm);
 
   // --- dust makes everything alike; browner and darker patches where it was damp for longer, the swept tracks a little darker than what lies loose
-  col = mix(col, vec3f(.236, .202, .160), .22 + .12 * firm); col *= mix(vec3f(1.10, 1.08, 1.05), vec3f(.80, .77, .72), cov(big.x * .65 + n1.z * .35 + (n2.y - .5) * .14, .40, .66, .02 * v2.y)) * mix(1.06, .82, firm) * mix(1, .92, line) * vec3f(.80, .735, .655); col = mix(col, saturate_color(col, 1.12) * vec3f(.64, .61, .57), dug * .8);
+  col = mix(col, vec3f(.236, .202, .160), .22 + .12 * firm); col *= mix(vec3f(1.10, 1.08, 1.05), vec3f(.80, .77, .72), cov(big.x * .65 + n1.z * .35 + (n2.y - .5) * .14, .40, .66, .02 * v2.y)) * mix(1.06, .82, firm) * mix(1, .92, line) * vec3f(.80, .735, .655); col = mix(col, saturate_color(col, 1.12) * vec3f(.64, .61, .57), dug * .8); if (quarry()) { col = chalky(col); }
 
   // --- water: only in the potholes and only on a wet day; what is damp is darker and browner
   let drain = (1 - F.wet) * 60; let wc = max(i.a.x * 1000, i.a.x * 360) - drain; var w = wc + (n2.x - .5) * 2.4 + (n2.z - .5) + (wv.z - .5) * 1.7; w -= tyre.x * clamp(.5 * (w + 5), 2.0, 14.0) - tyre.w * 1.4; let dep = w - top; let vd = vh + 5.76 * v2.x + v2.z + in_pixel(wc); let wm = cov(dep, -.10, .30, vd); let full = cov(dep, .9, 1.6, vd);
-  let damp = max(F.wet * mix(.93, .74, max(gm, cm)), cov(max(w, wc), -9, -4, 9 * v2.x)); col = mix(col, pow(saturate_color(col, 1.22), vec3f(1.12)) * .46, damp); let murk = vec3f(.070, .054, .038); col = mix(col, mix(col, murk, .45 + smoothstep(.5, 14.0, dep) * .45), wm);
+  let damp = max(F.wet * mix(.93, .74, max(gm, cm)), cov(max(w, wc), -9, -4, 9 * v2.x)); col = mix(col, pow(saturate_color(col, 1.22), vec3f(1.12)) * select(.46, .56, quarry()), damp); let murk = select(vec3f(.070, .054, .038), vec3f(.300, .285, .235), quarry()); col = mix(col, mix(col, murk, .45 + smoothstep(.5, 14.0, dep) * .45), wm);
 
   // --- relief. What a pixel cannot show becomes roughness; far away the stones stand less against the light
   let lod = mix(1, .55, smoothstep(9.0, 45.0, dist)); let ws = (wv.xy * .16 - .08) * .8; let slost = .1419 * (1 - .5 * (ka.x + ka.y)) * near; var sl = mix(mix(mix(g * (.30 + .55 * bare), gv.slope * 1.1, gm), cg.slope, cm), lv.slope * .8, lm); let vs = mix(mix(slost * sq(.30 + .55 * bare), .24 * gv.lost, gm), .24 * cg.lost, cm); sl = sl * lod + ws; let shown = vs * lod * lod; let up = vec3f(0, 0, 1); let dry = 1 - wm; let things = max(gm, cm);
@@ -50,7 +50,10 @@ fn gravel_ground(i: RoadIn) -> Ground {
 
   // --- beyond the edge: sand and stones that run out into the grass, over half a metre and raggedly
   let off = cov(over + (n1.y - .5) * .34 + (n2.x - .5) * .24 + (n2.z - .5) * .10, .02, .20, .0576 * v2.x + .01 * v2.z + wide);
-  if (off > .001) {
+  if (off > .001 && quarry()) {
+    let wp = world_fold(i.rel + V.cam).xy; let q = quarry_floor(wp, wx, wy, 0, dug, 0); let end = select(select(2u, 1u, s0 + p.y < A.d.w * .5), 0u, i.hand > 0); let ex = world_image_dir(vec3f(1, 0, 0), end); let ny = world_image_dir(vec3f(0, 1, 0), end); let flat = normalize(mix(geo, up, smoothstep(2.75, 3.10, abs(d)))); let E = normalize(ex - flat * dot(flat, ex)); let N = normalize(ny - flat * dot(flat, ny));      // both meshes dive under each other at 3.2 m
+    u.geo = normalize(mix(geo, flat, off)); u.albedo = mix(u.albedo, q.color, off); u.normal = normalize(mix(u.normal, seen(tilt(flat, q.g * lod, E, N), flat, i.rel / -dist, .4), off)); u.rough = mix(u.rough, q.rough, off); u.coat = mix(u.coat, .28 * q.damp, off); o.sheet *= 1 - off; o.lost = mix(o.lost, q.lost, off);
+  } else if (off > .001) {
     let c = textureSampleGrad(tileColor, sharpRepeat, p / 1.3 + vec2f(0, fract(s0 / 1.3)), T_MUD, dx / 1.3, dy / 1.3).rgb; let m = slope_of(textureSampleGrad(tileShape, sharpRepeat, p / 1.3 + vec2f(0, fract(s0 / 1.3)), T_MUD, dx / 1.3, dy / 1.3).xy);
     var sc = mix(saturate_color(c, .75) * 1.7, vec3f(.150, .118, .080), .35); sc = mix(sc, gv.color, gm * .8); sc = mix(sc, vec3f(.050, .062, .020) * (.8 + .6 * n2.y), cov(i.b.w + (n2.y - .5) * .7 + (n2.z - .5) * .35, .52, .66, .49 * v2.y + .1225 * v2.z) * .85); sc = mix(sc, pow(saturate_color(sc, 1.15), vec3f(1.08)) * .55, F.wet);
     u.albedo = mix(u.albedo, sc, off); u.normal = normalize(mix(u.normal, seen(tilt(geo, m * .8 * lod, T, B), geo, i.rel / -dist, 1), off)); u.rough = mix(u.rough, .85, off); u.coat *= 1 - off; o.sheet *= 1 - off; o.lost = mix(o.lost, .036, off);
@@ -60,6 +63,6 @@ fn gravel_ground(i: RoadIn) -> Ground {
 
 /** Mean colour of the gravel, for the mirror and the cube around the car. */
 fn gravel_simple(i: RoadIn) -> vec3f {
-  let sd = vec2f(i.p.y + i.s0, i.p.x); let c = mix(vec3f(.157, .123, .087), vec3f(.130, .102, .066), smoothstep(.02, .20, i.a.y)) * mix(1, .46, F.wet); let n = normalize(i.normal); var e = ground_light(sd, 1);
+  let sd = vec2f(i.p.y + i.s0, i.p.x); let c = mix(vec3f(.157, .123, .087), vec3f(.130, .102, .066), smoothstep(.02, .20, i.a.y)) * mix(1, .46, F.wet) * select(vec3f(1), vec3f(3.0, 3.6, 4.4), quarry()); let n = normalize(i.normal); var e = ground_light(sd, 1);
   if (F.sun > 0) { e += F.sunColor * (F.sun * sun_visible_vertex(world_fold(i.rel + V.cam) - V.cam) * max(dot(n, F.sunDir), 0) / PI); } return c * e;
 }

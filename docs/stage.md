@@ -138,7 +138,7 @@ What the code knows about it:
 - **Exposure.** `frame.ts` goes to a darker look (`BRIGHT`) as the high sun comes out, or the gravel would burn out.
 - After the jumps the belly may touch the gravel. That is heard, but leaves no dent and no wear.
 
-`node test/summer.test.ts [kuusijarvi | pitkaharju | worbarrow | hive] [road | drive | people]` checks files, ground, light and weather, a drive of every car both ways, and drivers from careful to full throttle.
+`node test/summer.test.ts [kuusijarvi | pitkaharju | worbarrow | hive | winspit] [road | drive | people]` checks files, ground, light and weather, a drive of every car both ways, and drivers from careful to full throttle.
 
 ## The road in Dorset
 
@@ -182,3 +182,23 @@ What the code knows about it:
 - **`gold_at()`** in `downs.wgsl` is the sandstone, `sandstone()` in `scatter_shade.wgsl` a fallen block of it, `marram()` the grass of the dunes.
 - **Water.** On a dry day puddles run away everywhere but here (`meta.sea`): the ford stays. More than 6 m from the middle everything below the sea counts as water.
 - **Dust** rises only where the sand is dry (`emit.ts`).
+
+## The quarry in Dorset
+
+`winspit`, 1604 m of white gravel through a limestone quarry above the sea, driven both ways: over the turf between dry stone walls, through a cutting and under an arch of rock into the pit (17 m, the turf lies at 38 m), around the pool, up two ramps with a hairpin, over a crest at 1030 m and along the cliffs. `public/assets/winspit`, 29 MB. Quarries like this lie on the real coast, one of them has the name; this one is invented. Built with `all.sh winspit`. The switch for everything is `QUARRY = True` in `roads/winspit.py` (`SAND` is true as well: no crown, no ditch, no verge).
+
+| File | What it makes |
+|---|---|
+| `roads/winspit.py` | the numbers of the road and of the quarry: `PITS` (outline, floor, benches), `LAKE`, `HEAPS`, and `YARD`: arch, galleries, blocks, walls, machines |
+| `relief.py`, the part below `PITS` | `quarry()`: the old plateau, what has been dug out of it, and the ramps: rock goes up beside the road as a wall, loose stone goes down as a bank. Every piece of the road has its say, so the ramps of the hairpin get along |
+| `over_quarry.py`, `over_pit.py` | the track: gravel without an edge that runs out into the floor of the pit; no culverts |
+| `rubble.py` | broken stone below the walls and on the heaps, the water of the pool |
+| `yard.py` | arch, galleries, stacks of blocks, dry stone walls, derrick, excavator, dumper, containers, and a row of solids where the rock stands beside the road. `things.py` puts all of it into `props.pack` |
+| `nets.py` | the surface of a field as a mesh, for rock with holes in it (also stacks and arches in the sea) |
+| `light.py` | the shadows of Finland, and the ground itself as something that throws one |
+
+- **`A.d.z` = 4** means quarry: `quarry()` in `ambient.wgsl`. `gravel()`, `downs()` and `summer()` are true there, `strand()` is not.
+- **`quarry.wgsl`** has the floor (`quarry_floor()`, one function of the place in the world for road and land), the land and the colour of the pool. **`stone_at()`** in `downs.wgsl` is the wall: beds, joints, marks of the drill, soil on top.
+- **`stuff()`** in `props.wgsl` gives painted things a material: cut blocks, dry stone, rock, sheet metal.
+- **`quarry_bounce()`** in `ambient.wgsl` is the sunlight that the white floor throws back at walls and blocks. Without it everything in the shade was as blue as the sky.
+- **The pool** is 1.4 m deep and can be driven through, slowly. `Track.surface()` knows it from `meta.pool`; spray and wet tyre marks come from water deeper than 6 cm, on a dry day too.

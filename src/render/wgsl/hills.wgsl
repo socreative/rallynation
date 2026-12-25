@@ -44,12 +44,12 @@ fn downs_shade(rel: vec3f) -> vec3f {
   let p = rel + V.cam; let uv = (p.xy - G.lo) / G.size; let dist = length(rel); let a = dpdx(rel); let b = dpdy(rel); let px = max(length(a), length(b)); var g = normalize(cross(a, b)); if (dot(g, rel) > 0) { g = -g; }
   let col = textureSample(hillColor, hillSampler, uv).rgb; let shape = textureSample(hillShape, hillSampler, uv).rgb; let light = textureSample(hillLight, hillSampler, uv).rgb; let e = (shape.z - .5) * 200;
   if (p.z < G.sea + .12) { return downs_sea(rel, dist, e, light); }
-  var n = vec3f(shape.xy * 2 - 1, 0); n.z = sqrt(max(1 - dot(n.xy, n.xy), .02)); var c = col * downs_lift(); let far = smoothstep(260.0, 1300.0, dist);
+  var n = vec3f(shape.xy * 2 - 1, 0); n.z = sqrt(max(1 - dot(n.xy, n.xy), .02)); if (quarry() && n.z < .6) { let side = length(g.xy); g = normalize(vec3f(mix(g.xy, normalize(n.xy) * side, smoothstep(.55, .85, side)), g.z)); n = g; } /* the wall of a pit is lit as one, and not triangle by triangle */ var c = col * downs_lift(); let far = smoothstep(260.0, 1300.0, dist);
   if (far < 1) { let q = mat2x2f(.8, .6, -.6, .8) * p.xy; let x = hill_noise(q / 9.0) - .5; let y = hill_noise(p.xy / 2.6 + 17) - .5; let k = (hill_noise(q / .9 + 5) - .5) * (1 - smoothstep(120.0, 420.0, dist)); c *= 1 + (1 - far) * (x * .32 + y * .34 + k * .4); n = normalize(n + vec3f(y * .16, x * .14, 0) * (1 - far)); }
-  let q = coast_at(p, g, min(px, dist * .004)); let rock = q.rock * smoothstep(100.0, 75.0, e); c = mix(c, q.color, rock); n = normalize(mix(n, q.normal, rock)); let grass = 1 - rock;                // chalk lies open only at the sea
+  let q = coast_at(p, g, min(px, dist * .004)); let rock = q.rock * select(smoothstep(100.0, 75.0, e), 1.0, quarry()); c = mix(c, q.color, rock); n = normalize(mix(n, q.normal, rock)); let grass = 1 - rock;                // chalk lies open only at the sea
   let w = evening(); let up = (A.up.rgb * (closed_gain() * (1 - w)) + A.lateUp.rgb * w) * F.sky; let sun = F.sunColor * (F.sun * light.x / PI);
   // a cliff also gets what beach, water and the wall beside it throw back
-  var l = up * ((.5 + .5 * n.z) * mix(light.z, 1, rock)) + (up * .34 + sun * vec3f(.36, .34, .29)) * ((.5 - .5 * n.z) * rock); if (F.sun > w) { l += sun_tint() * (haze() * .174 * max(dot(n, F.sunDir), 0)); }
+  var l = up * ((.5 + .5 * n.z) * mix(light.z, 1, rock)) + (up * .34 + sun * vec3f(.36, .34, .29)) * ((.5 - .5 * n.z) * rock); if (quarry()) { l += quarry_bounce(n) * ((1 - rock) * smoothstep(34.0, 31.0, p.z) * smoothstep(8.0, 12.0, e)); } if (F.sun > w) { l += sun_tint() * (haze() * .174 * max(dot(n, F.sunDir), 0)); }
   return c * (l + sun * (max(dot(n, F.sunDir), 0) * (1 - .15 * grass) + .10 * grass));
 }
 

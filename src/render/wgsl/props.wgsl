@@ -74,8 +74,24 @@ fn painted(i: PropsIn, foot: vec2f) -> vec3f {
   let see = 1 - smoothstep(.02, .09, foot.y); let n = mix(vec4f(.5), vec4f(grain(vec2f(u * 6.9 + 3, v * 1.1)), grain(vec2f((p.x + p.y) * 7, p.z * 9)), grain(vec2f(u * 2.3, v * 3.7 + 9)), grain(vec2f((p.x - p.y) * 3, p.z * 4))), see); c *= .86 + .28 * n.x; let low = i.place.z; c = mix(c, vec3f(.34, .26, .165), .45 * smoothstep(.55, .02, low + (n.y - .5) * .3) + .10 * n.z);           // sand on the lowest boards, salt all over
   let sea = p.z + 6; return mix(c, vec3f(.062, .066, .030), .78 * smoothstep(.95, .30, sea + (n.w - .5) * .5));                                                    // weed as far up as the tide goes
 }
+/** What painted things are made of besides boards: 1 cut blocks with the marks of the drill, 2 walls laid without mortar, 3 rock in beds as in the walls of the quarry, 4 sheet metal (pipeline/dorset/yard.py). */
+fn props_stuff(i: PropsIn) -> u32 { return (u32(i.level * 100 + .5) - 2048u) >> 12u; }
+fn stuff(i: PropsIn, foot: vec2f, kind: u32) -> Coast {
+  var o: Coast; let k = u32(i.level * 100 + .5) - 2048u; var c = pow(vec3f(vec3u(k >> 8u, k >> 4u, k) & vec3u(15u)) / 15, vec3f(2.2)) * .80; let n = normalize(i.n); let p = i.rel + V.cam; let px = foot.y; let u = i.uv.x * 16; let v = i.uv.y * 16; let near = 1 - smoothstep(.02, .12, px); o.normal = n; o.rock = 1; o.wet = 0;
+  let fine = mix(.5, lump(p * vec3f(5.1, 5.1, 6.3)), 1 - smoothstep(.06, .30, px)); let mid = lump(p * vec3f(.9, .9, 1.3) + 7);
+  if (kind == 3u) { let own = vec3f(0, 0, select(0.0, 3.0, (k & 4095u) < 3500u)); o = stone_at(p - own, n, px, p.z - SEA_LEVEL, 1 - n.z, 0, lump(p * vec3f(.23, .23, .31)), mix(.5, lump(p * vec3f(1.1, 1.1, 1.7) + 11), 1 - smoothstep(.35, 1.4, px)), 1); return o; }
+  if (kind == 4u) { let low = smoothstep(1.6, .1, i.place.z + (mid - .5) * .9); let rust = smoothstep(.66, .80, mid * .7 + fine * .3); c = mix(c, vec3f(.150, .062, .026) * (.7 + .6 * fine), .75 * rust); o.color = mix(c * (.88 + .24 * fine), vec3f(.560, .520, .440), .55 * low + .22 * smoothstep(.5, 1.0, n.z)); return o; }     // white dust lies on it
+  if (kind == 2u) {                                                          // stones of all lengths in courses; dark gaps, lichen
+    let w = clamp(px, .004, .3); let q = v / .135 + 1.5 * (lump(vec3f(u * .55, v * 1.7, 3)) - .5); let row = floor(q); let f = q - row; let r = u32(i32(row) + 64); let x = u / (.24 + .20 * hash1(r * 7u + 1u)) + hash1(r * 11u) * 5 + .9 * (lump(vec3f(u * 1.3, row * 3.7, 9)) - .5); let no = floor(x); let g = x - no; let id = hash1(r * 131u + u32(i32(no) + 512) * 17u);
+    let gap = max(smoothstep(.13 + w * 3, .02, min(f, 1 - f)), smoothstep(.09 + w * 2, .01, min(g, 1 - g))) * (1 - smoothstep(.05, .16, px)); c = mix(vec3f(.330, .315, .265), vec3f(.560, .535, .455), id) * (.80 + .40 * fine); c = mix(c, vec3f(.500, .400, .230), .30 * smoothstep(.70, .95, hash1(r * 17u + u32(i32(no) + 512) * 5u))); c = mix(c, vec3f(.235, .245, .175), .45 * smoothstep(.55, .75, mid)); c *= 1 - .52 * gap;
+    let along = normalize(vec3f(-n.y, n.x, 0) + vec3f(1e-4, 0, 0)); let a = hash1(r * 23u + u32(i32(no) + 512) * 3u) - .5; o.color = c; o.normal = normalize(n + near * (along * (.5 * a + .6 * (smoothstep(.72, 1.0, g) - smoothstep(.28, 0.0, g))) + vec3f(0, 0, .5 * (smoothstep(.7, 1.0, f) - smoothstep(.3, 0.0, f)) + .3 * (id - .5)))); return o;
+  }
+  c *= (.80 + .20 * mid + .22 * (fine - .5)); c = mix(c, c * vec3f(1.0, .92, .78), .45 * smoothstep(.62, .85, lump(p * vec3f(.7, .7, 1.1) + 31))); let e = .06; let h = lump(p * 9.0); let r = vec3f(lump((p + vec3f(e, 0, 0)) * 9.0), lump((p + vec3f(0, e, 0)) * 9.0), lump((p + vec3f(0, 0, e)) * 9.0)) - h; o.normal = normalize(n - r * (.55 * near));
+  if (u > .03 && px < .10) { let a = fract(u / .23) - .5; let pipe = smoothstep(.27, .20, abs(a)) * smoothstep(.02, .10, v); let along = normalize(vec3f(-n.y, n.x, 0) + vec3f(1e-4, 0, 0)); o.normal = normalize(o.normal + along * (a * 1.9 * pipe * near)); c *= 1 - .07 * pipe * near; }
+  o.color = c; return o;
+}
 fn props_foot(i: PropsIn) -> vec2f { return vec2f(fwidth(i.uv.x), length(fwidth(i.rel))); }
-fn props_paint(i: PropsIn, foot: vec2f) -> Surface { var s = surface_default(); s.geo = normalize(i.n); s.normal = s.geo; s.albedo = painted(i, foot); s.ao = i.k.y; s.rough = .55; return s; }
+fn props_paint(i: PropsIn, foot: vec2f) -> Surface { var s = surface_default(); s.geo = normalize(i.n); let kind = props_stuff(i); if (kind > 0) { let q = stuff(i, foot, kind); s.normal = q.normal; s.albedo = q.color * mix(1, .56, F.wet * step(f32(kind), 3.5)); s.ao = i.k.y; s.rough = select(.9, .42, kind == 4u); return s; } s.normal = s.geo; s.albedo = painted(i, foot); s.ao = i.k.y; s.rough = .55; return s; }
 fn props_surface(i: PropsIn) -> Surface {
   // level of detail limited per picture, so that neighbours in the atlas do not bleed into each other
   let size = vec2f(textureDimensions(propsBase)); var dx = dpdx(i.uv); var dy = dpdy(i.uv); let a = length(dx * size); let b = length(dy * size); let level = log2(max(max(a, b) / min(max(a, b) / max(min(a, b), 1e-4), 8.0), 1e-4)); let k = exp2(min(i.level - level, 0)); dx *= k; dy *= k;
@@ -86,7 +102,7 @@ fn props_surface(i: PropsIn) -> Surface {
 fn props_ribbon(i: PropsIn) -> Surface { var s = surface_default(); let x = i.uv.x * 7 + i.uv.y * .63; s.albedo = mix(vec3f(.62, .62, .60), vec3f(.55, .025, .02), props_wave(x, max(fwidth(x), 1e-4))); s.rough = .35; let n = normalize(i.n); s.geo = select(-n, n, dot(n, i.rel) <= 0); s.normal = s.geo; return s; }
 
 fn props_gone(i: PropsIn) -> bool { return (i.k.z > .001 && i.k.z < .999) || i.k.x < props_noise(i.pos.xy); }
-fn props_lit(i: PropsIn, s: Surface) -> vec4f { return vec4f(shade(s, i.rel, ambient_fetch(i.place.xy, i.place.z), sun_visible(i.rel, s.geo, i.pos.xy), vec3f(0)), 1); }
+fn props_lit(i: PropsIn, s: Surface) -> vec4f { var c = shade(s, i.rel, ambient_fetch(i.place.xy, i.place.z), sun_visible(i.rel, s.geo, i.pos.xy), vec3f(0)); if (quarry()) { c += s.albedo * (1 - s.metal) * s.ao * quarry_bounce(s.geo); } return vec4f(c, 1); }
 @fragment fn props_fs(i: PropsIn) -> @location(0) vec4f { let foot = props_foot(i); var s = props_surface(i); if (is_painted(i)) { s = props_paint(i, foot); } if (props_gone(i)) { discard; } return props_lit(i, s); }
 @fragment fn props_tape_fs(i: PropsIn) -> @location(0) vec4f { let s = props_ribbon(i); if (props_gone(i)) { discard; } return props_lit(i, s); }
 
@@ -94,5 +110,5 @@ fn props_lit(i: PropsIn, s: Surface) -> vec4f { return vec4f(shade(s, i.rel, amb
 fn props_plain(i: PropsIn, c: vec3f, n: vec3f, ao: f32) -> vec4f {
   var o = c * ambient_eval(ambient_fetch(i.place.xy, i.place.z), n) * ao; if (F.sun > 0) { let NoL = dot(n, F.sunDir); if (NoL > 0) { o += F.sunColor * F.sun * sun_visible_vertex(i.rel) * NoL * c / PI; } } return vec4f(o, 1);
 }
-@fragment fn props_far(i: PropsIn) -> @location(0) vec4f { let foot = props_foot(i); let c = textureSampleBias(propsBase, propsSampler, i.uv, 1).rgb; let ao = textureSampleBias(propsOrm, propsSampler, i.uv, 1).r * i.k.y; if (is_painted(i)) { return props_plain(i, painted(i, foot), normalize(i.n), i.k.y); } return props_plain(i, c, normalize(i.n), ao); }
+@fragment fn props_far(i: PropsIn) -> @location(0) vec4f { let foot = props_foot(i); let c = textureSampleBias(propsBase, propsSampler, i.uv, 1).rgb; let ao = textureSampleBias(propsOrm, propsSampler, i.uv, 1).r * i.k.y; if (is_painted(i)) { let kind = props_stuff(i); if (kind > 0) { return props_plain(i, stuff(i, foot, kind).color, normalize(i.n), i.k.y); } return props_plain(i, painted(i, foot), normalize(i.n), i.k.y); } return props_plain(i, c, normalize(i.n), ao); }
 @fragment fn props_tape_far(i: PropsIn) -> @location(0) vec4f { let s = props_ribbon(i); if (i.k.z > .001 && i.k.z < .999) { discard; } return props_plain(i, s.albedo, s.normal, 1); }

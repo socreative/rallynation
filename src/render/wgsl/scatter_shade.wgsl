@@ -45,6 +45,9 @@ fn marram(c: vec3f, id: u32, up: f32) -> vec3f { let k = (1 - smoothstep(9.0, 14
 /** Blocks that have fallen from a golden cliff: no moss, layers across. t = the picture of the stone, h = height above the sea */
 fn sandstone(t: vec3f, h: f32) -> vec3f { let k = clamp(lum(t) / .096, .35, 1.9); let bed = .5 + .5 * sin(h * 17 + 3 * sin(h * 5.3)); return mix(vec3f(.415, .262, .108), vec3f(.500, .345, .160), bed) * (.45 + .55 * k) * mix(.55, 1.0, smoothstep(.55, 1.35, h)); }
 
+/** Broken limestone: white where it is fresh, grey where it has lain for long. */
+fn limestone(t: vec3f, id: f32) -> vec3f { let k = clamp(lum(t) / .096, .35, 1.9); return mix(vec3f(.600, .560, .465), vec3f(.470, .455, .405), id) * (.50 + .50 * k); }
+
 struct LeafOut { @builtin(position) pos: vec4f, @location(0) color: vec3f }
 @vertex fn leaf_vertex(v: VegIn) -> LeafOut {
   let p = place(v); var o: LeafOut; o.pos = V.viewProj * vec4f(p.rel, 1);
@@ -64,7 +67,7 @@ struct SolidOut { @builtin(position) pos: vec4f, @location(0) rel: vec3f, @locat
   if (i.layer < 200u) {
     var t = textureSampleGrad(barkBase, linearRepeat, i.uv, i.layer, du, dv).rgb; var m = textureSampleGrad(barkNormal, linearRepeat, i.uv, i.layer, du, dv); let w = i.vis.y;
     if (w > .004) { let r = RATIO[i.layer]; let l = SECOND[i.layer]; t = mix(t, textureSampleGrad(barkBase, linearRepeat, i.uv * r, l, du * r, dv * r).rgb, w); m = mix(m, textureSampleGrad(barkNormal, linearRepeat, i.uv * r, l, du * r, dv * r), w); }
-    c *= t * 2; ao = mix(.8, 1.12, m.a); if (strand() && i.layer == 5u) { c = sandstone(textureSampleGrad(barkBase, linearRepeat, i.uv, 5u, du, dv).rgb, i.rel.z + V.cam.z + 6); }
+    c *= t * 2; ao = mix(.8, 1.12, m.a); if (strand() && i.layer == 5u) { c = sandstone(textureSampleGrad(barkBase, linearRepeat, i.uv, 5u, du, dv).rgb, i.rel.z + V.cam.z + 6); } if (quarry() && i.layer == 5u) { c = limestone(textureSampleGrad(barkBase, linearRepeat, i.uv, 5u, du, dv).rgb, sat(lum(i.color.rgb) * 1.6 - .3)); }
     let a = cross(dy, n); let b = cross(n, dx); let T = a * du.x + b * dv.x; let B = a * du.y + b * dv.y; let q = sign(dot(dx, a)) * inverseSqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); let k = m.rg * 2 - 1; n = normalize(n + (T * k.x + B * k.y) * q);   // the sign: y of the screen points down, and mirrored views turn it round again
   }
   let v = normalize(-i.rel); let NoV = max(dot(n, v), .05); let eb = env_brdf(rough, NoV);
@@ -93,7 +96,7 @@ fn imp_pick(i: ImpOut) -> ImpHit {                                          // o
   let size = vec2f(textureDimensions(impBase)); let ddx = dpdx(i.uv) * i.rect.zw * vec2f(.25, .5) / size; let ddy = dpdy(i.uv) * i.rect.zw * vec2f(.25, .5) / size; let h = imp_pick(i); let uv = h.uv / size;
   let b = textureSampleGrad(impBase, linearClamp, uv, h.page, ddx, ddy); if (sat((b.a - 0.06) * 1.25) < select(.5, clamp(noise4(i.pos.xy, F.frame + 3).x, .04, .96), V.kind == 0)) { discard; }
   let m = textureSampleGrad(impNormal, linearClamp, uv, h.page, ddx, ddy); let q = textureSampleGrad(impLight, linearClamp, uv, h.page, ddx, ddy); let nv = normalize(m.rgb * 2 - 1); let right = vec3f(i.misc.yz, 0); let to = vec3f(right.y, -right.x, 0); let n = normalize(right * nv.x + vec3f(0, 0, 1) * nv.y + to * nv.z);
-  var c = summer_leaf(b.rgb * i.tone, smoothstep(.02, .10, q.g)); if (i.gorse > 0) { let twig = vec2u(i.uv * vec2f(34, 30)); c = gorse(c, i.gorse - 1u, twig.x + twig.y * 61u + i.gorse * 131u, q.r); } if (strand() && q.g < .012) { c = sandstone(vec3f(lum(b.rgb) * 1.5), i.rel.z + V.cam.z + 6); }
+  var c = summer_leaf(b.rgb * i.tone, smoothstep(.02, .10, q.g)); if (i.gorse > 0) { let twig = vec2u(i.uv * vec2f(34, 30)); c = gorse(c, i.gorse - 1u, twig.x + twig.y * 61u + i.gorse * 131u, q.r); } if (strand() && q.g < .012) { c = sandstone(vec3f(lum(b.rgb) * 1.5), i.rel.z + V.cam.z + 6); } if (quarry() && q.g < .012) { c = limestone(vec3f(lum(b.rgb) * 1.5), .4); }
   var o = (c * (1 - q.g) * soft_eval(i.e, i.g, n) + c * LEAF_TINT * q.g * soft_eval(i.e, i.g, -n)) * q.r; let v = normalize(-i.rel); let NoV = max(dot(n, v), .08); let eb = env_brdf(q.b, NoV); let g = soft_eval(i.e, i.g, reflect(-v, n)) * ((.034 * eb.x + eb.y) * .8 * q.r);
   if (F.sun > 0) { let NoL = dot(n, F.sunDir); let e = F.sunColor * (F.sun * sun_visible(i.rel, n, i.pos.xy) * q.r * sun_gain(0) / PI); if (NoL > 0) { o += e * NoL * c * (1 - q.g); } else { o += e * -NoL * c * LEAF_TINT * q.g; } }
   return vec4f(o + g, 1);

@@ -7,7 +7,7 @@ import route as R
 import env_build as E
 from film import BUILD, oct_encode, publish, read_pack, snorm
 import solids as SO
-N = R._N.THINGS; RELIEF = E.RELIEF; T = SO.T; WOOD, OLD, FELT, WHITE, CANE, RED = 0x986, 0xA97, 0x445, 0xEEE, 0xCA6, 0xC22                               # colours, 4 bits each for red, green and blue as they look on the screen
+N = getattr(R._N, "THINGS", {}); YARD = hasattr(R._N, "YARD"); RELIEF = E.RELIEF; T = SO.T; WOOD, OLD, FELT, WHITE, CANE, RED = 0x986, 0xA97, 0x445, 0xEEE, 0xCA6, 0xC22                               # colours, 4 bits each for red, green and blue as they look on the screen
 HUT = dict(w=2.05, l=2.45, up=.42, wall=2.0, ridge=.92)
 
 
@@ -84,26 +84,29 @@ def groyne(s, d0):
 
 def places():
     """(shape, turn, foot in the world, name) of everything that stands firm, and the cylinders that the car hits."""
-    out, rows = [], []; r = np.random.default_rng(4); paint = N["PAINT"]; last = -1
-    for a, n, d, step in N["HUTS"]:
+    out, rows = [], []; r = np.random.default_rng(4); paint = N.get("PAINT", []); last = -1
+    for a, n, d, step in N.get("HUTS", []):
         s = a + np.arange(n) * step + r.normal(0, .08, n); q = d + r.normal(0, .12, n); P = R.xy(s, q); z = E.height(P); h = R.heading(s) + np.sign(d) * np.pi / 2 + r.normal(0, .02, n)          # the back of the hut looks away from the road
         for i in range(n):
             k = int(r.integers(len(paint))); k = (k + 1) % len(paint) if k == last else k; last = k; c, door = paint[k]; f = np.array([np.sin(h[i]), np.cos(h[i])]); g = np.array([f[1], -f[0]]); out.append((hut(c, door), h[i], (*P[i], z[i]), "hut"))
             for x, y in ((-.62, -.95), (.62, -.95), (-.62, .8), (.62, .8), (0, 0)): rows.append((*(P[i] + g * x + f * y), .48, z[i] + 2.6, T["log"]))
-    for s, d, turn, c, inside, over in N["BOATS"]:
+    for s, d, turn, c, inside, over in N.get("BOATS", []):
         P = R.xy(np.array([float(s)]), np.array([float(d)]))[0]; z = E.height(P[None])[0]; h = R.heading(np.array([float(s)]))[0] + np.radians(turn); f = np.array([np.sin(h), np.cos(h)]); out.append((boat(c, inside, over), h, (*P, z - .03), "boat"))
         for y, w in ((-1.45, .45), (-.7, .62), (.1, .66), (.9, .52), (1.6, .25)): rows.append((*(P + f * y), w, z + .55, T["log"]))
-    for s, d in N["GROYNES"]: q, w = groyne(s, d); out.append((q, None, (0, 0, 0), "groyne")); rows += w
+    for s, d in N.get("GROYNES", []): q, w = groyne(s, d); out.append((q, None, (0, 0, 0), "groyne")); rows += w
+    if YARD: import yard; q, w = yard.places(); out += q; rows += w
     return out, rows
 
 
 def flags():
     """Canes with a small flag on both sides of the course: they give way."""
+    if not N.get("FLAGS"): z = np.zeros(0); return z, z, np.zeros((0, 2)), z, z, z.astype(int)
     s = np.concatenate([np.arange(a, b + 1, step) for a, b, step in N["FLAGS"]]).astype(float); s = np.repeat(s, 2); side = np.tile([-1.0, 1.0], len(s) // 2); r = np.random.default_rng(12); s += r.normal(0, .5, len(s)); d = side * (N["FLAG_D"] + r.normal(0, .15, len(s))); P = R.xy(s, d); return s, d, P, E.height(P), r.uniform(1.25, 1.45, len(s)), np.where(side < 0, RED, WHITE)
 
 
 def wall():
     """The foot of the cliff as a row of cylinders where a car could come to it."""
+    if YARD: import yard; return yard.wall()
     s = np.arange(2, R.L, 1.9); d = np.arange(5.5, 27, .5); a, b = np.meshgrid(s, d, indexing="ij"); out = []
     for side in (-1, 1):
         P = R.xy(a.ravel(), side * b.ravel()); _, _, f, _, hard = RELIEF.strand(P, RELIEF.shore(P), b.ravel()); hit = ((f > .7) & (hard > .6)).reshape(a.shape); k = np.nonzero(hit.any(1))[0]; q = b[k, hit[k].argmax(1)] + 1.5
@@ -112,7 +115,7 @@ def wall():
 
 
 def solids():
-    _, rows = places(); s, d, P, z, h, _ = flags(); w = wall(); print("on the beach:", len(rows), "cylinders of huts, boats and groynes,", len(s), "flags,", len(w), "at the foot of the cliff"); return rows + [(p[0], p[1], .014, a + b, T["pole"]) for p, a, b in zip(P, z, h)] + w
+    _, rows = places(); s, d, P, z, h, _ = flags(); w = wall(); print("beside the road:", len(rows), "cylinders of firm things,", len(s), "flags,", len(w), "at the foot of the cliff"); return rows + [(p[0], p[1], .014, a + b, T["pole"]) for p, a, b in zip(P, z, h)] + w
 
 
 def placed(q, turn, foot):
@@ -125,7 +128,7 @@ def triangles():
     """All of it in the world, for the shadows: (n, 9)."""
     tri = [(lambda p, f: p[f].reshape(-1, 9))(*(lambda q: (q[0], q[4]))(placed(q, turn, foot))) for q, turn, foot, _ in places()[0]]; s, d, P, z, h, _ = flags()
     for p, a, b in zip(P, z, h): x = np.array([p[0], p[1], a]); tri.append(np.array([[*x, *(x + [.012, .012, b]), *(x + [-.012, -.012, b])], [*x, *(x + [-.012, -.012, b]), *(x + [.012, .012, b])]]))
-    return np.concatenate(tri).astype(np.float32)
+    tri = np.concatenate(tri); mid = tri.reshape(-1, 3, 3).mean(1); return tri[E.height(mid[:, :2]) < mid[:, 2] + .05].astype(np.float32)             # what is stuck in the ground throws no shadow on it
 
 
 def mesh():

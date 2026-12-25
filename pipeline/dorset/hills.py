@@ -7,34 +7,12 @@ import importlib.util, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); _s = importlib.util.spec_from_file_location("skye_hills", os.path.join(HERE, "..", "skye", "hills.py")); H = importlib.util.module_from_spec(_s); sys.modules[_s.name] = H; _s.loader.exec_module(H)
 import numpy as np
 from scipy.ndimage import gaussian_filter
+from nets import surface
 RE, R, SEA, LO, sst, fbm, log = H.RE, H.R, H.SEA, H.LO, H.sst, H.fbm, H.log; N = R._N
 
 
 # ---------------------------------------------------------------- rocks in the sea
-def surface(f, lo, step):
-    """Surface nets: the surface f = 0 of a field (inside > 0) as points and triangles that look outwards."""
-    s = f > 0; n = np.array(f.shape); P = np.zeros((*(n - 1), 3)); c = np.zeros(n - 1); g = np.indices(n - 1).transpose(1, 2, 3, 0).astype(float); at = lambda a, o: a[o[0]:n[0] - 1 + o[0], o[1]:n[1] - 1 + o[1], o[2]:n[2] - 1 + o[2]]
-    for ax in range(3):
-        for u in (0, 1):
-            for v in (0, 1):
-                o = np.insert([u, v], ax, 0); e = o.copy(); e[ax] = 1; a, b = at(f, o), at(f, e); m = (a > 0) != (b > 0); t = np.where(m, a / np.where(m, a - b, 1), 0); q = g + o; q[..., ax] += t; P[m] += q[m]; c += m
-    on = c > 0; ids = np.full(n - 1, -1); ids[on] = np.arange(on.sum()); V = lo + P[on] / c[on][:, None] * step; F = []
-    for ax in range(3):
-        d = np.eye(3, dtype=int)[ax]; a, b = s, np.roll(s, -1, ax); m = a != b; m[tuple(slice(None) if i != ax else -1 for i in range(3))] = False; i = np.argwhere(m); u, v = np.eye(3, dtype=int)[(ax + 1) % 3], np.eye(3, dtype=int)[(ax + 2) % 3]; i = i[(i[:, (ax + 1) % 3] > 0) & (i[:, (ax + 2) % 3] > 0) & (i < n - 1).all(1)]
-        q = np.stack([ids[tuple((i - x).T)] for x in (u + v, v, 0 * u, u)], 1); k = s[tuple(i.T)]; q[~k] = q[~k][:, ::-1]; F += [q[:, [0, 1, 2]], q[:, [0, 2, 3]]]
-    F = np.concatenate(F); return smooth(V, F), F
-
-
 def lumps(x, y, z, seed): return fbm(x / 9 + z / 17, y / 9 - z / 21, seed, 2) + .45 * fbm((x + y) / 9, z / 5.2, seed + 5, 1) + .45 * fbm((x - y) / 9, z / 5.2 + 9, seed + 6, 1)      # nothing finer than three steps of the mesh: the shader does the rest
-
-
-def smooth(V, F, rounds=6):
-    """Takes the steps out of the points (Taubin: in and out again, so that the rock keeps its size). Every triangle is shaded flat."""
-    from scipy.sparse import coo_matrix
-    i = F[:, [0, 1, 2]].ravel(); j = F[:, [1, 2, 0]].ravel(); A = coo_matrix((np.ones(2 * len(i)), (np.r_[i, j], np.r_[j, i])), shape=(len(V),) * 2).tocsr(); A.data[:] = 1; w = np.maximum(np.asarray(A.sum(1)), 1)
-    for _ in range(rounds):
-        for k in (.60, -.62): V = V + k * (A @ V / w - V)
-    return V
 
 
 def stack(x, y, r, top, seed):
@@ -70,13 +48,18 @@ def pictures(h, D):
         for u in (*np.linspace(0, .52, 6), .90): e = np.maximum(e, .9 * wide - np.hypot(X - x0 - u * long * np.sin(np.radians(turn)), Y - y0 - u * long * np.cos(np.radians(turn))))
     land = RE.shore(P).reshape(n, n); coast, RE.coast = RE.coast, lambda P, z, D: z; top = np.concatenate([H.plain(q, d) for q, d in zip(np.array_split(P, 16), np.array_split(Dn.ravel(), 16))]).reshape(n, n); RE.coast = coast                                      # the land as if there were no sea
     f = lambda k, s, o=4: fbm(X / k, Y / k, s, o); a, b, m = f(420, 51), f(130, 52), f(38, 53, 3); T = top + .8 * f(34, 57, 3) * sst(150, 500, Dn); gx, gy = np.gradient(gaussian_filter(T, .8), c); l = 1 / np.sqrt(gx * gx + gy * gy + 1); steep = np.degrees(np.arctan(np.hypot(gx, gy)))
-    H.avif("hills_shape.avif", np.stack([-gx * l * .5 + .5, -gy * l * .5 + .5, np.clip(.5 + e / 200, 0, 1)], -1), 88)
+    nx, ny = -gx * l, -gy * l; pit = hasattr(RE, "quarry") and RE.quarry(P)[1].reshape(n, n)
+    if pit is not False:                                                       # along the walls of a pit: which way the wall looks (longer than .8: the shader takes it for that)
+        qx, qy = np.gradient(gaussian_filter(np.minimum(pit, 12.0), 1.0)); q = np.hypot(qx, qy); k = (q > .5) & (Dn < 500); nx, ny = np.where(k, .97 * qx / np.maximum(q, 1e-6), np.clip(nx, -.5, .5)), np.where(k, .97 * qy / np.maximum(q, 1e-6), np.clip(ny, -.5, .5))
+    H.avif("hills_shape.avif", np.stack([nx * .5 + .5, ny * .5 + .5, np.clip(.5 + e / 200, 0, 1)], -1), 88)
     C = lambda *v: np.array(v)[None, None]; mix = lambda p, r, k: p + (r - p) * np.clip(k, 0, 1)[..., None]; one = np.ones((n, n, 1))
     # the open down: short grass, greener where it stays damp, straw where it is thin, gorse in drifts
     g = mix(C(.142, .165, .050) * one, C(.105, .145, .038), sst(-.15, .30, a + .5 * b)); g = mix(g, C(.195, .185, .070), .6 * sst(.05, .40, b + .5 * m) * sst(6, 18, steep)); gorse = sst(.16, .30, f(95, 58) + .45 * m) * sst(60, 160, Dn) * sst(1500, 700, Dn) * sst(3, 9, steep); bloom = sst(-.1, .35, f(20, 59, 2)); g = mix(g, C(.050, .070, .018) + (C(.330, .235, .012) - C(.050, .070, .018)) * (.55 * bloom[..., None]), .80 * gorse)
     # farmland behind it and on flat ground
     crop, tone, edge = fields(X, Y, Dn, steep); farm = sst(330, 420, Dn + 60 * b) * sst(12.5, 9.5, steep + 2 * m) * sst(70, 130, land); K = np.array([(.0, .118, .165, .042), (.34, .155, .190, .060), (.52, .205, .205, .082), (.66, .260, .225, .095), (.78, .085, .135, .036), (.88, .240, .230, .070), (.96, .230, .190, .135)]); i = np.searchsorted(K[:, 0], crop, side="right") - 1; col = K[i][..., 1:] * (.88 + .24 * tone[..., None]) * (1 + .10 * m[..., None]); g = mix(g, col, farm)
     hedge = sst(7.0, 3.0, edge) * (f(60, 60, 2) < .30) * farm; wood = sst(.20, .26, f(520, 61, 3) + .12 * m) * sst(450, 700, Dn) * sst(160, 300, land); g = mix(g, C(.038, .062, .018), .9 * np.maximum(hedge, wood)); g = g * C(1.12, .97, .92) * (1 + .10 * m + .08 * b)[..., None]
+    
+    if hasattr(RE, "quarry"): q, deep, _ = RE.quarry(P); g = mix(g, C(.470, .440, .375) * (1 + .14 * m + .10 * b)[..., None], sst(.4, 1.6, deep.reshape(n, n)) * (Dn < 400) * (1 - .8 * RE.old(P).reshape(n, n)))                       # white floor of the pits
     g = np.clip(np.where((land < -4)[..., None], C(.13, .135, .05), g), .004, 1); H.avif("hills_color.avif", np.where(g < .0031308, 12.92 * g, 1.055 * g ** (1 / 2.4) - .055), 74); log("gorse", gorse.mean().round(4), "farm", farm.mean().round(2), "wood", wood.mean().round(2))
     # light: shadows of a few clouds far from the road, open sky
     half = lambda a: (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4; h1 = np.maximum(half(h[:-1:2, :-1:2]), SEA); cloud = 1 - .72 * sst(.10, .34, half(f(1500, 62, 4))) * sst(500, 1300, half(Dn)); ao = np.ones_like(h1)

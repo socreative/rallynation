@@ -34,6 +34,8 @@ const AIR: Record<RoadId, Air> = {
   worbarrow: { sun: [[0, 1]], fog: [[0, .75]], late: 0, suns: [[130, 42], [130, 42]], rain: [[0, 0]] },
   /** On the beach it is afternoon: the sun stands over the sea and lights the cliffs on the other side. */
   hive: { sun: [[0, 1]], fog: [[0, .75]], late: 0, suns: [[238, 31], [238, 31]], rain: [[0, 0]] },
+  /** In the quarry the sun stands high over the sea: the walls behind the road are lit, those before the sea lie in their own shadow. */
+  winspit: { sun: [[0, 1]], fog: [[0, .75]], late: 0, suns: [[214, 43], [214, 43]], rain: [[0, 0]] },
 };
 /** Another day on the same road: as the road has it, dry, a storm, fog, or the evening from the start. The player chooses one in the menu, a rally has one for each stage (src/career). On a dry day the car has other tyres' numbers (onDry() of src/cars.ts), between the others only picture and sound differ. */
 export type Look = 'own' | 'dry' | 'storm' | 'fog' | 'dusk';
@@ -46,7 +48,9 @@ const ON_GRAVEL: Partial<typeof LOOKS> = { own: { name: 'Summer day', about: 'Dr
 const ON_DOWNS: Partial<typeof LOOKS> = { own: { name: 'Summer day', about: 'Dry road, blue sky over the sea' }, storm: { name: 'Rain', about: 'Rain from the sea on a wet road' }, fog: { name: 'Sea mist', about: 'Wet road, the cliffs are gone' } };
 /** And on the beach. */
 const ON_SAND: Partial<typeof LOOKS> = { own: { name: 'Summer day', about: 'Dry sand, firm near the water, deep in the dunes' }, storm: { name: 'Rain', about: 'Rain from the sea, dark wet sand' }, fog: { name: 'Sea mist', about: 'Damp sand, the cliffs are gone' } };
-export const lookText = (road: RoadId, look: Look) => (ROADS[road].summer && (ROADS[road].sand ? ON_SAND : ROADS[road].gravel ? ON_GRAVEL : ON_DOWNS)[look]) || LOOKS[look];
+/** And in the quarry. */
+const IN_QUARRY: Partial<typeof LOOKS> = { own: { name: 'Summer day', about: 'Dry white gravel, dust hangs in the pit' }, storm: { name: 'Rain', about: 'Wet stone, white mud, water in the holes' }, fog: { name: 'Sea mist', about: 'Damp gravel, the walls come out of nothing' } };
+export const lookText = (road: RoadId, look: Look) => (ROADS[road].summer && (ROADS[road].quarry ? IN_QUARRY : ROADS[road].sand ? ON_SAND : ROADS[road].gravel ? ON_GRAVEL : ON_DOWNS)[look]) || LOOKS[look];
 /** The evening is a matter of open land: in the wood its light is baked for the last part of the road alone. In summer the usual day is the dry one. */
 export const looksOf = (road: RoadId): Look[] => ROADS[road].summer ? ['own', 'storm', 'fog'] : ROADS[road].moor ? ['own', 'dry', 'storm', 'fog', 'dusk'] : ['own', 'dry', 'storm', 'fog'];
 export const isLook = (v: unknown): v is Look => typeof v === 'string' && Object.hasOwn(LOOKS, v);

@@ -65,7 +65,7 @@ export interface RunPoint {
 
 interface GridMeta { ds: number; d0: number; dd: number; unit: number; ns: number; nd: number }
 export interface TrackMeta {
-  /** the road is gravel from edge to edge */ gravel?: boolean; /** a track over the beach: height of the sea beside it, metres of the world */ sea?: number;
+  /** the road is gravel from edge to edge */ gravel?: boolean; /** a track over the beach: height of the sea beside it, metres of the world */ sea?: number; /** still water beside the road, deep enough to drive into: height of its surface, and between which s and d it lies */ pool?: { level: number; s0: number; s1: number; d0: number; d1: number };
   length: number; ds: number; n: number; halfWidth: number; jump: number; /** all of them, when there is more than one */ jumps?: number[]; /** missing = Trollvei */ road_id?: RoadId; /** x, y and direction of the road where it ends; missing = Trollvei */ finish?: number[];
   road: GridMeta; land: GridMeta; surf: { ds: number; d0: number; dd: number; ns: number; nd: number; waterUnit: number };
   sdmap: { x0: number; y0: number; step: number; w: number; h: number; sUnit: number; dUnit: number };
@@ -151,7 +151,7 @@ export class Track {
   private put(t: Track, w: Course) { const a = new Float32Array(this.solids.length * 5); this.solids.forEach((q, i) => { const m = ofRace(this, i) ? movedTo(this, q.x, q.y, w) : null; a.set([m?.x ?? q.x, m?.y ?? q.y, q.r, q.top + (m?.z ?? 0), this.meta.solidInfo.findIndex(k => k.name === q.type)], i * 5); }); t.indexSolids(a); }
   private reversed(w: Course): Track {
     const T = this, L = this.length, t: Track = Object.create(this), set = (o: object) => Object.assign(t, o), own = (q: StagePoint) => { q.s = L - q.s; q.d = -q.d; return q; };
-    set({ back: true, other: T, whole: T, course: w, stage: stageOf(this.roadId, true), meta: { ...this.meta, jump: this.meta.jump && L - this.meta.jump, ...(this.meta.jumps ? { jumps: this.meta.jumps.map((s: number) => L - s).reverse() } : {}) }, runMeta: null, runTime: 0, runN: 0, run: {}, cams: {}, solids: [], rMax: 0 });
+    set({ back: true, other: T, whole: T, course: w, stage: stageOf(this.roadId, true), meta: { ...this.meta, jump: this.meta.jump && L - this.meta.jump, ...(this.meta.jumps ? { jumps: this.meta.jumps.map((s: number) => L - s).reverse() } : {}), ...(this.meta.pool ? { pool: { level: this.meta.pool.level, s0: L - this.meta.pool.s1, s1: L - this.meta.pool.s0, d0: -this.meta.pool.d1, d1: -this.meta.pool.d0 } } : {}) }, runMeta: null, runTime: 0, runN: 0, run: {}, cams: {}, solids: [], rMax: 0 });
     set({
       sample(s: number, o: CentrePoint = centrePoint()) { T.sample(L - s, o); o.s = s; o.heading += Math.PI; o.slope = -o.slope; o.curvature = -o.curvature; o.bank = -o.bank; const l = o.edgeL; o.edgeL = o.edgeR; o.edgeR = l; o.lineD = -o.lineD; return o; },
       profile: (s: number) => T.profile(L - s), toWorld: (s: number, d: number, o?: Vec3) => T.toWorld(L - s, -d, o), project: (x: number, y: number, hint = NaN, o?: StagePoint) => own(T.project(x, y, L - hint, o)), origin: (s: number) => L - s,
@@ -230,7 +230,7 @@ export class Track {
   /** Water, dirt, softness at (s, d). Further than 8 m from the centre line the values of the border are used. */
   surface(s: number, d: number, out: SurfacePoint = surfacePoint()): SurfacePoint {
     s = foldS(s); const g = this.meta.surf, a = this.surf, f = clamp(s / g.ds, 0, g.ns - 1.000001), i = Math.floor(f), u = f - i, e = clamp((d - g.d0) / g.dd, 0, g.nd - 1.000001), j = Math.floor(e), v = e - j, p = 4 * (i * g.nd + j), q = p + 4 * g.nd, w00 = (1 - u) * (1 - v), w01 = (1 - u) * v, w10 = u * (1 - v), w11 = u * v, k = 1 / 255;
-    out.water = (a[p] * w00 + a[p + 4] * w01 + a[q] * w10 + a[q + 4] * w11) * g.waterUnit; out.dirt = (a[p + 1] * w00 + a[p + 5] * w01 + a[q + 1] * w10 + a[q + 5] * w11) * k; out.soft = (a[p + 2] * w00 + a[p + 6] * w01 + a[q + 2] * w10 + a[q + 6] * w11) * k; out.patch = (a[p + 3] * w00 + a[p + 7] * w01 + a[q + 3] * w10 + a[q + 7] * w11) * k; if (this.meta.sea !== undefined && Math.abs(d) > 6) out.water = Math.max(out.water, this.meta.sea - this.height(s, d)); return out;
+    out.water = (a[p] * w00 + a[p + 4] * w01 + a[q] * w10 + a[q + 4] * w11) * g.waterUnit; out.dirt = (a[p + 1] * w00 + a[p + 5] * w01 + a[q + 1] * w10 + a[q + 5] * w11) * k; out.soft = (a[p + 2] * w00 + a[p + 6] * w01 + a[q + 2] * w10 + a[q + 6] * w11) * k; out.patch = (a[p + 3] * w00 + a[p + 7] * w01 + a[q + 3] * w10 + a[q + 7] * w11) * k; if (this.meta.sea !== undefined && Math.abs(d) > 6) out.water = Math.max(out.water, this.meta.sea - this.height(s, d)); const o = this.meta.pool; if (o && s > o.s0 && s < o.s1 && d > o.d0 && d < o.d1) out.water = Math.max(out.water, o.level - this.height(s, d)); return out;
   }
 
   // ---------------------------------------------------------------- solid things

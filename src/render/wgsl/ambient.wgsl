@@ -35,10 +35,14 @@ struct AmbientParams {
 fn evening() -> f32 { return select(0.0, F.sun, F.sunDir.x < -.8 || summer()); }
 /** Summer: the gravel road through the wood, the downs. Its clear day takes the place of the evening: when the sun is out, the second volume of light and the second sky count, and they are those of a blue day; without sun it lies under the closed sky of the film. */
 fn summer() -> bool { return A.d.z < 0.0 || A.d.z > 1.5; }
-fn gravel() -> bool { return A.d.z < 0.0; }
+fn gravel() -> bool { return A.d.z < 0.0 || quarry(); }
 fn downs() -> bool { return A.d.z > 1.5; }
 /** A track over the beach below the cliffs: everything of the downs, but sand instead of tarmac and golden sandstone instead of chalk. */
-fn strand() -> bool { return A.d.z > 2.5; }
+fn strand() -> bool { return A.d.z > 2.5 && A.d.z < 3.5; }
+/** A white gravel road through a limestone quarry on the downs. */
+fn quarry() -> bool { return A.d.z > 3.5; }
+/** What the white floor of the quarry throws back at walls and blocks: without it they would stand in the shade as blue as the sky. n = normal. */
+fn quarry_bounce(n: vec3f) -> vec3f { if (F.sun <= 0) { return vec3f(0); } return F.sunColor * (F.sun * max(F.sunDir.z, 0) / PI) * vec3f(.400, .368, .305) * (.63 - .5 * n.z); }
 /** 1 in open country and in the summer wood, 0 in the wood of the film. */
 fn elsewhere() -> f32 { return min(abs(A.d.z), 1.0); }
 /** The evening alone, without the summer day: for everything that has to do with a low sun. */

@@ -28,16 +28,17 @@ def floor():
 '''),
 ]: assert t.count(old) == 1, (t.count(old), old); t = t.replace(old, new)
 import runpy as _r  # noqa: E402
-if _r.run_path(os.environ["SKYE_ROAD"]).get("SAND"):                                                             # a road on the beach: no crown, no ditch, no verge, other things on the ground
-    open(os.path.join(A, "route.py"), "a").write(open(os.path.join(HERE, "over_sand.py")).read()); open(os.path.join(A, "side_plan.py"), "a").write(open(os.path.join(HERE, "over_strand.py")).read())
+_n = _r.run_path(os.environ["SKYE_ROAD"])
+if _n.get("SAND"):                                                                                                 # a road on the beach or through a quarry: no crown, no ditch, no verge, other things on the ground
+    for f, to in zip(("over_quarry.py", "over_pit.py") if _n.get("QUARRY") else ("over_sand.py", "over_strand.py"), ("route.py", "side_plan.py")): open(os.path.join(A, to), "a").write(open(os.path.join(HERE, f)).read())
     for old, new in [
         ("- .018 * np.minimum(ad, 3.3) - R._i(s, R.BANK) * np.clip(d, -3.4, 3.4) - np.clip(ad - R.HALF_W, 0, 9) * .055 * (1 - sst(3.5, 6, ad)) - .45 * .055 * sst(3.5, 6, ad) - .045\n", "- R._i(s, R.BANK) * np.clip(d, -6, 6)\n"),
         (" + .26 * R.fbm(x / 4.3, y / 4.3, 83, 3) * sst(4.2, 9, ad)\n    z += .13 * (1 - np.abs(R.fbm(x / 1.5, y / 1.5, 84, 2))) ** 2 * sst(4.5, 7, ad)\n", "\n"),
         ("- (1 - cov) * .07 * (1 - sst(3.72, 4.10, ad))", "- .05 * (1 - sst(3.02, 3.24, ad))"),
         ('e["wet"] = np.where(lv > -50, sst(-.10, .02, lv - z), 0)', 'e["wet"] = RELIEF.wet(P, np.abs(d))'),
-        ('    e = {k: np.round(np.clip(v, 0, 1) * 255)', '    e = dict(turf=RELIEF.green(P, np.abs(d)), moss=0 * d, bare=1 - RELIEF.green(P, np.abs(d)), mud=0 * d, wet=RELIEF.wet(P, np.abs(d)))\n    e = {k: np.round(np.clip(v, 0, 1) * 255)'),
+        ('    e = {k: np.round(np.clip(v, 0, 1) * 255)', '    e = dict(turf=(g_ := RELIEF.green(P, np.abs(d))), moss=0 * d, bare=1 - g_, mud=0 * d, wet=RELIEF.wet(P, np.abs(d)))\n    e = {k: np.round(np.clip(v, 0, 1) * 255)'),
         ("for k in SC: SC[k] = RELIEF.dry(SC[k])\n", "for k in SC: SC[k] = RELIEF.dry(SC[k], k)\n    strand()\n"),
-        ("def floor():\n", '''def strand():
+        ("def floor():\n", open(os.path.join(HERE, "rubble.py")).read() + "\n\ndef floor():\n" if _n.get("QUARRY") else '''def strand():
     """What the sea and the cliff have left on the beach: blocks at the foot of the wall, driftwood and pebbles along the tide line."""
     N = R._N; r = rg("blocks"); P, s, d = cand(r, .16, 62, 7.5); e = RELIEF.shore(P); wall, hill, f, _, hard = RELIEF.strand(P, e, np.abs(d)); lie = np.exp(-((f + 4.2) / 3.2) ** 2) * hard * sst(-.10, .30, R.fbm(P[:, 0] / 24, P[:, 1] / 24, 311, 2)); k = (r.random(len(P)) < .55 * lie) & (f < -1.0); P, s, d = P[k], s[k], d[k]
     k_ = np.clip(np.exp(r.normal(-.05, .52, len(P))), .30, 2.5); v = pickv(r, len(P), (2, 2, 3, 3, 2)); b = np.array(N.BLOCKS, float); P = np.concatenate([R.xy(b[:, 0], b[:, 1]), P]); s, d = np.r_[b[:, 0], s], np.r_[b[:, 1], d]; k_ = np.r_[b[:, 2], k_]; v = np.r_[np.where(b[:, 2] > 1.4, 4, 3), v]; rad = size("boulder", v, "radius") * k_

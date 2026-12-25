@@ -121,11 +121,13 @@ fn shade_ground(g: Ground, rel: vec3f, sd: vec2f, pix: vec2f, lod: f32) -> vec3f
     let NoL = max(dot(s.normal, l), 0) * step(0.0, dot(s.geo, l)); let f = fresnel1(.02, VoH); let cover = 1 - s.coat * f;
     c += E * cover * (s.albedo * (NoL / PI) + g.glitter * (s.f0 + (1 - s.f0) * (f - .02) / .98) * sun_on_bumps(v, l, s.normal, s.geo, s.rough, g.lost)); if (s.coat > .004) { c += E * (g.glitter * s.coat * f * sun_on_bumps(v, l, s.coatNormal, s.geo, s.coatRough, g.coatLost)); }
   }
+  if (quarry()) { c += s.albedo * quarry_bounce(s.geo); }
   // standing water
   if (g.sheet > .002) {
     let w = above(g.sheetNormal, s.geo, v); let k = max(dot(w, v), .01); let f = g.sheetF0 + (1 - g.sheetF0) * (water_fresnel(k) - .0201) / .9799; var q = look(rel, reflect(-v, w), s.geo, g.sheetRough, near) * f;
     let NoL = dot(w, l); if (sun > 0 && NoL > 0) { q += E * g.glitter * NoL * fresnel1(.02, VoH) * ggx(sat(dot(w, h)), NoL, k, max(g.sheetRough, .06)); }
-    c = mix(c, s.albedo * base * (1 - f) + q, g.sheet);
+    var lit = base; if (quarry()) { lit += E * (max(l.z, 0) / PI); }           // the white ground of the pool throws the sun back
+    c = mix(c, s.albedo * lit * (1 - f) + q, g.sheet);
   }
   return c + beside_lamps_ground(rel, v, n, s.albedo, m, s.coat, wider(s.coatRough, g.coatLost), g.sheetNormal, g.sheet, g.sheetRough);
 }

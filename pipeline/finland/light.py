@@ -80,11 +80,11 @@ def draw(m, u0, v0, px, tri, first, count, turn, foot, U, V, D, jobs):
             if i1 < i0 or j1 < j0: continue
             det = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
             if abs(det) < 1e-9: continue
-            t = q[2, 0] * tri[k, 0] + q[2, 1] * tri[k, 1] + q[2, 2] * tri[k, 2] + bt; r = 1 / det
+            t = q[2, 0] * tri[k, 0] + q[2, 1] * tri[k, 1] + q[2, 2] * tri[k, 2] + bt; r = 1 / det; tb = q[2, 0] * (tri[k, 3] - tri[k, 0]) + q[2, 1] * (tri[k, 4] - tri[k, 1]) + q[2, 2] * (tri[k, 5] - tri[k, 2]); tc = q[2, 0] * (tri[k, 6] - tri[k, 0]) + q[2, 1] * (tri[k, 7] - tri[k, 1]) + q[2, 2] * (tri[k, 8] - tri[k, 2])
             for j in range(j0, j1 + 1):
                 for i in range(i0, i1 + 1):
                     dx, dy = i + .5 - x0, j + .5 - y0; b = (dx * (y2 - y0) - (x2 - x0) * dy) * r; c = ((x1 - x0) * dy - dx * (y1 - y0)) * r
-                    if b >= 0 and c >= 0 and b + c <= 1 and t > m[j, i]: m[j, i] = t
+                    if b >= 0 and c >= 0 and b + c <= 1: m[j, i] = max(m[j, i], t + b * tb + c * tc)
 
 
 @njit(fastmath=True, cache=True)

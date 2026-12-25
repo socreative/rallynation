@@ -8,6 +8,7 @@ import { SHARED_GROUND } from './shared';
 import { Track } from '../world/track';
 import { LENGTH } from '../world/ends';
 import { turnRace } from './props_back';
+import downs from './wgsl/downs.wgsl?raw';
 import code from './wgsl/props.wgsl?raw';
 
 /** opaque = boards, posts, timber; thin = round sticks; tape = two-sided ribbons; wire = fence wires, only near the camera of the picture */
@@ -110,7 +111,7 @@ export class Props implements WorldPart {
   triangles = 0;
 
   constructor(private R: Renderer) {
-    const { tex, smp, sto } = entry, F = 2; this.layout = layoutOf(R.gpu, 'props', [{ ...smp(0), visibility: F }, tex(1, 'float', '2d', F), tex(2, 'float', '2d', F), tex(3, 'float', '2d', F), sto(4), sto(5)]); this.module = shader(R.gpu.device, SHARED_GROUND + '\n' + code, 'props');
+    const { tex, smp, sto } = entry, F = 2; this.layout = layoutOf(R.gpu, 'props', [{ ...smp(0), visibility: F }, tex(1, 'float', '2d', F), tex(2, 'float', '2d', F), tex(3, 'float', '2d', F), sto(4), sto(5)]); this.module = shader(R.gpu.device, [SHARED_GROUND, downs, code].join('\n'), 'props');
   }
 
   /** Once more for another road or another stage on the same one (R.course): the materials and the shaders stay. */

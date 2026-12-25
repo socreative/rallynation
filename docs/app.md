@@ -73,6 +73,7 @@ Time of a picture = `fixed + output · size² + world · (size · scale)²`. `si
 | `stage=pitkaharju` `koivuranta` `karhunmaki`, with `back` behind it reversed | the long gravel road, its first and its second half |
 | `stage=worbarrow` `stage=worbarrowback` | the road above the cliffs of Dorset |
 | `stage=hive` `stage=hiveback` | the beach in Dorset |
+| `stage=winspit` `stage=winspitback` | the white gravel road through the quarry in Dorset |
 | `look=dry storm fog dusk random` | another day than the usual one ([stage.md](stage.md)); `dusk` only on the moor |
 | `s=300` | car standing on the road at 300 m; `cam=cockpit bonnet chase trackside free` |
 | `auto=1` | the computer drives, starts at once (with `s=` from there) |

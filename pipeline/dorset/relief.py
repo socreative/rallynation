@@ -4,7 +4,7 @@
 It answers the same questions as pipeline/skye/relief.py and stands in its place: relief() is added to the land beside the road (env_build.py), coast() cuts it off at the sea, dry() takes away the plants that would hang in the air."""
 import os, sys
 import numpy as np
-from numba import njit
+from numba import njit, prange
 from scipy.spatial import cKDTree
 import shape
 BUILD = os.path.join(os.environ.get("BUILD_DIR", "build"), os.path.basename(os.environ["SKYE_ROAD"])[:-3]); FILE = os.environ.get("RELIEF") or os.path.join(BUILD, "relief.npz")
@@ -31,15 +31,25 @@ def fbm(x, y, seed, oct=4, gain=.5):
 def segment(X, Y, a, b): a, b = np.array(a, float), np.array(b, float); v = b - a; u = np.clip(((X - a[0]) * v[0] + (Y - a[1]) * v[1]) / (v @ v), 0, 1); return np.hypot(X - a[0] - u * v[0], Y - a[1] - u * v[1])
 
 
+def lately(f):
+    """Several questions about the same points come one after the other: the last answer is kept."""
+    last = {}
+    def g(P):
+        k = (len(P), P[:1].tobytes(), P[len(P) // 2:len(P) // 2 + 1].tobytes(), P[-1:].tobytes())
+        if last.get("k") != k: last.update(k=k, v=f(P))
+        return last["v"]
+    return g
+
+
 def away(P): return _tree.query(P, workers=-1)[0]
 
 
 # ---------------------------------------------------------------- the coast
-@njit(cache=True)
+@njit(cache=True, parallel=True)
 def within(ring, x, y):
     """Which points lie inside a closed line."""
     o = np.zeros(len(x), np.bool_); n = len(ring)
-    for i in range(len(x)):
+    for i in prange(len(x)):
         k = False; j = n - 1
         for q in range(n):
             if (ring[q, 1] > y[i]) != (ring[j, 1] > y[i]) and x[i] < (ring[j, 0] - ring[q, 0]) * (y[i] - ring[q, 1]) / (ring[j, 1] - ring[q, 1]) + ring[q, 0]: k = not k
@@ -49,7 +59,9 @@ def within(ring, x, y):
 
 
 def _line():
-    q = shape.ROAD.SHORE; s, d = np.array(q["along"], float).T; t = np.arange(s[0], s[-1] + 1, 6.0); d = np.interp(t, s, d); h = np.interp(t, shape.S, _h); p = np.stack([np.interp(t, shape.S, _x) + d * np.cos(h), np.interp(t, shape.S, _y) - d * np.sin(h)], 1)
+    q = shape.ROAD.SHORE
+    if "near" in q: p = np.array(q["near"], float)
+    else: s, d = np.array(q["along"], float).T; t = np.arange(s[0], s[-1] + 1, 6.0); d = np.interp(t, s, d); h = np.interp(t, shape.S, _h); p = np.stack([np.interp(t, shape.S, _x) + d * np.cos(h), np.interp(t, shape.S, _y) - d * np.sin(h)], 1)
     def even(p, step): l = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))]); u = np.linspace(0, l[-1], max(2, int(l[-1] / step))); return np.stack([np.interp(u, l, p[:, k]) for k in (0, 1)], 1)
     p = even(p, 6.0)
     for _ in range(30): p[1:-1] = (p[:-2] + 2 * p[1:-1] + p[2:]) / 4
@@ -63,6 +75,7 @@ def _line():
 WATER = _line(); WATER_LEVEL = SEA
 
 
+@lately
 def shore(P):
     """Metres to the water line, < 0 = in the sea. Buttresses and gullies: the line wanders, in the cliff more than on the beach."""
     x, y = P[:, 0], P[:, 1]; return np.where(within(WATER[0], x, y), -1, 1) * WATER[1].query(P, workers=-1)[0]
@@ -162,13 +175,99 @@ if hasattr(shape.ROAD, "BEACH"):
         much = dict(grass_tall=1.0, sedge=.5, grass_short=.30, stone=.012, stick=.10, boulder=0, shrub=1).get(name, .02); k = r.random(len(P)) < du * much * sst(-.16, .12, lump) * sst(24, 40, e) * sst(4.3, 6.5, D + 2.0 * lump) * (hard < .5); k |= up & (hard > .5) & (D > 14); return {a: v[k] for a, v in q.items()}
 
 
+# ================================================================ a road through a quarry (ROAD.PITS): pits with benches in the flat top of the coast, ramps that lead down into them, heaps of waste, a pool
+if hasattr(shape.ROAD, "PITS"):
+    _G = shape.ROAD; CLIFFS = True; WALL, BANKS = 5.2, .78                                                       # how steep the rock is cut, and how the banks of loose stone lie
+
+    def _road():
+        """The road and its images behind both ends as short pieces: x, y, height."""
+        s, z = np.array(_G.HEIGHT, float).T; z = shape.smooth(np.interp(shape.S, s, z), 60.0); z = np.concatenate([z[:1200], z, z[-1200:]]); return np.c_[ALL, z][::12]
+    _way = _road()
+
+    @njit(cache=True, parallel=True)
+    def reach(way, x, y, w, cut, fill, far):
+        """How high and how low the ground may lie beside the road: from its edge rock goes up as a wall, a bank of loose stone goes down. Every piece of the road has its say, so two ramps above each other get along."""
+        n = len(x); hi, lo, near = np.empty(n), np.empty(n), np.empty(n)
+        for i in prange(n):
+            a, b, m = 1e9, -1e9, 1e9
+            for k in range(len(way) - 1):
+                px, py = x[i] - way[k, 0], y[i] - way[k, 1]
+                if px * px + py * py > far * far: continue
+                vx, vy = way[k + 1, 0] - way[k, 0], way[k + 1, 1] - way[k, 1]; q = vx * vx + vy * vy
+                if q > 100 or q == 0: continue
+                u = min(max((px * vx + py * vy) / q, 0.0), 1.0); d = np.sqrt((px - u * vx) ** 2 + (py - u * vy) ** 2); z = way[k, 2] * (1 - u) + way[k + 1, 2] * u; e = max(d - w[i], 0.0)
+                a, b, m = min(a, z + cut * e), max(b, z - fill * e), min(m, d)
+            hi[i], lo[i], near[i] = a, b, m
+        return hi, lo, near
+
+    def _ring(q):
+        p = np.array(q, float); p = np.concatenate([p, p[:1]]); l = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))]); u = np.linspace(0, l[-1], int(l[-1] / 1.5)); e = np.stack([np.interp(u, l, p[:, k]) for k in (0, 1)], 1)[:-1]
+        for _ in range(6): e = (np.roll(e, 1, 0) + 2 * e + np.roll(e, -1, 0)) / 4                                 # corners stay corners: a quarry has straight faces
+        return e
+    _pits = [dict(p, line=(_l := _ring(p["ring"])), tree=cKDTree(_l)) for p in _G.PITS]
+
+    def top(P):
+        """The plateau as it was before anybody dug."""
+        x, y = P[:, 0], P[:, 1]; return _G.TOP + 1.5 * fbm(x / 150, y / 150, 101, 2) + .5 * fbm(x / 34, y / 34, 102, 2) + .012 * np.clip(x - 100, -200, 300)
+
+    def lake(P): q = _G.LAKE; a = np.radians(q["turn"]); u, v = P[:, 0] - q["x"], P[:, 1] - q["y"]; return np.hypot((u * np.cos(a) + v * np.sin(a)) / q["a"], (v * np.cos(a) - u * np.sin(a)) / q["b"]) + .10 * fbm(P[:, 0] / 11, P[:, 1] / 11, 103, 2)                # 1 = the shore
+
+    def near_box(P, line, m): lo, hi = line.min(0) - m, line.max(0) + m; return ((P > lo) & (P < hi)).all(1)
+    def side(p, P): return np.where(within(p["line"], P[:, 0], P[:, 1]), 1, -1) * p["tree"].query(P, workers=-1)[0]           # metres from the line of a pit, > 0 inside
+
+    def dug(P):
+        """Height of the ground in the pits, and how deep it lies below the old top, 0 = nobody has dug here."""
+        x, y = P[:, 0], P[:, 1]; t0 = top(P); z = t0.copy()
+        for i, p in enumerate(_pits):
+            k = near_box(P, p["line"], 4)
+            if not k.any(): continue
+            a, b = x[k], y[k]; q = side(p, P[k]) + .9 * fbm(a / 16, b / 16, 111 + i, 2) + .55 * sst(80, 45, away(P[k])) * np.sign(noise(a / 5.5, b / 5.5, 112 + i)) * np.minimum(1, 6 * np.abs(noise(a / 5.5, b / 5.5, 112 + i))); down, at = np.zeros(k.sum()), 0.0
+            for h, w in p["walls"]: down += np.clip((q - at) * WALL, 0, h); at += h / WALL + w
+            z[k] = np.minimum(z[k], np.maximum(t0[k] - down, p["floor"] + .16 * fbm(a / 13, b / 13, 113, 3)))
+        for hx, hy, r, h in _G.HEAPS:
+            k = np.hypot(x - hx, y - hy) < 1.3 * r
+            if k.any(): a, b = x[k], y[k]; d = np.hypot(a - hx, b - hy) * (1 + .16 * fbm(a / 12, b / 12, 114, 2)); z[k] += h * np.clip(1 - d / r, 0, 1) ** .85 * (1 + .10 * fbm(a / 3.2, b / 3.2, 115, 2))
+        q = _G.LAKE; k = np.hypot(x - q["x"], y - q["y"]) < 1.4 * q["a"]; r = lake(P[k]); deep = np.maximum(t0 - z, 0); z[k] -= q["deep"] * sst(1.10, .62, r) * (r < 1.2); return z, deep
+
+    def foot(P):
+        """Metres from the foot of the last wall into the floor of a pit, < 0 = in the wall or outside."""
+        return np.max([side(p, P) - sum(h / WALL + w for h, w in p["walls"]) for p in _pits], 0)
+
+    def heap(P): return np.max([sst(1.02, .80, np.hypot(P[:, 0] - x, P[:, 1] - y) / r) for x, y, r, h in _G.HEAPS], 0)
+
+    @lately
+    def quarry(P):
+        """The ground with everything: (height, metres below the old top, distance to the road)."""
+        z, deep = dug(P); x, y = P[:, 0], P[:, 1]; o = z.copy(); near = np.full(len(P), 1e9); k = away(P) < 37
+        if k.any(): x, y = x[k], y[k]; w = 5.4 + 1.3 * fbm(x / 17, y / 17, 121, 2) + .4 * np.sign(noise(x / 4.5, y / 4.5, 122)); hi, lo, near[k] = reach(_way, x, y, w, WALL, BANKS, 36.0); o[k] = np.clip(z[k], np.minimum(lo, hi), hi)
+        return o, np.where(o < z - .4, top(P) - o, deep), near
+
+    def coast(P, z, D):
+        """z = the land as it follows the road: it stays under the road and far inland."""
+        D = away(P) if D is None else D; e = shore(P); o = np.where(e < -380, SEA - 16, np.array(z, float)); k = (e >= -380) & ((e < 330) | (D < 900)) & (D > 4.4)
+        if not k.any(): return o
+        Q, d = P[k], D[k]; T, deep, _ = quarry(Q); inland = sst(420, 900, d) * sst(60, 260, e[k]); T = (T + relief(Q, d)) * (1 - inland) + z[k] * inland; wall, _ = cliff(Q, e[k]); wall = np.maximum(wall + 60 * sst(20, 11, d), SEA - 16); t = 2.4; m = np.minimum(T, wall); h = np.clip(1 - np.abs(T - wall) / t, 0, 1); T = m - h * h * t / 4; u = sst(4.4, 6.0, d); o[k] = z[k] * (1 - u) + T * u; return o
+
+    def green(P, D):
+        """Where grass grows, 0 .. 1: on the plateau, thinly on old heaps and ledges."""
+        T, deep, _ = quarry(P); x, y = P[:, 0], P[:, 1]; n = fbm(x / 9, y / 9, 76, 3); return np.maximum(sst(.55, .15, deep) * sst(5.0, 9.5, D + 2.5 * n) * sst(9, 14, shore(P) - 12), .75 * sst(.12, .45, n + .4 * fbm(x / 2.6, y / 2.6, 75, 2)) * sst(4.5, 11, D) * old(P))
+
+    def old(P): s = _tree.query(P, workers=-1)[1] * 4 * shape.DS - 300; return sst(1330, 1400, s) * sst(1580, 1510, s) + .35 * sst(1000, 1060, s)                # the part that nobody has worked in for a hundred years
+    def wet(P, D): return sst(1.16, 1.02, lake(P))
+
+    def dry(q, name=""):
+        """One class of plants without those in the pits, on the road's walls and in the cliff."""
+        P = q["p"][:, :2].astype(float); z = q["p"][:, 2]; D = away(P); T, deep, _ = quarry(P); e = shore(P); r = np.random.default_rng(31); up = (deep < .5) & (cliff(P, e)[0] > z + 1.2) & (D > 5.6); n = fbm(P[:, 0] / 9, P[:, 1] / 9, 74, 2)
+        k = up | ((r.random(len(P)) < .55 * old(P) * dict(grass_tall=1, shrub=.7, grass_short=.6, sedge=.3).get(name, 0) * sst(-.1, .25, n)) & (D > 5.2)); return {a: v[k] for a, v in q.items()}
+
+
 def picture(path):
     from PIL import Image
     ims = []
     for mid, size in ((MID, SIZE), (np.array(getattr(shape.ROAD, "VIEW", (150.0, 700.0, 2200.0))[:2]), getattr(shape.ROAD, "VIEW", (150.0, 700.0, 2200.0))[2])):
         n = 1000; X, Y = np.meshgrid(mid[0] - size / 2 + (np.arange(n) + .5) * size / n, mid[1] + size / 2 - (np.arange(n) + .5) * size / n); P = np.stack([X.ravel(), Y.ravel()], 1); D = away(P); near = height(P); u = sst(150, 900, D)
         z = coast(P, near * (1 - u) + FLOOR * u + relief(P, D), D).reshape(n, n); gy, gx = np.gradient(z, size / n); N = np.stack([-gx, gy, np.ones_like(z)], -1); N /= np.linalg.norm(N, axis=-1, keepdims=True); L = np.clip(N @ np.array([.57, -.48, .67]), 0, 1); steep = 1 - N[..., 2]
-        c = np.where(steep[..., None] > .45, [.95, .94, .90], [.42, .56, .20]); im = c * (.25 + .85 * L[..., None]); im[z < SEA + 2.2] = (.88, .80, .62); im[z < SEA] = (.10, .45, .55); im[z < SEA - 6] = (.05, .25, .42); im[D.reshape(n, n) < size / 700] = (1, .2, .1); ims.append((np.clip(im, 0, 1) ** (1 / 1.4) * 255).astype(np.uint8)); print("heights", z.min().round(1), z.max().round(1))
+        c = np.where(steep[..., None] > .45, [.95, .94, .90], [.42, .56, .20]); im = c * (.25 + .85 * L[..., None]); im = im if not hasattr(shape.ROAD, "PITS") else np.where((quarry(P)[1].reshape(n, n) > .5)[..., None] & (z > SEA + 3)[..., None], np.array([.95, .93, .86]) * (.25 + .85 * L[..., None]), im); im[z < SEA + 2.2] = (.88, .80, .62); im[z < SEA] = (.10, .45, .55); im[z < SEA - 6] = (.05, .25, .42); im[D.reshape(n, n) < size / 700] = (1, .2, .1); ims.append((np.clip(im, 0, 1) ** (1 / 1.4) * 255).astype(np.uint8)); print("heights", z.min().round(1), z.max().round(1))
     Image.fromarray(np.concatenate(ims, 1)).save(path)
 
 
