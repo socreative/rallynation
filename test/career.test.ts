@@ -2,7 +2,7 @@
  *   node test/career.test.ts [rules | drive]   no word = both; "drive" needs the road and takes most of the time */
 // @ts-nocheck – runs in Node, and the project does without the types of Node
 import { CARS, CAR_IDS } from '../src/cars.ts';
-import { ROADS, STAGES, metres } from '../src/stages.ts';
+import { ROADS, STAGES, metres, stagesIn } from '../src/stages.ts';
 import { isDry, looksOf } from '../src/game/stage.ts';
 import { RALLIES, POINTS, POWER, RESTARTS, GIVEN_UP, roadOf } from '../src/career/season.ts';
 import { chance, driveOf, LEVELS, par, rivalTime, RIVALS, toBeat } from '../src/career/rivals.ts';
@@ -28,9 +28,10 @@ const again = S => { const t = C.parse(JSON.stringify(S)); if (!same(t, S)) thro
 
 if (only !== 'drive') {
 // ------------------------------------------------------------------ the calendar
-ok('five rallies of 4 to 6 stages: two in Norway, two on Skye, one in Finland', RALLIES.length === 5 && RALLIES.filter(r => r.place === 'finland').length === 1 && RALLIES.every(r => r.stages.length >= 4 && r.stages.length <= 6) && ['norway', 'skye'].every(p => RALLIES.filter(r => r.place === p).length === 2), RALLIES.map(r => `${r.name} ${r.stages.length}`).join(', '));
+ok('six rallies of 4 to 6 stages: two in Norway, two on Skye, one in Finland, one in Dorset', RALLIES.length === 6 && ['finland', 'dorset'].every(p => RALLIES.filter(r => r.place === p).length === 1) && RALLIES.every(r => r.stages.length >= 4 && r.stages.length <= 6) && ['norway', 'skye'].every(p => RALLIES.filter(r => r.place === p).length === 2), RALLIES.map(r => `${r.name} ${r.stages.length}`).join(', '));
 ok('every stage lies in the country of its rally, on a kind of day that its road knows', RALLIES.every(r => r.stages.every(q => ROADS[roadOf(q)].place === r.place && looksOf(roadOf(q)).includes(q.look))));
-ok('once or twice a service, never before the first stage; another road only at a service', RALLIES.every(r => { const n = r.stages.filter(q => q.service).length; return n >= 1 && n <= 2 && !r.stages[0].service && r.stages.every((q, k) => !k || q.service || roadOf(q) === roadOf(r.stages[k - 1])) && r.stages.filter((q, k) => k && roadOf(q) !== roadOf(r.stages[k - 1])).length <= 1; }));
+ok('once or twice a service, never before the first stage; another road only at a service', RALLIES.every(r => { const n = r.stages.filter(q => q.service).length; return n >= 1 && n <= 2 && !r.stages[0].service && r.stages.every((q, k) => !k || q.service || roadOf(q) === roadOf(r.stages[k - 1])); }));
+ok('the rally in Dorset goes over all of its roads, both ways', same([...RALLIES.find(r => r.place === 'dorset').stages.map(q => q.stage)].sort(), stagesIn('dorset').map(s => s.id).sort()));
 const ways = r => [r.stages.map(q => q.look), ...r.days];
 ok('no stage twice on the same kind of day in one rally', RALLIES.every(r => ways(r).every(d => new Set(r.stages.map((q, k) => q.stage + d[k])).size === r.stages.length)));
 ok('the weather of a rally: three ways or more, one look per stage, all of them known to the road', RALLIES.every(r => r.days.length >= 3 && new Set(r.days.map(String)).size === r.days.length && r.days.every(d => d.length === r.stages.length && d.every((l, k) => looksOf(roadOf(r.stages[k])).includes(l)))));
@@ -40,7 +41,8 @@ ok('the weather of a rally: three ways or more, one look per stage, all of them 
   const old = copy(S); delete old.sky; delete old.cal; const T = C.parse(JSON.stringify(old)); ok('a season from before keeps the weather of the calendar', T && !('sky' in T) && C.ralliesOf(T).every((r, i) => same(C.stagesOf(T, i), r.stages.map(q => ({ ...q }))))); ok('damaged weather is no season', [[], [['dry']], S.sky.map(r => r.map(() => 'dusk')), S.sky.map(r => r.slice(1)), 'dry', null].every(sky => C.parse(JSON.stringify({ ...S, sky })) === null)); }
 
 // a season that was begun when the calendar had four rallies: it goes on with those four
-{ const S = C.newSeason('varg', 'club', 77), four = ['trollvei', 'isles', 'autumn', 'quiraing'], old = copy(S); delete old.cal; old.sky = old.sky.filter((_, i) => RALLIES[i].id !== 'midsummer'); const T = C.parse(JSON.stringify(old)); ok('a season from before Finland keeps its four rallies', T && !('cal' in T) && same(C.ralliesOf(T).map(r => r.id), four) && same(C.stagesOf(T, 2).map(q => q.look), old.sky[2]));
+{ const S = C.newSeason('varg', 'club', 77), four = ['trollvei', 'isles', 'autumn', 'quiraing'], old = copy(S); delete old.cal; old.sky = old.sky.filter((_, i) => four.includes(RALLIES[i].id)); const T = C.parse(JSON.stringify(old)); ok('a season from before Finland keeps its four rallies', T && !('cal' in T) && same(C.ralliesOf(T).map(r => r.id), four) && same(C.stagesOf(T, 2).map(q => q.look), old.sky[2]));
+  const five = ['trollvei', 'isles', 'midsummer', 'autumn', 'quiraing'], was = { ...copy(S), cal: five, sky: S.sky.filter((_, i) => five.includes(RALLIES[i].id)) }, F = C.parse(JSON.stringify(was)); ok('and one from before Dorset its five', F && same(C.ralliesOf(F).map(r => r.id), five) && same(F.sky, was.sky) && C.stagesOf(F, 3).every((q, k) => q.stage === RALLIES.find(r => r.id === 'autumn').stages[k].stage && q.look === was.sky[3][k]));
   ok('a new one has all of them', same(C.ralliesOf(C.parse(JSON.stringify(S))).map(r => r.id), RALLIES.map(r => r.id))); ok('a damaged calendar is no season', [[], ['trollvei', 'nowhere'], ['trollvei', 'trollvei'], 'trollvei', null, four].every(cal => C.parse(JSON.stringify({ ...S, cal })) === null)); }
 
 // ------------------------------------------------------------------ the rivals

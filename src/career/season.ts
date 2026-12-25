@@ -6,7 +6,7 @@ export interface RallyStage { stage: StageId; /** the kind of day: in the calend
 export interface Rally { id: string; name: string; place: PlaceId; /** one line for the pages */ about: string; /** the last one is the Power Stage */ stages: readonly RallyStage[]; /** ways the weather can go, one look per stage: a season draws one of them when it begins */ days: readonly (readonly Look[])[] }
 
 const on = (stage: StageId, look: Look = 'own'): RallyStage => ({ stage, look }), service = (stage: StageId, look: Look = 'own'): RallyStage => ({ stage, look, service: true });
-/** A new road takes some seconds to load, so a rally changes its road at most once, and only at a service. */
+/** A new road takes some seconds to load, so a rally changes its road only at a service. */
 export const RALLIES: readonly Rally[] = [
   { id: 'trollvei', name: 'Rally Trollvei', place: 'norway', about: 'Four short stages between the trees', stages: [on('back'), on('trollvei', 'storm'), service('back', 'fog'), on('trollvei')],
     days: [['dry', 'dry', 'own', 'storm'], ['storm', 'own', 'dry', 'dry'], ['fog', 'dry', 'own', 'own'], ['own', 'storm', 'fog', 'own']] },
@@ -14,6 +14,8 @@ export const RALLIES: readonly Rally[] = [
     days: [['dry', 'dry', 'own', 'storm', 'own'], ['storm', 'own', 'dry', 'dry', 'dry'], ['fog', 'dry', 'dry', 'own', 'dry'], ['dry', 'dry', 'dry', 'dry', 'own']] },
   { id: 'midsummer', name: 'Midsummer Rally', place: 'finland', about: 'Six stages of fast gravel and big jumps', stages: [on('kuusijarvi'), on('kuusijarviback'), service('koivuranta'), on('karhunmaki', 'storm'), service('karhunmakiback', 'fog'), on('pitkaharju')],
     days: [['own', 'own', 'own', 'storm', 'fog', 'own'], ['storm', 'fog', 'own', 'own', 'own', 'own'], ['fog', 'own', 'own', 'own', 'storm', 'own'], ['own', 'own', 'storm', 'fog', 'own', 'own']] },
+  { id: 'smugglers', name: 'Smugglers Rally', place: 'dorset', about: 'Six stages on tarmac, sand and white stone', stages: [on('worbarrow'), on('worbarrowback'), service('hive'), on('hiveback', 'storm'), service('winspitback', 'fog'), on('winspit')],
+    days: [['own', 'own', 'own', 'storm', 'fog', 'own'], ['fog', 'own', 'own', 'own', 'own', 'storm'], ['storm', 'storm', 'fog', 'own', 'own', 'own'], ['own', 'fog', 'storm', 'own', 'own', 'own']] },
   { id: 'autumn', name: 'Autumn Rally', place: 'norway', about: 'The forest again, in the worst week of the year', stages: [on('trollvei', 'fog'), on('back', 'storm'), service('trollvei', 'storm'), on('back', 'fog')],
     days: [['fog', 'storm', 'storm', 'fog'], ['storm', 'storm', 'fog', 'own'], ['own', 'fog', 'storm', 'storm']] },
   { id: 'quiraing', name: 'Quiraing Rally', place: 'skye', about: 'Six stages, and the title is decided at dusk', stages: [on('skyeback', 'storm'), on('skye', 'fog'), service('staffinback'), on('flodigarryback', 'fog'), service('flodigarry', 'dusk'), on('quiraingback', 'dusk')],

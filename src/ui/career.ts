@@ -120,7 +120,7 @@ export class CareerPages {
     el.append(h('div', 'lines', ...lines), h('p', 'star', '* Power Stage: points for the first five')); if (now) { const g2 = '.6rem 1fr 1.6rem 1.5rem 1.2rem'; el.append(h('div', 'lines all', ...rallyTable(S).map((r, i) => rowOf({ mark: r.who === PLAYER, cells: [String(r.place), this.who(r.who), this.carOf(r.who).name, ink(clock(r.time, 1, true), i), S.podium ? `${r.points} ${r.points === 1 ? 'point' : 'points'}` : i ? delta(r.gap, 1) : ''] }, g2)))); }
     return el;
   }
-  private final(): HTMLElement { paper(document.documentElement); const t = this.tableTab(); return h('div', 'paper card event', h('header', '', h('div', '', h('h2', '', t.title), h('p', '', t.about)), h('span', 'box', t.box)), rowOf({ cells: t.columns }, t.grid, 'th from3'), h('div', 'lines all from3', ...t.lines.map(l => rowOf(l, t.grid)))); }
+  private final(): HTMLElement { paper(document.documentElement); const t = this.tableTab(true); return h('div', 'paper card event', h('header', '', h('div', '', h('h2', '', t.title), h('p', '', t.about)), h('span', 'box', t.box)), rowOf({ cells: t.columns }, t.grid, 'th from3'), h('div', 'lines all from3', ...t.lines.map(l => rowOf(l, t.grid)))); }
 
   private abandon(): Page {
     const H = this.host, list = new List([{ label: 'Go on driving', run: () => H.close() }, { label: 'Give it up', run: () => { H.desk.close(); H.desk.abandon(); H.close(); H.close(); } }]); return H.side('rally', h('header', '', h('h1', '', 'Give up the season?'), h('p', '', 'Its results are gone afterwards. Your best times stay.')), list, () => H.close());
@@ -144,8 +144,9 @@ export class CareerPages {
     if (done.length === R.stages.length) tabs.push({ name: 'Rally', title: R.name, about: `Final standings${S.late[i] ? `, ${S.late[i]} s of penalties at the service are in your time` : ''}`, box: String(i + 1), right: 4, grid: '.84rem 1fr 1.7rem 1.7rem 1.4rem 1.7rem 1rem', columns: ['', 'Driver', 'Car', 'Time', 'Behind', 'Power Stage', 'Points'], lines: rallyTable(S, i).map((t, n) => { const b = bonus(S, i, t.who); return { mark: t.who === PLAYER, cells: [String(t.place), this.who(t.who), this.carOf(t.who).name, ink(clock(t.time, 2, true), n), n ? delta(t.gap) : '', b ? '+' + b : '', String(t.points)] }; }) });
     return new SheetPage(tabs, tabs.length - 1, () => this.host.close(), this.host.back());
   }
-  private tableTab(): Tab {
-    const T = championship(this.S), n = T[0].each.length, cal = ralliesOf(this.S); return { name: 'Championship', title: 'Championship', about: `${GAME}, ${n < cal.length ? `after ${n} of ${cal.length} rallies` : 'the season is over'}`, box: LEVELS[this.S.level].name, right: 3, grid: `.84rem 1fr ${cal.map(() => '.72rem').join(' ')} 1rem`, columns: ['', 'Driver', ...cal.map((_, i) => String(i + 1)), 'Points'], lines: T.map((r, i) => ({ mark: r.who === PLAYER, cells: [String(r.place), this.who(r.who), ...cal.map((_, k) => r.each[k] === undefined ? '' : String(r.each[k])), ink(String(r.points), i)] })) };
+  /** The points of every rally; `narrow` = on the small card, where the names need the room. */
+  private tableTab(narrow = false): Tab {
+    const T = championship(this.S), n = T[0].each.length, cal = ralliesOf(this.S); return { name: 'Championship', title: 'Championship', about: `${GAME}, ${n < cal.length ? `after ${n} of ${cal.length} rallies` : 'the season is over'}`, box: LEVELS[this.S.level].name, right: 3, grid: `${narrow ? '.6rem' : '.84rem'} 1fr ${cal.map(() => narrow ? '.54rem' : '.72rem').join(' ')} ${narrow ? '.95rem' : '1rem'}`, columns: ['', 'Driver', ...cal.map((_, i) => String(i + 1)), 'Points'], lines: T.map((r, i) => ({ mark: r.who === PLAYER, cells: [String(r.place), this.who(r.who), ...cal.map((_, k) => r.each[k] === undefined ? '' : String(r.each[k])), ink(String(r.points), i)] })) };
   }
   private table(): Page { return new SheetPage([this.tableTab()], 0, () => this.host.close(), this.host.back()); }
 }

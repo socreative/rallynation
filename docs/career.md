@@ -12,7 +12,7 @@
 
 ## Rules
 
-* Five rallies of 4 to 6 stages: Trollvei, the Isles, Finland, Trollvei in autumn, Quiraing. Points 25-17-15-12-10-8-6-4-2-1, and 5-4-3-2-1 for the last stage, the Power Stage. With equal points more wins count, then more second places. With equal times in a rally, whoever was faster on the first stage that differs stands in front.
+* Six rallies of 4 to 6 stages: Trollvei, the Isles, Finland, Dorset, Trollvei in autumn, Quiraing. Points 25-17-15-12-10-8-6-4-2-1, and 5-4-3-2-1 for the last stage, the Power Stage. With equal points more wins count, then more second places. With equal times in a rally, whoever was faster on the first stage that differs stands in front.
 * Three restarts per rally. Starting again or leaving while the clock runs costs one, and so does closing the page (the season is saved with `running` as soon as the clock starts). Before the clock starts nothing is lost. Without a restart the stage counts as given up: slowest time of the others + 30 s, which is also the slowest time that anybody can get by driving.
 * A stage that is finished is finished, there is no second try from the time card. The key that starts again opens the pause instead.
 * No crash ends a rally. The penalty for being put back on the road is the usual one.
@@ -20,7 +20,7 @@
 
 ## Weather
 
-Every rally has three or four ways for its weather to go (`days` in `RALLIES`), one kind of day per stage: rain that comes in, fog that lifts, a storm that dries up. `newSeason()` draws one per rally from the seed and writes all of them into the season (`sky`), so the timetable is a forecast that comes true. A season has 6 to 12 dry stages of 25, most of them in Finland; the Autumn Rally never has one, the Rally of the Isles has at least two. What the player has chosen for single stages does not count here.
+Every rally has three or four ways for its weather to go (`days` in `RALLIES`), one kind of day per stage: rain that comes in, fog that lifts, a storm that dries up. `newSeason()` draws one per rally from the seed and writes all of them into the season (`sky`), so the timetable is a forecast that comes true. A season has 9 to 16 dry stages of 31, most of them in Finland and Dorset; the Autumn Rally never has one, the Rally of the Isles has at least two. What the player has chosen for single stages does not count here.
 
 Seasons that were begun before there was a dry road have no `sky`. They keep the weather of the calendar (`look` in `RALLIES`), always ask `stagesOf(S)` for it.
 
@@ -30,7 +30,7 @@ The MERLIN RS is locked until the player has finished one rally of the champions
 
 ## Times of the others
 
-Nobody drives them while the stage runs. The computer has driven every stage beforehand at paces from 0.45 to 1.25, on the wet road and on the dry one (900 runs), and a time between two of these belongs to a pace between them, with its splits. So every time in the table could be driven.
+Nobody drives them while the stage runs. The computer has driven every stage beforehand at paces from 0.45 to 1.25, on the wet road and on the dry one (2160 runs), and a time between two of these belongs to a pace between them, with its splits. So every time in the table could be driven.
 
 A time is: usual time of the computer × share of the level × the driver (place in the field, form of the year, of the weekend and of the stage, what suits them: a dry road, storm, fog, evening, open land), and in one stage of 25 a mistake of 3 to 14 s, seldom a minute. Everything accidental comes from `seed`, the number that a season begins with. The times are written down when the player has finished the stage, so later versions of the game do not change a season that is running.
 
@@ -65,15 +65,15 @@ In single stages damage never changes how the car drives, and that stays so. In 
 
 * `Game.enter({ kept, worn, time, splits })` makes a game the stage of a rally: damage at the start, times to beat at the splits, no ghost.
 * `Career.setup` is asked by `App.deal()` whenever a game is built: worn car, kind of day, rally. While the pages of the season are open the season's car and stage are loaded with `Changes.visit()`, which does not touch the choice for single stages; `Changes.home()` brings that back.
-* Another road is loaded only when its first stage is started, behind the loading page. In the calendar a rally changes its road at most once, at a service.
+* Another road is loaded only when its first stage is started, behind the loading page. In the calendar a rally changes its road only at a service: the one in Dorset does so twice, from the cliffs to the beach and on to the quarry.
 * Store: `trollvei84.career`. `parse()` refuses everything that is damaged or has another version. With `?test=1` nothing is read or written.
 
 ## Another country
 
-Stages in `src/stages.ts`, their paces with `node tools/rivals.mjs`, a rally with its `days` in `RALLIES`. A new rally can stand anywhere in the list. A season writes down the ids of its rallies when it begins (`cal`) and keeps them, whatever the calendar says later; ask `ralliesOf(S)`, not `RALLIES`. Seasons without `cal` were begun when there were four, `calendar()` knows which. Only when the stages of a rally change that somebody may be in the middle of, `v` in `Season` has to go up, and then those seasons are lost.
+Stages in `src/stages.ts`, their paces with `node tools/rivals.mjs`, a rally with its `days` in `RALLIES`. A new rally can stand anywhere in the list. A season writes down the ids of its rallies when it begins (`cal`) and keeps them, whatever the calendar says later; ask `ralliesOf(S)`, not `RALLIES`. Seasons without `cal` were begun when there were four, `calendar()` knows which; those of the version before Dorset have five in `cal` and keep them. Only when the stages of a rally change that somebody may be in the middle of, `v` in `Season` has to go up, and then those seasons are lost.
 
 ## Tests
 
 * `node test/career.test.ts [rules | drive]`: calendar, times, points and ties, whole seasons that are saved and loaded at every step, restarts, wear and service, damaged entries of the store; then with the road: what worn parts cost, damage that comes along, lists of best times.
-* `node tools/career.mjs [first] [later] [away]`: in Chrome, the computer drives. `first` = a new season, a page reload while the clock runs, restarts; `later` = a crash, the service, the end of the rally; `away` = the next rally on the other road and back to the main menu. Each needs one and a half to two minutes.
+* `node tools/career.mjs [first] [later] [away] [roads]`: in Chrome, the computer drives. `first` = a new season, a page reload while the clock runs, restarts; `later` = a crash, the service, the end of the rally; `away` = the next rally on the other road and back to the main menu; `roads` = the rally in Dorset with another road at each service. Each needs one and a half to two minutes.
 * `node test/career_keys.ts`: all pages with keyboard, gamepad and mouse, on invented data (`test/ui.html?career=2`).

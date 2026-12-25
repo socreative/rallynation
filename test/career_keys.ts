@@ -4,6 +4,7 @@
  */
 declare const process: { argv: string[]; exit(code: number): never };
 export {};
+const { RALLIES } = await import('../src/career/season.ts'), all = RALLIES.reduce((n, r) => n + r.stages.length, 0);
 const { openBrowser } = await import('../tools/' + 'browser.mjs'), dir = process.argv[2], B = await openBrowser({ w: 1280, h: 720 }); let bad = 0, shot = 0;
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 try {
@@ -37,7 +38,7 @@ try {
   await press('Enter'); await go('drive'); await go('finish'); await wait(1700); await wait(900); await check('the time card goes on, it does not repeat', { page: 'finish', item: 'Continue' }); const card = await state(); if (/Drive again/.test(card.items)) { bad++; console.log('WRONG the card of a rally offers another run'); } await press('Enter'); await check('and on to the rally', { page: 'rally', log: 'career proceed' });
 
   // a season that runs: results, championship, giving up
-  await open('3'); await check('a season that runs has the cursor', { page: 'menu', item: 'Career', text: /rally 1 of 4, SS4/ }); await press('Enter'); await check('its page', { page: 'rally', item: 'Start stage', text: /after 3 of 4 stages/ });
+  await open('3'); await check('a season that runs has the cursor', { page: 'menu', item: 'Career', text: new RegExp(`rally 1 of ${RALLIES.length}, SS4`) }); await press('Enter'); await check('its page', { page: 'rally', item: 'Start stage', text: /after 3 of 4 stages/ });
   await press('ArrowDown', 'Enter'); await check('results open on the last stage', { page: 'standings', tab: 'SS3' }); await press('ArrowRight'); await check('no page behind it', { tab: 'SS3' }); await press('ArrowLeft', 'ArrowLeft', 'ArrowLeft'); await check('back to the first stage', { tab: 'SS1' }); await press('Escape'); await check('back, on Results', { page: 'rally', item: 'Results' });
   await press('ArrowDown', 'Enter'); await check('giving up asks first', { page: 'rally', title: 'Give up the season?', item: 'Go on driving' }); await press('Enter'); await check('nothing has happened', { title: 'Rally Trollvei', stages: '3' }); await press('Enter', 'ArrowDown', 'Enter'); await check('given up: the main menu, no season', { page: 'menu', restarts: undefined, text: /new season/ });
   await open('3'); await press('Enter', 'Escape'); await check('Esc goes back to the main menu', { page: 'menu', item: 'Career', log: 'career close', stages: '3' });
@@ -49,7 +50,7 @@ try {
 
   // the end of a rally and of the season
   await open('4'); await press('Enter'); await check('the rally is over', { page: 'rally', item: 'Next rally', text: /Final standings/ }); await press('ArrowDown', 'Enter'); await check('results open on the rally', { page: 'standings', tab: 'Rally' }); await press('Enter', 'ArrowDown', 'Enter'); await check('the table', { page: 'standings', title: 'Championship', tab: 'Championship' }); await press('Escape', 'ArrowUp', 'ArrowUp', 'Enter'); await check('on to the next rally', { page: 'rally', title: 'Rally of the Isles', item: 'Start stage', restarts: 3 });
-  await open('19'); await press('Enter'); await check('the last rally', { item: 'End of the season' }); await press('Enter'); await check('the season is over', { page: 'rally', title: /^(Champion|Finished \d+(st|nd|rd|th))$/, item: 'New season' }); await press('Enter'); await check('and a new one can begin', { page: 'newseason', row: 'Car' }); await press('Escape'); await check('or not', { page: 'menu', restarts: undefined });
+  await open(String(all)); await press('Enter'); await check('the last rally', { item: 'End of the season' }); await press('Enter'); await check('the season is over', { page: 'rally', title: /^(Champion|Finished \d+(st|nd|rd|th))$/, item: 'New season' }); await press('Enter'); await check('and a new one can begin', { page: 'newseason', row: 'Car' }); await press('Escape'); await check('or not', { page: 'menu', restarts: undefined });
 
   // a gamepad: 0 = A, 1 = B, 12 to 15 = up, down, left, right
   const pad = (i: number) => p.evaluate(async (k: number) => { const set = (k: number) => { const buttons = Array.from({ length: 17 }, (_, j) => ({ pressed: j === k, value: +(j === k) })); navigator.getGamepads = () => [{ buttons, axes: [0, 0, 0, 0] } as any]; }, frames = async (n: number) => { while (n--) await new Promise(r => requestAnimationFrame(r)); }; set(k); await frames(3); set(-1); await frames(3); }, i);
