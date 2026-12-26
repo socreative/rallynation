@@ -22,17 +22,19 @@ fn snow_ground(c: vec3f, g: vec2f, ice: f32, lost: f32, geo: vec3f, east: vec3f,
   o.s = u; o.sheet = 0; o.sheetNormal = vec3f(0, 0, 1); o.lost = lost + .010; o.coatLost = .004; o.glitter = mix(.30, .70, ice); return o;
 }
 
+/** On a day without sun new snow lies on everything (weatherAt in src/game/stage.ts): the polished tracks are only half to be seen. */
 /** The road. Masks of the mesh: b.x = how loose the snow lies, a.z < 0 = under the rock of the tunnel, where the road shows. */
+fn fresh_snow() -> f32 { return 1 - sat(F.sun); }
 fn snow_road(i: RoadIn) -> Ground {
   let dx3 = dpdx(i.rel); let dy3 = dpdy(i.rel); let wp = world_fold(i.rel + V.cam); let dx = dx3.xy; let dy = dy3.xy; let px = max(length(dx), length(dy)); let d = i.p.x; let s = i.s0 + i.p.y; let geo = normalize(mix(normalize(i.normal), vec3f(0, 0, 1), smoothstep(2.2, 2.6, abs(d)))); let end = select(select(2u, 1u, s < A.d.w * .5), 0u, i.hand > 0); let east = world_image_dir(vec3f(1, 0, 0), end); let north = world_image_dir(vec3f(0, 1, 0), end);
   var tyre = vec4f(0); if (i.hand > 0) { tyre = tyre_tracks(vec2f(d, s)); } let dug = sat(tyre.z * 1.4); let loose = i.b.x; let q = snow_at(wp.xy, dx, dy, px, .35 + .65 * loose);
   // what many wheels have done: streaks along the road, polished where most of them went, and the marks of single tyres in what is loose
   let ax = (abs(dpdx(s)) + abs(dpdy(s))); let along = textureSampleLevel(noiseTex, softRepeat, vec2f(d / 2.3 + .11 * q.n.y, s / 41), N_ROAD, max(log2(max(ax / 41, (abs(dpdx(d)) + abs(dpdy(d))) / 2.3) * .7 * f32(textureDimensions(noiseTex).x)), 0)); let slow = textureSampleLevel(noiseTex, softRepeat, vec2f(.37, fract(s / 47)), N_ROAD, 2).xyz;
-  let firm = 1 - loose; var ice = cov(firm + (along.x - .5) * .75 + (q.n.y - .5) * .40 + (slow.z - .5) * .5, .60, .95, .02); ice *= 1 - .85 * dug;
+  let firm = 1 - loose; var ice = cov(firm + (along.x - .5) * .75 + (q.n.y - .5) * .40 + (slow.z - .5) * .5, .60, .95, .02); let fresh = fresh_snow() * smoothstep(-.3, .5, i.a.z); ice *= (1 - .85 * dug) * (1 - .72 * fresh);
   let x = d - i.a.w; let mark = max(cov(abs(abs(x - (slow.x - .5) * 1.1) - .78), .13, .08, px * px * .1), .8 * cov(abs(abs(x + .6 - (slow.y - .5) * 1.7) - .78), .12, .07, px * px * .1)) * (1 - ice) * (1 - smoothstep(2.2, 2.7, abs(d)));
-  var c = mix(mix(PACKED, SNOW, .25 + .75 * smoothstep(.25, .85, loose + (along.y - .5) * .5)), ICE, ice * .72); c *= 1 + q.tone + (along.z - .5) * .13 * firm; c *= 1 - .09 * mark; var g = q.g * (1 - .75 * ice);
+  var c = mix(mix(PACKED, SNOW, .25 + .75 * smoothstep(.25, .85, loose + (along.y - .5) * .5)), ICE, ice * .72); c *= 1 + q.tone + (along.z - .5) * .13 * firm; c *= 1 - .09 * mark; c = mix(c, SNOW * (1 + q.tone), fresh * .45); var g = q.g * (1 - .75 * ice);
   // grit and earth that cars and plough have brought along
-  let dirt = cov(q.n.z * .6 + along.w * .5, .60, .82, .01); c = mix(c, vec3f(.215, .190, .160), dirt * mix(.10, .28, firm));
+  let dirt = cov(q.n.z * .6 + along.w * .5, .60, .82, .01); c = mix(c, vec3f(.215, .190, .160), dirt * mix(.10, .28, firm) * (1 - .8 * fresh));
   let run = ax / .066; let tread = max(mark, dug * .6) * (1 - smoothstep(.18, .5, run)); let ahead = normalize(vec2f(-i.c.z, i.c.y)); let chev = sin((s + abs(fract((x - .78) / .22) - .5) * .06) / .066 * 2 * PI); g += ahead * (chev * .22 * tread); c *= 1 - .08 * tread * smoothstep(-.3, .9, chev); c = mix(c, PACKED * .86, dug * .55);
   // under the rock: old tarmac with ice on it, snow only where wheels and wind have carried it in
   let bare = cov(i.a.z + (q.n.x - .5) * 2.2 + (along.x - .5) * 1.8, .4, -.8, .05); c = mix(c, vec3f(.062, .062, .064) * (.8 + .5 * q.n.y), bare * (1 - .45 * smoothstep(.45, .8, along.y + .3 * loose))); g *= 1 - .5 * bare; ice = mix(ice, .55, bare);

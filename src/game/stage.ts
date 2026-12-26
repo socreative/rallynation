@@ -57,15 +57,15 @@ const IN_QUARRY: Partial<typeof LOOKS> = { own: { name: 'Summer day', about: 'Dr
 /** And in the mountains. */
 const ON_FELL: Partial<typeof LOOKS> = { own: { name: 'Clear day', about: 'Cold air, dry road, snow on the peaks' }, storm: { name: 'Storm', about: 'Heavy rain on the mountain, a wet road' }, fog: { name: 'Fog', about: 'The clouds hang on the pass, a wet road' } };
 /** And on the same mountains in winter. */
-const ON_SNOW: Partial<typeof LOOKS> = { own: { name: 'Winter day', about: 'Cold and clear, hard snow, studs in the tyres' } };
+const ON_SNOW: Partial<typeof LOOKS> = { own: { name: 'Winter day', about: 'Cold and clear, hard snow, studs in the tyres' }, storm: { name: 'Snowfall', about: 'Thick flakes and fresh snow: less grip, longer slides' }, fog: { name: 'White fog', about: 'Fresh snow, and the road runs into the white' } };
 export const lookText = (road: RoadId, look: Look) => (ROADS[road].summer && (ROADS[road].snow ? ON_SNOW : ROADS[road].fell ? ON_FELL : ROADS[road].quarry ? IN_QUARRY : ROADS[road].sand ? ON_SAND : ROADS[road].gravel ? ON_GRAVEL : ON_DOWNS)[look]) || LOOKS[look];
 /** The evening is a matter of open land: in the wood its light is baked for the last part of the road alone. In summer the usual day is the dry one. */
-export const looksOf = (road: RoadId): Look[] => ROADS[road].snow ? ['own'] : ROADS[road].summer ? ['own', 'storm', 'fog'] : ROADS[road].moor ? ['own', 'dry', 'storm', 'fog', 'dusk'] : ['own', 'dry', 'storm', 'fog'];
+export const looksOf = (road: RoadId): Look[] => ROADS[road].summer ? ['own', 'storm', 'fog'] : ROADS[road].moor ? ['own', 'dry', 'storm', 'fog', 'dusk'] : ['own', 'dry', 'storm', 'fog'];
 export const isLook = (v: unknown): v is Look => typeof v === 'string' && Object.hasOwn(LOOKS, v);
 /** Is the road dry on such a day? */
 export const isDry = (look: Look, road: RoadId) => look === 'dry' || (look === 'own' && !!ROADS[road].summer);
 /** Fog of a foggy day and of a storm. On the moor the eye reaches so much farther that the same picture needs other numbers. */
-const THICK = { storm: [1.5, 14], fog: [8.5, 95] };
+const THICK = { storm: [1.5, 14], fog: [8.5, 95] }, /** falling snow hides more than rain, and it does not get dark */ SNOWING = { thick: 34, fog: 80, sky: .86 };
 export const newWeather = (): Weather => ({ rain: .8, sun: 0, sunAzimuth: -41 * RAD, sunElevation: 9 * RAD, fog: 1, sky: 1, wet: 1, dark: 0 });
 /** s along the road as its data has it (Track.origin) */
 export function weatherAt(s: number, o: Weather, road: RoadId = 'trollvei', look: Look = 'own') {
@@ -75,6 +75,7 @@ export function weatherAt(s: number, o: Weather, road: RoadId = 'trollvei', look
   else if (look === 'fog') { o.sun = 0; o.rain = .06; o.fog *= THICK.fog[moor] * (.75 + .5 * slow); o.sky = .94; }
   else if (look === 'dry') { o.rain = 0; o.fog = .6 * Math.min(o.fog, 1); }
   else if (look === 'dusk') { o.sun = .7 + .3 * slow; o.rain = 0; }
+  if (ROADS[road].snow && o.sun === 0) { o.fog *= look === 'storm' ? SNOWING.thick / THICK.storm[1] : SNOWING.fog / THICK.fog[1]; if (look === 'storm') o.sky = SNOWING.sky; else o.rain = .16; }
   // under the rock it does not rain, and fog hangs only before the mouths
   const T = ROADS[road].tunnel; o.dark = 0; if (T) { const deep = Math.min(s - T[0], T[1] - s), k = Math.min(Math.max(deep / 6, 0), 1); o.rain *= 1 - k; o.fog *= 1 - .3 * k; o.dark = deep > -14 ? 1 : 0; }
 }

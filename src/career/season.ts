@@ -18,6 +18,8 @@ export const RALLIES: readonly Rally[] = [
     days: [['own', 'own', 'own', 'storm', 'fog', 'own'], ['fog', 'own', 'own', 'own', 'own', 'storm'], ['storm', 'storm', 'fog', 'own', 'own', 'own'], ['own', 'fog', 'storm', 'own', 'own', 'own']] },
   { id: 'mountain', name: 'Autumn Rally', place: 'norway', about: 'Six stages between the fjord and the first snow', stages: [on('langvik'), on('femsvingen'), service('femsvingenback', 'fog'), on('langvikback', 'storm'), service('ravneskarback'), on('ravneskar')],
     days: [['own', 'own', 'fog', 'storm', 'own', 'own'], ['storm', 'fog', 'own', 'own', 'own', 'own'], ['fog', 'own', 'storm', 'storm', 'own', 'own'], ['own', 'storm', 'own', 'own', 'fog', 'own']] },
+  { id: 'winter', name: 'Winter Rally', place: 'norway', about: 'Six stages on snow, and at the end down to the frozen fjord', stages: [on('vinterskar'), on('kvitsvingenback', 'storm'), service('rimvik'), on('rimvikback', 'fog'), service('kvitsvingen', 'storm'), on('vinterskarback')],
+    days: [['own', 'own', 'storm', 'storm', 'fog', 'own'], ['storm', 'storm', 'own', 'own', 'own', 'own'], ['fog', 'own', 'own', 'storm', 'own', 'own'], ['own', 'storm', 'fog', 'own', 'own', 'storm']] },
   { id: 'quiraing', name: 'Quiraing Rally', place: 'skye', about: 'Six stages, and the title is decided at dusk', stages: [on('skyeback', 'storm'), on('skye', 'fog'), service('staffinback'), on('flodigarryback', 'fog'), service('flodigarry', 'dusk'), on('quiraingback', 'dusk')],
     days: [['storm', 'fog', 'own', 'fog', 'dusk', 'dusk'], ['dry', 'dry', 'own', 'storm', 'dusk', 'dusk'], ['fog', 'own', 'dry', 'dry', 'dusk', 'dusk']] },
 ];

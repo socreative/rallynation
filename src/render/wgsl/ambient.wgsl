@@ -202,7 +202,7 @@ fn fogged_sky(c: vec3f, dir: vec3f) -> vec3f { let t = fog_day(); return select(
 
 /** Clear air after the rain over open moor, so that mountains can be seen from miles away: a thin haze that takes the colour of the sky behind them, more of it low over the sea. A shower (F.fog) hides them. */
 fn moor_fog(eye: vec3f, p: vec3f, dir: vec3f, len: f32, w: f32) -> Fog {
-  let e0 = exp(max(p.z, -6.0) * -.05); let e1 = exp(max(eye.z, -6.0) * -.05); var depth = (.00010 + .00009 * (e0 + e1 + 4.0 * sqrt(e0 * e1)) / 6.0) * len; if (w > 0.0 && !summer()) { let l = min(len, 900.0); depth += ground_mist(eye + dir * l, dir, l) * (.22 * w * (1.0 - A.s.w)); }
+  let e0 = exp(max(p.z, -6.0) * -.05); let e1 = exp(max(eye.z, -6.0) * -.05); var depth = (.00010 + .00009 * (e0 + e1 + 4.0 * sqrt(e0 * e1)) / 6.0) * len; if (frost() && F.sun <= 0.0) { depth = .00020 * len; } /* falling snow is as thick high up as over the fjord */ if (w > 0.0 && !summer()) { let l = min(len, 900.0); depth += ground_mist(eye + dir * l, dir, l) * (.22 * w * (1.0 - A.s.w)); }
   let far = smoothstep(150.0, 1500.0, len) * (1.0 - fog_day()); let c = max(dot(dir, F.sunDir), 0.0); let c2 = c * c; let c4 = c2 * c2; let c8 = c4 * c4; var f: Fog; f.amount = 1.0 - exp(-depth * F.fog);
   f.sky = mix(mix(vec3f(.60, .65, .70), select(vec3f(.2728, .2376, .2068), vec3f(.27, .35, .44), summer()), w) * (.965 * F.sky), horizon(dir, w), far); f.sun = (sun_tint() * haze() + select(vec3f(.45, .279, .135), vec3f(.30, .275, .22), summer()) * w) * (c8 * c8 * c8 * c2 * 2.6 + c4 * c * .55 + .06) * (1.0 - far); return f;
 }

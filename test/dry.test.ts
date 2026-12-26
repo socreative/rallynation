@@ -1,7 +1,8 @@
 /** The dry road: more grip than on the wet one, no water below the tyres, lists of its own; and every number of the wet road as it was.
  *
- *    node test/dry.test.ts              everything, about 40 s
- *    node test/dry.test.ts flat lists   only these parts: flat people computer lists choice */
+ *    node test/dry.test.ts              everything, about four minutes
+ *    node test/dry.test.ts flat lists   only these parts: flat people computer lists choice
+ *    node test/dry.test.ts computer skye winspit   the longest part, on these roads only */
 // @ts-nocheck – runs in Node, and the project does without the types of Node
 import fs from 'node:fs'; import path from 'node:path';
 import { CARS, CAR_IDS, onDry, ownKey } from '../src/cars.ts';
@@ -51,7 +52,7 @@ if (part('people')) { const S = n => STYLES.find(q => q.name === n); for (const 
   ok(`${sid} ${id}: ${name} arrives`, dry.every(q => q && q.time < 170) && (name !== 'careful' || pen(dry) === 0) && (!['careful', 'good', 'gamepad'].includes(name) || mean(dry) < mean(wet)), `${mean(wet).toFixed(1)} s wet (${pen(wet)} s penalty), ${mean(dry).toFixed(1)} s dry (${pen(dry)} s)`);
 } } }
 
-if (part('computer')) for (const rid of Object.keys(ROADS)) { const R = await road(rid); for (const s of Object.values(STAGES)) if (s.road === rid) for (const id of CAR_IDS) {
+if (part('computer')) for (const rid of Object.keys(ROADS).filter(r => !only.some(q => ROADS[q]) || only.includes(r))) { const R = await road(rid); for (const s of Object.values(STAGES)) if (s.road === rid) for (const id of CAR_IDS) {
   const T = R.on(s), r = [CARS[id], onDry(CARS[id])].map(car => { const g = new Game(T, null, { ...DEFAULT_SETTINGS }, car); g.counts = false; g.demo(); let t = 0, hits = 0; while (g.phase !== 'finish' && t < 200) { g.update(1 / 60); t += 1 / 60; for (const e of g.events) if (e.type === 'hit' && (e.solid !== undefined || e.strength > (R.meta.gravel ? .25 : .08))) hits++; } return { time: g.hud.result?.time ?? 999, hits, pen: g.hud.penalties }; }), gain = 1 - r[1].time / r[0].time;
   ok(`${s.id} ${id}: clean, and quicker in the dry`, !r[1].hits && !r[1].pen && gain > (R.meta.gravel ? .015 : .04) && gain < .1, `${r[0].time.toFixed(2)} s, ${r[1].time.toFixed(2)} s, ${(gain * 100).toFixed(1)} %`);
 } }
@@ -76,6 +77,6 @@ if (part('choice')) {
   // the glass is made wet with the weather that a new game has before its first update
   { const T = await road('trollvei'), of = (look, car = CARS.varg) => { const g = new Game(T, null, { ...DEFAULT_SETTINGS }, car); g.look = look; const now = { ...g.weather }; g.update(1 / 60); return [now, g.weather]; }, [a, a1] = of('dry', onDry(CARS.varg)), [b, b1] = of('storm'), [c, c1] = of('own'); ok('a new game has its weather at once', a.rain === 0 && a.wet === 0 && b.rain > c.rain && c.rain > .1 && [[a, a1], [b, b1], [c, c1]].every(([x, y]) => Math.abs(x.rain - y.rain) < .02 && x.wet === y.wet), [a, b, c].map(w => w.rain.toFixed(2)).join(', ')); }
   // physics and picture always mean the same road
-  for (const r of roads) { const T = await road(r), s = Object.values(STAGES).find(q => q.road === r), t = T.on(s); T.use(); ok(`${r}: only a dry day has a dry picture, and then no rain`, looksOf(r).every(l => [0, .2, .5, .8, 1].every(x => { const w = { sun: 0, rain: 0, fog: 0, sky: 0, sunAzimuth: 0, sunElevation: 0, wet: 1 }; weatherAt(t.course.from + x * (t.course.to - t.course.from), w, r, l); return w.wet === (isDry(l, r) ? 0 : 1) && (!isDry(l, r) || w.rain === 0); }))); }
+  for (const r of roads) { const T = await road(r), s = Object.values(STAGES).find(q => q.road === r), t = T.on(s); T.use(); ok(`${r}: only a dry day has a dry picture, and then no rain`, looksOf(r).every(l => [0, .2, .5, .8, 1].every(x => { const w = { sun: 0, rain: 0, fog: 0, sky: 0, sunAzimuth: 0, sunElevation: 0, wet: 1 }; weatherAt(t.course.from + x * (t.course.to - t.course.from), w, r, l); return w.wet === (isDry(l, r) || ROADS[r].snow ? 0 : 1) && (!isDry(l, r) || w.rain === 0); }))); }
 }
 console.log(bad ? `\n${bad} wrong` : '\nall fine'); process.exit(bad ? 1 : 0);

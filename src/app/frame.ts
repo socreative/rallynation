@@ -82,8 +82,8 @@ export class FrameBuilder {
     const i = this.input, c = g.car, w = g.weather, v = g.view, o = this.over, late = w.sunAzimuth < SECOND_SUN ? 1 : 0, S = SUNS[w.sunElevation > HIGH_SUN ? 2 : late], ce = Math.cos(w.sunElevation);
     i.time = time; i.dt = dt; mat4.copy(i.camera as Mat4, v.matrix); if (this.raise && v.mode === 'bonnet') for (let k = 0; k < 3; k++) (i.camera as Mat4)[12 + k] += v.car[8 + k] * this.raise; lensFor(v.fov, aspect, this.lens); i.tanX = this.lens.tanX; i.tanY = this.lens.tanY;
     i.sun = o.sun ?? w.sun; i.sunDir[0] = Math.sin(w.sunAzimuth) * ce; i.sunDir[1] = Math.cos(w.sunAzimuth) * ce; i.sunDir[2] = Math.sin(w.sunElevation); i.sunColor[0] = S[0]; i.sunColor[1] = S[1]; i.sunColor[2] = S[2]; i.haze = Math.round((HAZE[0] + (HAZE[1] - HAZE[0]) * Math.min(Math.max((c.s / this.length - HAZE_FROM) / (HAZE_TO - HAZE_FROM), 0), 1)) * 100) / 100; i.sky = w.sky; i.fog = o.fog ?? w.fog; i.rain = o.rain ?? w.rain; i.wet = w.wet;
-    // on a dry day the car drives without lights, except through a tunnel; only its brake lamps burn, they follow the state of the car
-    const L = i.lamps!; L.head = L.aux = L.tail = w.wet === 0 && !w.dark ? 0 : 1;
+    // on a dry day the car drives without lights, except through a tunnel or when it snows; only its brake lamps burn, they follow the state of the car
+    const L = i.lamps!; L.head = L.aux = L.tail = w.wet === 0 && !w.dark && !(w.rain > 0) ? 0 : 1;
     // gusts: the plants bend and tremble with the wind, in the still pictures of the film they stand still
     const gust = calm ? 0 : Math.max(.15, .62 + .34 * drift(time * .21, 1) + .22 * drift(time * .67, 2)), turn = calm ? 0 : .35 * drift(time * .13, 3); i.wind[0] = gust * (WIND[0] * Math.cos(turn) - WIND[1] * Math.sin(turn)); i.wind[1] = gust * (WIND[0] * Math.sin(turn) + WIND[1] * Math.cos(turn));
     mat4.copy(i.car, v.car); i.speed = c.speed; i.sd[0] = c.s; i.sd[1] = c.d; i.road = this.plane.update(i.camera, c.s); i.mirror = i.wet !== 0 || this.wet.near(this.plane.at.s, this.plane.at.d, v.mode !== 'cockpit' && v.mode !== 'bonnet' && v.mode !== 'chase');

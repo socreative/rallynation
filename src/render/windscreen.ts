@@ -9,6 +9,7 @@ import { GLASS_WGSL } from '../rain/glass';
 import { carOfPlane, normalOfPlane, planeOfCar } from '../rain/surface';
 import { Rain, type GlassView, type RainInput } from '../rain/rain';
 import { WiperView } from '../rain/wiper_view';
+import { Track } from '../world/track';
 import { HDR, MOVE, depthState } from './layouts';
 import type { FrameInput } from './parts';
 import type { Renderer } from './renderer';
@@ -20,6 +21,8 @@ import code from './wgsl/windscreen.wgsl?raw';
 const list = (v: number[]) => v.map(x => x.toFixed(7)).join(', ');
 /** Stars in the glass at most, pieces of cracks at most. */
 const STARS = 4, PIECES = 12000;
+/** Share of the flakes in the air that end as drops on the glass. */
+const MELT = .22;
 /** Crumbs that the pane leaves on the dashboard and in front of the glass. */
 const CRUMBS = 1080;
 /** Places of the unrolled pane, mm, where it is worked out how far the frame has given way: columns, rows, first one, steps between them. */
@@ -51,7 +54,7 @@ export class Windscreen {
   }
 
   /** New run: the glass is wet as if the car had stood or driven in this rain for a while. */
-  restart(rain: number, speed = 0) { this.rain.reset(); if (rain > .01) this.rain.warm(7, { rain, speed, ax: 0, ay: 0, az: 0 }); }
+  restart(rain: number, speed = 0) { this.rain.reset(); if (Track.last?.meta.snow !== undefined) rain *= MELT; if (rain > .01) this.rain.warm(7, { rain, speed, ax: 0, ay: 0, az: 0 }); }
   /** 0 … 1, see src/rain/wiper.ts: for the sound */
   get wiperPhase() { return this.rain.wiper.phase; }
 
@@ -60,7 +63,7 @@ export class Windscreen {
 
   /** Once per picture, before anything is drawn. Seen from outside the glass is not visible, so its water rests. */
   private update(enc: GPUCommandEncoder, i: FrameInput) {
-    const trial = this.trial > 0 && this.trial-- % 2 === 1; this.bend(i.damage, i.cockpit); this.crack(i.damage, trial); this.burst(i.damage, trial); if (!i.cockpit) return; const s = i.state, q = this.step; q.dt = i.dt; q.rain = i.rain; q.dry = i.wet === 0; q.speed = i.speed; q.ax = s?.ax ?? 0; q.ay = s?.ay ?? 0; q.az = s?.az ?? 0; q.splash = q.splashSide = 0; q.bare = this.out > .2;
+    const trial = this.trial > 0 && this.trial-- % 2 === 1; this.bend(i.damage, i.cockpit); this.crack(i.damage, trial); this.burst(i.damage, trial); if (!i.cockpit) return; const s = i.state, q = this.step; q.dt = i.dt; /* flakes melt on the warm glass, and most of them fly past it */ q.rain = i.rain * (Track.last?.meta.snow === undefined ? 1 : MELT); q.dry = i.wet === 0 && !(q.rain > 0); q.speed = i.speed; q.ax = s?.ax ?? 0; q.ay = s?.ay ?? 0; q.az = s?.az ?? 0; q.splash = q.splashSide = 0; q.bare = this.out > .2;
     for (const e of i.events ?? []) if (e.type === 'splash' && e.strength > q.splash!) { q.splash = e.strength; q.splashSide = e.side; }
     this.rain.update(enc, q, 0, this.stamps);
   }

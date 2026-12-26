@@ -15,7 +15,7 @@ import { CARS, type CarId, type CarSpec } from '../cars';
 import type { Day, Sky } from '../game/day';
 import { isDry, lookText, looksOf } from '../game/stage';
 import { loadBest } from '../game/tape';
-import { metres, placeOf, PLACES, STAGES, stagesIn, type PlaceSpec, type StageId, type StageSpec } from '../stages';
+import { GROUPS, metres, STAGES, type Group, type StageId, type StageSpec } from '../stages';
 import type { HudState, Phase, Settings } from '../types';
 import { isHandheld } from './device';
 import { h } from './dom';
@@ -150,12 +150,12 @@ export class UI {
   }
   /** First the country, then its stages. */
   private placePage(): Page {
-    const all = Object.values(PLACES), list = new List(all.map(q => ({ label: q.name, note: stagesIn(q.id).length + ' stages', run: () => this.open(this.stagePage(q)) }))), about = h('p');
-    list.moved = i => { about.textContent = all[i].about; }; list.index = all.indexOf(placeOf(this.stage)); return this.side('places', h('header', '', h('h1', '', 'Stage'), about), list, () => this.close());
+    const list = new List(GROUPS.map(q => ({ label: q.name, note: q.stages.length + ' stages', run: () => this.open(this.stagePage(q)) }))), about = h('p');
+    list.moved = i => { about.textContent = GROUPS[i].about; }; list.index = GROUPS.findIndex(q => q.stages.includes(this.stage)); return this.side('places', h('header', '', h('h1', '', 'Stage'), about), list, () => this.close());
   }
   /** One line per stage of a country, with its length and the best time in this car. Another one is only marked, it is loaded when somebody starts. */
-  private stagePage(place: PlaceSpec): Page {
-    const all = stagesIn(place.id), best = (c: StageSpec) => { const t = this.test ? null : loadBest(this.car.id, c.id, this.dry)?.time; return t ? clock(t, 2, true) : ''; };
+  private stagePage(place: Group): Page {
+    const all = place.stages, best = (c: StageSpec) => { const t = this.test ? null : loadBest(this.car.id, c.id, this.dry)?.time; return t ? clock(t, 2, true) : ''; };
     const list = new List(all.map(c => ({ label: c.name, note: [c === this.stage ? 'chosen' : best(c), distance(metres(c), this.s.units)].filter(Boolean).join('   '), run: () => { if (c !== this.stage) { this.notice = ''; this.on.stage?.(c.id); } this.close(); this.close(); } })), 640, all.length > 6 ? 62 : 72), about = h('p');
     list.moved = i => { about.textContent = all[i].about; }; list.index = Math.max(0, all.indexOf(this.stage)); return this.side('stages', h('header', '', h('h1', '', place.name), about), list, () => this.close());
   }

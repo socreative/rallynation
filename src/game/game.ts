@@ -64,7 +64,7 @@ export class Game {
   readonly body: Car; readonly driver: Driver; readonly ai: Ai;
   phase: Phase = 'menu';
   private kind: Look = 'own'; /** the day on which the stage is driven; the weather follows at once, because the glass is made wet or dry before the first update */ get look() { return this.kind; } set look(v: Look) { this.kind = v; this.air(); }
-  private air() { weatherAt(this.track.origin(this.car.s), this.weather, this.track.roadId, this.kind); this.weather.wet = this.dry ? 0 : 1; }
+  private air() { weatherAt(this.track.origin(this.car.s), this.weather, this.track.roadId, this.kind); this.weather.wet = this.dry || this.track.meta.snow !== undefined ? 0 : 1; }
   /** the stage of a rally, or null */ private event: RallyRun | null = null;
   /** the computer drives, also during a stage (tests, pictures) */
   auto = false;

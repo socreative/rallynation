@@ -4,7 +4,7 @@
 import fs from 'node:fs'; import path from 'node:path';
 import { parsePack } from '../src/core/pack.ts';
 import { CARS, CAR_IDS } from '../src/cars.ts';
-import { metres, placeOf, PLACES, ROADS, STAGES, stagesIn } from '../src/stages.ts';
+import { GROUPS, metres, placeOf, PLACES, ROADS, STAGES, stagesIn } from '../src/stages.ts';
 import { Game } from '../src/game/game.ts';
 import { checkRun } from '../src/game/check.ts';
 import { fingerprint } from '../src/game/record.ts';
@@ -24,6 +24,7 @@ const O = await loadTrack(), oldEnd = PLANES[2].x, T = await Track.from(await pa
 
 if (only !== 'drive') {
 // ------------------------------------------------------------------ the list
+{ const all = GROUPS.flatMap(q => q.stages); ok('every stage stands on one page of the menu, and never more than eight on one', all.length === Object.keys(STAGES).length && new Set(all).size === all.length && GROUPS.every(q => q.stages.length <= 8), GROUPS.map(q => `${q.name} ${q.stages.length}`).join(', ')); }
 { const all = Object.values(STAGES); ok('every stage has a number, a name and a place of its own', new Set(all.map(q => q.number)).size === all.length && new Set(all.map(q => q.name)).size === all.length && Object.values(PLACES).flatMap(q => stagesIn(q.id)).length === all.length && all.every(q => stagesIn(placeOf(q).id).includes(q)));
   ok('lengths for the menu', metres(STAGES.trollvei) === 1490 && metres(STAGES.quiraing) === 3094 && metres(STAGES.staffin) === 1526 && metres(STAGES.staffinback) === 1526, own.map(q => `${q.name} ${metres(q)}`).join(', ')); ok('the road is as long as the list says', L === ROADS.quiraing.length && T.roadId === 'quiraing' && LENGTH === L);
   ok('times of the table of the world fit', own.every(q => metres(q) >= 1490)); }

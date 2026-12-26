@@ -27,7 +27,7 @@ import type { FrameInput } from './parts';
 import type { Renderer } from './renderer';
 import { SHARED } from './shared';
 
-const DROPS = 65536, PUFFS = 16384, STREAKS = 163840, DROP_LIFE = 1.6, WHERE: GPUTextureFormat = 'rg16float', LOW = 6, PATTERN = 1024, ROWS = 24, RAIN = 9000;
+const DROPS = 65536, PUFFS = 16384, STREAKS = 163840, FLAKES = 15000, DROP_LIFE = 1.6, WHERE: GPUTextureFormat = 'rg16float', LOW = 6, PATTERN = 1024, ROWS = 24, RAIN = 9000;
 
 /** Remembers how many things were born until when, so only the living part of a ring is looked at. */
 class Ring {
@@ -84,7 +84,7 @@ export class Effects {
   /** Before the world is drawn: what is new, where is everything now, the picture of the mist. Nothing of this needs the world, so the graphics card can do it beside other work. */
   private early(enc: GPUCommandEncoder, i: FrameInput) {
     const R = this.R, q = R.gpu.queue, e = this.emit; this.busy = false; for (const t of this.old.splice(0)) t.destroy(); if (!i.state) return; e.room = Math.min(1, (i.lodScale || 1) ** -1.5); e.step(i); this.puffs.life = e.stay; if (e.fresh) { this.drops.clear(); this.puffs.clear(); }
-    const D = this.alive = this.drops.add(e.now, e.drops), P = this.fog = this.puffs.add(e.now, e.puffs), rain = this.rain = this.skip & 4 ? 0 : Math.round(RAIN * e.room * Math.min(1, i.rain * 1.25)), clouds = this.smoke(i); if (!D[2] && !P[2] && !e.stripCount && !rain && !clouds) return; this.busy = true;
+    const D = this.alive = this.drops.add(e.now, e.drops), P = this.fog = this.puffs.add(e.now, e.puffs), rain = this.rain = this.skip & 4 ? 0 : Math.round((Track.last?.meta.snow === undefined ? RAIN : FLAKES) * e.room * Math.min(1, i.rain * 1.25)), clouds = this.smoke(i); if (!D[2] && !P[2] && !e.stripCount && !rain && !clouds) return; this.busy = true;
     if (e.dropJobs) q.writeBuffer(this.jobs, 0, e.f, 0, e.dropJobs * JOB); if (e.puffJobs) q.writeBuffer(this.jobs, DROP_JOBS * JOB * 4, e.f, DROP_JOBS * JOB, e.puffJobs * JOB); q.writeBuffer(this.args, 0, new Uint32Array([4, 0, 0, 0, 4, 0, 0, 0]));
     if (e.stripCount) q.writeBuffer(this.strips, 0, e.strips, 0, e.stripCount); const all = e.fresh1 - e.fresh0 >= MOMENTS || e.fresh; if (all) q.writeBuffer(this.slots, 0, e.slots); else { const a = (e.fresh0 + 1) % MOMENTS, n = e.fresh1 - e.fresh0, n0 = Math.min(n, MOMENTS - a), w = 4 * SLOT; if (n0 > 0) q.writeBuffer(this.slots, a * w * 4, e.slots, a * w, n0 * w); if (n > n0) q.writeBuffer(this.slots, 0, e.slots, 0, (n - n0) * w); q.writeBuffer(this.slots, MOMENTS * w * 4, e.slots, MOMENTS * w, w); }
     const off = [R.main.slot * VIEW_BYTES], T = R.timer, c = enc.beginComputePass({ label: 'fx move', timestampWrites: T.pass('fx move') as GPUComputePassTimestampWrites | undefined }), run = (p: GPUComputePipeline, n: number) => { if (n && !(this.skip & 16)) { c.setPipeline(p); c.dispatchWorkgroups(Math.ceil(n / 64)); } };

@@ -225,7 +225,7 @@ What the code knows about it:
 
 ## The mountain road in winter
 
-`vinterskar` ("winter gap") is `ravneskar` in March: the same line, mountains and tunnel under snow, as a whole and both ways, one kind of day so far. `public/assets/vinterskar`; the four files of the hills are those of `ravneskar`.
+`vinterskar` ("winter gap") is `ravneskar` in March: the same line, mountains and tunnel under snow, as a whole and in the same two halves, Rimvik ("rime bay") and Kvitsvingen ("white bend"). `public/assets/vinterskar`; the four files of the hills are those of `ravneskar`.
 
     FILM_ROAD=<film project> BUILD_DIR=<folder> sh pipeline/norway/all.sh vinterskar
 
@@ -233,7 +233,8 @@ What the code knows about it:
 - **Surface**: `dirt` is how loose the snow lies, `soft` how deep a wheel is in the bank, `patch` = 0 where the rock of the tunnel shows. `meta.snow` in the head of `track.pack` tells the game that it is snow.
 - **Grip**: `snowed()` in `params.ts`, factors of the numbers for gravel. `Car` puts the tyres on by itself on such a road, so nothing else has to know.
 - **Banks**: `bank()` and `DRIFT` in `collide.ts`. They hold what moves into them, push back a little, cost speed (`plough`) and break at `all` newtons across the road. `ICY` in `ai.ts` is the pace of the computer.
-- **Picture**: `A.d.z` = 6, `frost()` in `ambient.wgsl` (`fell()`, `wide_sky()` and `summer()` are true as well); `snow.wgsl` for road and land, `winter_rock()` in `fell.wgsl`, `winter_shade()` and `frozen_fjord()` in `hills.wgsl`, `winter_leaf()` in `scatter_shade.wgsl`. The weather is never wet there, so there is no spray, but white powder.
+- **Picture**: `A.d.z` = 6, `frost()` in `ambient.wgsl` (`fell()`, `wide_sky()` and `summer()` are true as well); `snow.wgsl` for road and land, `winter_rock()` in `fell.wgsl`, `winter_shade()` and `frozen_fjord()` in `hills.wgsl`, `winter_leaf()` in `scatter_shade.wgsl`. The road is never wet there (`weather.wet` = 0 on every kind of day), so there is no spray and no mirror, but white powder.
+- **Weather**: days without sun bring fresh snow (`fresh_snow()` in `snow.wgsl`), `storm` is a snowfall, `fog` white fog, `SNOWING` in `stage.ts` has their thickness. `weather.rain` is how much falls: `flake()` in `src/fx/rain.wgsl` draws flakes in the place of drops, `MELT` in `windscreen.ts` is the share of them that ends as drops on the warm glass, and nobody hears them. The car then has the numbers of the wet road under its winter tyres, 2 to 3 % slower than on hard snow, and drives with its lamps on.
 - **Sound**: `C.snow` in `controls.ts` makes the tyres dull and quiet.
 
-After a change of grip or banks: `node tools/rivals.mjs vinterskar`.
+After a change of grip or banks: `node tools/rivals.mjs vinterskar`, and `node test/summer.test.ts vinterskar people`, which also checks that nobody gains by driving flat out from bank to bank.

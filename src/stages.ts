@@ -8,7 +8,7 @@ import { stretchOf, wayOf } from './world/course.ts';
 
 export type RoadId = 'trollvei' | 'skye' | 'quiraing' | 'kuusijarvi' | 'pitkaharju' | 'worbarrow' | 'hive' | 'winspit' | 'ravneskar' | 'vinterskar';
 export type PlaceId = 'norway' | 'skye' | 'finland' | 'dorset';
-export type StageId = 'trollvei' | 'back' | 'skye' | 'skyeback' | 'quiraing' | 'quiraingback' | 'staffin' | 'staffinback' | 'flodigarry' | 'flodigarryback' | 'kuusijarvi' | 'kuusijarviback' | 'pitkaharju' | 'pitkaharjuback' | 'koivuranta' | 'koivurantaback' | 'karhunmaki' | 'karhunmakiback' | 'worbarrow' | 'worbarrowback' | 'hive' | 'hiveback' | 'winspit' | 'winspitback' | 'ravneskar' | 'ravneskarback' | 'langvik' | 'langvikback' | 'femsvingen' | 'femsvingenback' | 'vinterskar' | 'vinterskarback';
+export type StageId = 'trollvei' | 'back' | 'skye' | 'skyeback' | 'quiraing' | 'quiraingback' | 'staffin' | 'staffinback' | 'flodigarry' | 'flodigarryback' | 'kuusijarvi' | 'kuusijarviback' | 'pitkaharju' | 'pitkaharjuback' | 'koivuranta' | 'koivurantaback' | 'karhunmaki' | 'karhunmakiback' | 'worbarrow' | 'worbarrowback' | 'hive' | 'hiveback' | 'winspit' | 'winspitback' | 'ravneskar' | 'ravneskarback' | 'langvik' | 'langvikback' | 'femsvingen' | 'femsvingenback' | 'vinterskar' | 'vinterskarback' | 'rimvik' | 'rimvikback' | 'kvitsvingen' | 'kvitsvingenback';
 
 /** Where a rally is held. */
 export interface PlaceSpec { id: PlaceId; name: string; /** one line for the menu */ about: string }
@@ -83,12 +83,19 @@ export const STAGES: Record<StageId, StageSpec> = {
   femsvingenback: stage('femsvingenback', 'Femsvingen reversed', 'Off the pass and down, braking all the way', 36, 'ravneskar', true, FAR),
   vinterskar: stage('vinterskar', 'Vinterskar', 'The mountain road in winter: packed snow between high banks', 37, 'vinterskar', false),
   vinterskarback: stage('vinterskarback', 'Vinterskar reversed', 'Down through the snow to the frozen fjord', 38, 'vinterskar', true),
+  rimvik: stage('rimvik', 'Rimvik', 'White trees, the frozen fjord and ice in the tunnel', 39, 'vinterskar', false, NEAR),
+  rimvikback: stage('rimvikback', 'Rimvik reversed', 'Out of the white wood and along the ice', 40, 'vinterskar', true, NEAR),
+  kvitsvingen: stage('kvitsvingen', 'Kvitsvingen', 'Five hairpins between banks as high as the bonnet', 41, 'vinterskar', false, FAR),
+  kvitsvingenback: stage('kvitsvingenback', 'Kvitsvingen reversed', 'Down from the pass, sliding from bank to bank', 42, 'vinterskar', true, FAR),
 };
 
 /** The stage that is the whole road, driven this way. */
 export const stageOf = (road: RoadId, back: boolean): StageId => Object.values(STAGES).find(q => q.road === road && q.back === back && !q.part)!.id;
 export const placeOf = (s: StageSpec): PlaceSpec => PLACES[ROADS[s.road].place];
 export const stagesIn = (place: PlaceId): StageSpec[] => Object.values(STAGES).filter(s => ROADS[s.road].place === place);
+/** The menu's way to the stages: one entry per country, and one of its own for its roads under snow, or the list would not fit on the page. */
+export interface Group { name: string; about: string; stages: StageSpec[] }
+export const GROUPS: readonly Group[] = Object.values(PLACES).flatMap(q => { const all = stagesIn(q.id), snow = all.filter(s => ROADS[s.road].snow); return [{ name: q.name, about: q.about, stages: all.filter(s => !snow.includes(s)) }, ...(snow.length ? [{ name: q.name + ' in winter', about: 'The mountain road under snow, and studs in the tyres', stages: snow }] : [])]; });
 /** Metres between start and finish. */
 export const metres = (s: StageSpec) => wayOf(stretchOf(ROADS[s.road].length, s.back, s.part));
 
