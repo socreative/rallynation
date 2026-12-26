@@ -17,7 +17,7 @@ if (!fs.existsSync(root)) { console.error('no such folder:', root); process.exit
 const nobody = /^(shared|public|default|all users|users?|username|you|me|name|yourname|somebody|runner|root|\.+|~)$/i;
 const inside = ([a, b]) => a === 10 || (a === 172 && b > 15 && b < 32) || (a === 192 && b === 168) || (a === 169 && b === 254) || (a === 100 && b > 63 && b < 128);
 const known = /^[A-Z]:[\\/]+(program(data)?\b|windows\b|users[\\/]+(public|default|user|you|name)\b)/i; // the same on every computer
-const TLD = 'com|org|net|dev|app|info|edu|gov|xyz|(?!cc|cs|fs|gz|hh|js|md|mm|pl|ps|py|rs|sh|so|ts|vs)[a-z]{2}'; // any country, but no endings of source files
+const TLD = 'com|org|net|dev|app|info|edu|gov|xyz|(?!cc|cs|fs|gz|hh|js|md|mm|pl|ps|py|rs|sh|so|ts|vs)(?:a[cdefgilmoqrstuwxz]|b[abdefghijmnorstvwyz]|c[acdfghiklmnoruvwxyz]|d[ejkmoz]|e[cegrstu]|f[ijkmor]|g[abdefghilmnpqrstuwy]|h[kmnrtu]|i[delmnoqrst]|j[emop]|k[eghimnprwyz]|l[abcikrstuvy]|m[acdeghklmnopqrstuvwxyz]|n[acefgilopruz]|o[m]|p[aefghklmnrstwy]|q[a]|r[eosuw]|s[abcdeghijklmnorstuvxyz]|t[cdfghjklmnortvwz]|u[agksyz]|v[aceginu]|w[fs]|y[et]|z[amw])'; // every country that has one (IANA, December 2026: two letters by chance are often none), but no endings of source files
 /** ok(match) = true: harmless. Rules marked with `runs` are safe enough for numbers and compressed data too, `only` = for nothing else.
  *  calm: numbers can look like an address by chance; in binary data the surroundings have to look like a text with at least this share of letters. */
 const RULES = [
