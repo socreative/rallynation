@@ -138,7 +138,7 @@ What the code knows about it:
 - **Exposure.** `frame.ts` goes to a darker look (`BRIGHT`) as the high sun comes out, or the gravel would burn out.
 - After the jumps the belly may touch the gravel. That is heard, but leaves no dent and no wear.
 
-`node test/summer.test.ts [kuusijarvi | pitkaharju | worbarrow | hive | winspit | ravneskar] [road | drive | people]` checks files, ground, light and weather, a drive of every car both ways, and drivers from careful to full throttle.
+`node test/summer.test.ts [kuusijarvi | pitkaharju | worbarrow | hive | winspit | ravneskar | vinterskar] [road | drive | people]` checks files, ground, light and weather, a drive of every car both ways, and drivers from careful to full throttle.
 
 ## The road in Dorset
 
@@ -223,3 +223,17 @@ What the code knows about it:
 - **`fell.wgsl`** is the rock (`gneiss()`, one function of the place in the world for land, hills and built things), white water, and how far up the wood goes (`above_wood()`). The fjord is `fjord()` in `hills.wgsl`.
 - **`tunnel` in `ROADS`**: no rain inside, little fog, lamps on (`Weather.dark`), and the engine echoes (`open`, a curve along the road here).
 
+## The mountain road in winter
+
+`vinterskar` ("winter gap") is `ravneskar` in March: the same line, mountains and tunnel under snow, as a whole and both ways, one kind of day so far. `public/assets/vinterskar`; the four files of the hills are those of `ravneskar`.
+
+    FILM_ROAD=<film project> BUILD_DIR=<folder> sh pipeline/norway/all.sh vinterskar
+
+- **Land**: `roads/vinterskar.py` takes all numbers of `ravneskar.py` and sets `WINTER`, the depth of the snow (`DEEP`), the height of the banks along the road (`BANKS`) and the distance of the snow poles (`POLES`). `over_snow.py` has the road, the banks and the snow behind them, `over_drift.py` takes away the small plants and sinks the trees. A wheel stands lower than what one sees (`sunk()`): the snow gives way.
+- **Surface**: `dirt` is how loose the snow lies, `soft` how deep a wheel is in the bank, `patch` = 0 where the rock of the tunnel shows. `meta.snow` in the head of `track.pack` tells the game that it is snow.
+- **Grip**: `snowed()` in `params.ts`, factors of the numbers for gravel. `Car` puts the tyres on by itself on such a road, so nothing else has to know.
+- **Banks**: `bank()` and `DRIFT` in `collide.ts`. They hold what moves into them, push back a little, cost speed (`plough`) and break at `all` newtons across the road. `ICY` in `ai.ts` is the pace of the computer.
+- **Picture**: `A.d.z` = 6, `frost()` in `ambient.wgsl` (`fell()`, `wide_sky()` and `summer()` are true as well); `snow.wgsl` for road and land, `winter_rock()` in `fell.wgsl`, `winter_shade()` and `frozen_fjord()` in `hills.wgsl`, `winter_leaf()` in `scatter_shade.wgsl`. The weather is never wet there, so there is no spray, but white powder.
+- **Sound**: `C.snow` in `controls.ts` makes the tyres dull and quiet.
+
+After a change of grip or banks: `node tools/rivals.mjs vinterskar`.

@@ -2,7 +2,7 @@
 /** How much light a small cloud sends on in a direction with this cosine to its way, per steradian. */
 fn phase(c: f32, g: f32) -> f32 { let q = 1 + g * g - 2 * g * c; return (1 - g * g) / (12.566371 * q * sqrt(q)); }
 /** Water off the road is not clean: it carries what lay there. coarse = 1: drops and sheets, 0: fine mist. Brown-grey on gravel, grey on tarmac. */
-fn dirty(coarse: f32) -> vec3f { if (quarry()) { return mix(vec3f(.95, .93, .88), vec3f(.84, .815, .75), coarse); } if (strand()) { return mix(vec3f(.92, .85, .72), vec3f(.80, .76, .68), coarse); } if (gravel()) { return mix(vec3f(.74, .68, .60), vec3f(.60, .535, .45), coarse); } return mix(vec3f(.90), vec3f(.74, .735, .72), coarse); }
+fn dirty(coarse: f32) -> vec3f { if (frost()) { return vec3f(.95, .97, .99); } if (quarry()) { return mix(vec3f(.95, .93, .88), vec3f(.84, .815, .75), coarse); } if (strand()) { return mix(vec3f(.92, .85, .72), vec3f(.80, .76, .68), coarse); } if (gravel()) { return mix(vec3f(.74, .68, .60), vec3f(.60, .535, .45), coarse); } return mix(vec3f(.90), vec3f(.74, .735, .72), coarse); }
 /** Leaves colour the light under them, but not water as much as the pictures of the light say. */
 fn plain(c: vec3f) -> vec3f { return mix(c, vec3f(lum(c)), select(.20, .55, summer())); }
 /** Light that water in the air at p sends to the camera, for full coverage: sky and wood through it and from all sides, sun mostly from behind, tail lamps. g = how much it goes straight on. */

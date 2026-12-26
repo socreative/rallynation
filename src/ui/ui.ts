@@ -69,8 +69,10 @@ export class UI {
   private get rally() { return this.on.career?.active ? this.on.career : null; }
   /** A worn car drives with other numbers: its times belong into no list. */
   private get listed() { return !this.rally || this.rally.counts; }
+  /** The weather is drawn at every start; a road that knows only one kind of day has nothing to draw. */
+  private get surprise() { return this.day.sky === 'random' && looksOf(this.stage.road).length > 1; }
   /** The weather as far as anybody can know it: what is drawn at the start is told at the start. */
-  private get foreseen() { return this.day.sky === 'random' ? null : this.day.look; }
+  private get foreseen() { return this.surprise ? null : this.day.look; }
   private get dry() { return isDry(this.day.look, this.stage.road); }
   /** The loading page moves by itself. */
   private tick = () => { this.raf = this.isReady ? 0 : requestAnimationFrame(this.tick); this.load.tick(); };
@@ -143,7 +145,7 @@ export class UI {
       { label: 'Settings', run: () => this.open(this.settingsPage()) }, { label: 'Controls', run: () => this.open(this.plain('controls plate', controlsPage())) }, { label: 'Credits', run: () => this.open(this.plain('credits plate', creditsPage())) }, { label: 'Full screen', run: () => this.on.fullscreen() }], 480, 56);
     if (this.season && !this.on.career!.season) list.index = 1; const line = h('p'), warn = h('p', 'warn'), page = this.side('menu', h('header', '', h('h1', '', GAME), line, warn, h('p', 'touch', 'Driving needs a keyboard or a gamepad.')), list, () => {}, [this.gpu ? slowGpuNote(this.gpu) : null], this.made ?? undefined), open = page.open;
     const note = (label: string, text: string) => { const i = list.items.findIndex(q => q.label === label); if (i >= 0) list.note(i, text); };
-    this.refresh = () => { const best = this.best === undefined ? s.best : this.best; line.textContent = stageLine(this.stage, this.foreseen); warn.textContent = this.notice; note('Career', careerNote(this.on.career?.season ?? null)); note('Start stage', this.way); note('Stage', this.stage.name); note('Weather', this.day.sky === 'random' ? 'Random' : lookText(this.stage.road, this.day.look).name); note('Car', this.car.name + (this.work && ', ' + this.work)); note('Best times', best ? clock(best, 2, true) : ''); note('Driver', this.driver.entered ? this.driver.name : ''); };
+    this.refresh = () => { const best = this.best === undefined ? s.best : this.best; line.textContent = stageLine(this.stage, this.foreseen); warn.textContent = this.notice; note('Career', careerNote(this.on.career?.season ?? null)); note('Start stage', this.way); note('Stage', this.stage.name); note('Weather', this.surprise ? 'Random' : lookText(this.stage.road, this.day.look).name); note('Car', this.car.name + (this.work && ', ' + this.work)); note('Best times', best ? clock(best, 2, true) : ''); note('Driver', this.driver.entered ? this.driver.name : ''); };
     const fresh = this.refresh; page.open = () => { fresh(); open(); }; return page;
   }
   /** First the country, then its stages. */
@@ -159,7 +161,7 @@ export class UI {
   }
   /** One line per kind of day that the road of the stage knows, and one for a surprise. */
   private skyPage(): Page {
-    const all: { sky: Sky; name: string; about: string }[] = [...looksOf(this.stage.road).map(q => ({ sky: q, ...lookText(this.stage.road, q) })), { sky: 'random', name: 'Random', about: 'Another weather at every start from the menu' }], now = this.day.sky === 'random' ? 'random' : this.day.look, about = h('p');
+    const all: { sky: Sky; name: string; about: string }[] = [...looksOf(this.stage.road).map(q => ({ sky: q, ...lookText(this.stage.road, q) })), ...(looksOf(this.stage.road).length > 1 ? [{ sky: 'random' as Sky, name: 'Random', about: 'Another weather at every start from the menu' }] : [])], now = this.surprise ? 'random' : this.day.look, about = h('p');
     const list = new List(all.map(q => ({ label: q.name, note: q.sky === now ? 'chosen' : '', run: () => { if (q.sky !== now) { this.notice = ''; this.on.sky?.(q.sky); } this.close(); } })));
     list.moved = i => { about.textContent = all[i].about; }; list.index = Math.max(0, all.findIndex(q => q.sky === now)); return this.side('sky', h('header', '', h('h1', '', 'Weather'), about), list, () => this.close());
   }

@@ -56,7 +56,7 @@ export class Crash {
     const N = this.now, roof = type === EV.crunch && what >= ROOF; if (roof) what -= ROOF; if (type === EV.crunch || (type === EV.hit && what !== MADE.thin && what !== MADE.metal && what !== MADE.soft)) {
       // one picture may tell of several places that give way, and the same blow again as `hit` (strength 1 = 9 m/s): all of it is one blow
       if (type === EV.crunch) N.lost += s; else N.least = Math.max(N.least, s * 9 / 16); if (s > N.top || type === EV.crunch && !N.lost) { N.top = Math.max(s, N.top); N.side = side; N.what = what; } if (type === EV.crunch) N.roof = roof;
-    } else if ((type === EV.hit || type === EV.scrape) && what === MADE.soft) { if (this.brush <= 0) { this.at('hit_bush', .35 + .5 * s, 0, side); this.brush = this.r.range(.14, .3); } }
+    } else if ((type === EV.hit || type === EV.scrape) && (what === MADE.soft || what === MADE.snow)) { if (this.brush <= 0) { this.at('hit_bush', .35 + .5 * s, 0, side); this.brush = this.r.range(.14, .3); } }
     else if (type === EV.hit) { this.side = side; this.at(HIT[what][0], .45 + .75 * Math.min(s, 1), 0, side); } else if (type === EV.scrape) { this.rub = Math.max(this.rub, s); this.rubSide = side; this.rubOn = what; } else if (type === EV.shatter) this.shatter(what, s, side); else if (type === EV.torn) this.torn(what, s, side);
   }
   /** One sound on the body, more on the side where it happened. */

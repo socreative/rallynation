@@ -17,14 +17,14 @@ const UNDER = .25;
 export class Sound {
   private audio: GameAudio | null = null; private started = false; private ears = new Ears(); private stopped = false; private hidden = false; private count = 0; private splits = 0; private phase: Phase | '' = ''; private volumes = [.8, 1, 1]; private music = new Music();
 
-  private beat: EngineBeat | undefined; private back = 0; private land: Openness = null;
+  private beat: EngineBeat | undefined; private back = 0; private land: Openness = null; private snow = false;
 
   /** The engine of the car. Before load(), or when the player takes another car. */
   engine(beat: EngineBeat) { if (beat === this.beat) return; this.beat = beat; this.audio?.engine(beat); }
   /** The road. back = its length when it is driven from its end, else 0; open = how open the land beside it is, 1 = no wood at all; null = Trollvei, of which the sound knows every metre. Before load(), or when the player takes another stage. */
-  road(back: number, open: Openness) { this.back = back; this.land = open; this.audio?.road(back, open); }
+  road(back: number, open: Openness, snow = false) { this.back = back; this.land = open; this.snow = snow; this.audio?.road(back, open, snow); }
 
-  async load(loader: Loader) { const a = new GameAudio(); const crash = loader.bytes('audio/crash.pack'); crash.catch(() => { }); await a.load(loader.base, undefined, await loader.bytes('audio/audio.pack'), crash, this.beat, this.back, this.land); this.audio = a; this.volume(); }
+  async load(loader: Loader) { const a = new GameAudio(); const crash = loader.bytes('audio/crash.pack'); crash.catch(() => { }); await a.load(loader.base, undefined, await loader.bytes('audio/audio.pack'), crash, this.beat, this.back, this.land, this.snow); this.audio = a; this.volume(); }
   /** Music from now on, long before the rest is there. silent = it waits for a key or a click. */
   async open(loader: Loader, silent: (on: boolean) => void) { this.music.want(true); this.music.open(on => { silent(on); this.volume(); }); try { this.music.give(await loader.bytes('music/menu.ogg')); } catch (e) { silent(false); console.warn('no music:', String(e)); } }
   /** Browsers allow sound only after a key or a click. */

@@ -20,8 +20,19 @@ fn gneiss_at(p: vec3f, n: vec3f, px: f32) -> Coast {
   let steep = 1 - n.z; var o: Coast; o.wet = 0; o.color = vec3f(0); o.normal = n; o.rock = 0; if (steep < .06) { return o; } let mid = lump(p * vec3f(.21, .21, .29)); let fine = mix(.5, lump(p * vec3f(1.3, 1.3, 1.9) + 11), 1 - smoothstep(.35, 1.4, px));
   let rock = smoothstep(.17, .31, steep + .20 * (mid - .5) + .10 * (fine - .5)); if (rock <= 0) { return o; } o = gneiss(p, n, px, mid, fine); o.rock = rock; return o;
 }
+/** Bare rock in winter: snow lies on all that is not steep, in thin broken lines on the ledges of a wall, and as a dusting on slabs that lean back. */
+fn winter_rock(p: vec3f, n: vec3f, px: f32) -> Coast {
+  let steep = 1 - n.z; var o: Coast; o.wet = 0; o.color = vec3f(0); o.normal = n; o.rock = 0; if (steep < .20) { return o; } let mid = lump(p * vec3f(.21, .21, .29)); let fine = mix(.5, lump(p * vec3f(1.3, 1.3, 1.9) + 11), 1 - smoothstep(.35, 1.4, px)); let rock = smoothstep(.29, .43, steep + .22 * (mid - .5) + .16 * (fine - .5)); if (rock <= 0) { return o; }
+  o = gneiss(p, n, px, mid, fine); let flat = smoothstep(.66, .80, .5 * (o.normal.z + n.z) + .30 * (fine - .5) + .16 * (mid - .5));
+  let lie = (p.z + .13 * p.x + .07 * p.y) / 1.7 + 2.3 * mid + .34 * fine; let w = clamp(px * .4, .012, .30); let part = lump(vec3f(p.xy * .75, floor(lie) * 7.3)); let thick = .055 * smoothstep(.54, .80, part + .3 * (fine - .5)); let line = smoothstep(thick + w, thick * .4, abs(fract(lie) - .5)) * step(.001, thick) * min(.05 / w, 1.0) * smoothstep(.05, .25, n.z + .12);
+  let grain = select(.5, lump(p * 9.0), px < .06); let dust = .42 * smoothstep(.30, .62, o.normal.z + .25 * (fine - .5)) * smoothstep(.30, .70, .5 * grain + .5 * fine); o.color = mix(o.color, SNOW, dust); o.rock = rock * (1 - .95 * max(flat, line)); o.color *= mix(vec3f(1), vec3f(.92, .98, 1.08), .5); return o;
+}
 /** Water that falls over rock, seen from outside: white strands that slide down, dark wet stone between them and at both sides. u = metres across, from .5 on, v = metres along, t = seconds, much = 1 waterfall, 0 stream */
 fn white_water(u: f32, v: f32, wide: f32, t: f32, much: f32) -> vec3f {
+  if (frost()) {                                                             // frozen: icicles side by side, blue where the ice is thick, snow on its steps
+    let x = u - .5; let a = lump(vec3f(x * 2.1, v * .10, 3)); let b = lump(vec3f(x * 6.3, v * .23, 11)); let c = lump(vec3f(x * .8, v * .33, 23)); let side = smoothstep(.0, .2, x / wide + .2 * (a - .5)) * smoothstep(1.0, .8, x / wide + .2 * (a - .5));
+    return mix(vec3f(.115, .118, .124), mix(mix(vec3f(.210, .350, .430), vec3f(.560, .660, .720), smoothstep(.30, .70, .6 * a + .4 * b)), SNOW, smoothstep(.55, .72, c)), side);
+  }
   let speed = mix(2.6, 8.5, much); let x = u - .5; let a = lump(vec3f(x * 1.5, (v - t * speed) * .11, 3)); let b = lump(vec3f(x * 4.6, (v - t * speed * 1.25) * .30, 11)); let c = lump(vec3f(x * .75, (v - t * speed * .5) * .045, 23)); let torn = x / wide + .22 * (lump(vec3f(v * .16, x * .3, 37)) - .5) + .10 * (b - .5); let side = smoothstep(.02, .26, torn) * smoothstep(.98, .74, torn);
   let foam = sat((.50 * a + .34 * b + .46 * c - .65) * mix(2.6, 2.9, much) + mix(.12, .60, much)) * side; return mix(mix(vec3f(.050, .052, .054), vec3f(.075, .098, .096), side), vec3f(.60, .65, .68), foam);
 }

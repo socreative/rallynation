@@ -62,6 +62,26 @@ fn fjord(rel: vec3f, dist: f32) -> vec3f {
   if (F.sun > 0) { let q = normalize(F.sunDir - v); let a = q.xy / max(q.z, .02) - m * .5; let s2 = .016; c += F.sunColor * F.sun * f * exp(-dot(a, a) / s2) / (4 * PI * s2 * max(-v.z, .04) * sq(sq(q.z))) * .35; }
   return c;
 }
+/** The fjord in March: snow on the ice, swept away by the wind here and there down to the dark ice, cracks where the tide lifts it, and open water far out. light.x = sun */
+fn frozen_fjord(rel: vec3f, dist: f32, light: vec3f) -> vec3f {
+  let v = rel / dist; let p = rel.xy + V.cam.xy; let up = (A.up.rgb * (closed_gain() * (1 - evening())) + A.lateUp.rgb * evening()) * F.sky; let sun = F.sunColor * (F.sun * light.x / PI); let q = mat2x2f(.8, .6, -.6, .8) * p; let e = max(1.0, dist * .006);
+  let big = hill_noise(p / vec2f(210, 130)); let mid = hill_noise(q / vec2f(47, 19)); let small = mix(.5, hill_noise(q / vec2f(9, 3.4)), 1 - smoothstep(150.0, 700.0, dist)); let swept = smoothstep(.56, .66, .55 * big + .33 * mid + .12 * small);
+  let a = hill_noise(p / 96.0 + 9) + .16 * hill_noise(q / 14.0); let w = .0035 * e; let crack = smoothstep(.010 + w, .003, abs(a - .56)) * min(1.0, 2.4 / e); let ridge = smoothstep(.030 + w, .008, abs(a - .56)) * (1 - crack);
+  let n = normalize(vec3f((small - .5) * .16 + (mid - .5) * .05, (hill_noise(q / vec2f(5, 7) + 31) - .5) * .12, 1)); let lit = up + sun * max(dot(n, F.sunDir), 0); var c = SNOW * .97 * (1 + .10 * (mid - .5) + .08 * (small - .5) + .05 * ridge) * lit;
+  let r = normalize(vec3f(v.xy, abs(v.z) + .05)); let f = .03 + .97 * pow(1 - sat(-v.z + .06), 5.0); let mirror = mix(vec3f(.30, .32, .35) * up, sky_color(r), smoothstep(.12, .40, r.z)); let ice = mix(vec3f(.060, .105, .125) * lit * (1 + .8 * (small - .5)), mirror, f * .75); c = mix(c, ice, swept * .86); c = mix(c, vec3f(.045, .075, .090) * lit, crack * .8);
+  let open = smoothstep(.60, .635, .72 * hill_noise(p / vec2f(520, 900) + 5) + .28 * hill_noise(p / 120.0)) * smoothstep(260.0, 520.0, dist); return mix(c, mix(vec3f(.010, .024, .026) * lit, mirror, f), open);
+}
+/** The mountains in March: snow, grey walls that are too steep for it, woods of dark spruce and frosted birch. */
+fn winter_shade(rel: vec3f) -> vec3f {
+  let p = rel + V.cam; let uv = (p.xy - G.lo) / G.size; let dist = length(rel); let a = dpdx(rel); let b = dpdy(rel); let px = max(length(a), length(b)); var g = normalize(cross(a, b)); if (dot(g, rel) > 0) { g = -g; }
+  let shape = textureSample(hillShape, hillSampler, uv).rgb; let light = textureSample(hillLight, hillSampler, uv).rgb; if (p.z < G.sea + .12) { return frozen_fjord(rel, dist, light); }
+  var n = vec3f(shape.xy * 2 - 1, 0); n.z = sqrt(max(1 - dot(n.xy, n.xy), .02)); let far = smoothstep(260.0, 1300.0, dist); let tree = light.y; let q = mat2x2f(.8, .6, -.6, .8) * p.xy; let x = hill_noise(q / 9.0) - .5; let y = hill_noise(p.xy / 3.1 + 17) - .5; let wide = hill_noise(q / 61.0 + 3) - .5;
+  var c = SNOW * (1 + .10 * wide + (1 - far) * .08 * x); var see = 1 - smoothstep(1500.0, 3200.0, dist); let steep = 1 - n.z; var rock = smoothstep(.27, .42, steep + .26 * wide * .8 + .16 * x) * .85; var wall = vec3f(.140, .142, .150) * (1 + .5 * x);
+  if (see > 0) { let r = winter_rock(p, normalize(mix(g, n, .45)), min(px, dist * .004)); if (r.rock > 0) { wall = mix(wall, r.color, see); n = normalize(mix(n, r.normal, r.rock * .7 * see)); } rock = mix(rock, r.rock, see); } rock *= 1 - tree; c = mix(c, wall, rock);
+  let kind = smoothstep(.44, .58, hill_noise(q / 5.3 + 40)); let k = (hill_noise(q / .9 + 5) - .5) * (1 - smoothstep(120.0, 420.0, dist)); let crown = mix(mix(vec3f(.050, .066, .054), vec3f(.400, .425, .455), .34 + .5 * (y + .5) * (1 - far)), vec3f(.300, .308, .325), .55 * kind) * (1 + (1 - far) * (.8 * y + .5 * k)); c = mix(c, crown, tree * .92); n = normalize(n + vec3f(y, x, 0) * ((1 - far) * .6 * tree));
+  let w = evening(); let up = (A.up.rgb * (closed_gain() * (1 - w)) + A.lateUp.rgb * w) * F.sky; let sun = F.sunColor * (F.sun * light.x / PI); var l = up * ((.5 + .5 * n.z) * light.z) + (up * .6 + sun * max(F.sunDir.z, 0)) * SNOW * (.5 - .5 * n.z); if (F.sun > w) { l += sun_tint() * (haze() * .174 * max(dot(n, F.sunDir), 0)); }
+  return c * (l + sun * max(dot(n, F.sunDir), 0) * (1 - .25 * tree));
+}
 /** Mountains around the fjord: golden wood, fell in rust and straw, gneiss, snow. The light map has the sun, the wood, the open sky. */
 fn fell_shade(rel: vec3f) -> vec3f {
   let p = rel + V.cam; let uv = (p.xy - G.lo) / G.size; let dist = length(rel); let a = dpdx(rel); let b = dpdy(rel); let px = max(length(a), length(b)); var g = normalize(cross(a, b)); if (dot(g, rel) > 0) { g = -g; }
@@ -78,7 +98,7 @@ fn fell_shade(rel: vec3f) -> vec3f {
 }
 
 fn hill_shade(rel: vec3f) -> vec3f {
-  if (downs()) { return downs_shade(rel); } if (fell()) { return fell_shade(rel); }
+  if (downs()) { return downs_shade(rel); } if (frost()) { return winter_shade(rel); } if (fell()) { return fell_shade(rel); }
   let p = rel.xy + V.cam.xy; let uv = (p - G.lo) / G.size; let dist = length(rel); let far = smoothstep(260.0, 1300.0, dist);
   let col = textureSample(hillColor, hillSampler, uv).rgb; let shape = textureSample(hillShape, hillSampler, uv).rgb; let light = textureSample(hillLight, hillSampler, uv).rgb;
   if (rel.z + V.cam.z < G.sea + .12) { return hill_water(rel, dist); }

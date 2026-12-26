@@ -13,5 +13,5 @@ python3 pipeline/skye/move.py furniture; say furniture
 ( python3 pipeline/stage/make_scatter.py && STAGE_FURNITURE="$B/stage/furniture.npy" python3 pipeline/stage/make_track.py && python3 pipeline/skye/move.py props; say track ) & two=$!
 wait $one; wait $two
 ( python3 pipeline/road/mesh.py && node pipeline/lib/squeeze.mjs "$B/road/road_raw.pack" "$STAGE_OUT/road.pack"; say road.pack ) & one=$!
-( python3 pipeline/norway/hills.py; say hills ) & two=$!
+( if python3 -c 'import os,runpy,sys; sys.exit(not runpy.run_path(os.environ["SKYE_ROAD"]).get("WINTER"))'; then say 'hills: those of the road without snow'; else python3 pipeline/norway/hills.py; say hills; fi ) & two=$!
 python3 pipeline/norway/light.py; wait $one; wait $two; say done; ls -la "$STAGE_OUT"

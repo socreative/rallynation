@@ -9,7 +9,7 @@ import env_build as E
 from things import Shape, T
 from yard import axes, block, lay, outward, rock, round_
 CUT, DRY, ROCK, WATER = (k << 12 for k in (1, 2, 3, 5)); N, RE = R._N, E.RELIEF
-level = lambda s: np.interp(s, R.S, R.Z)
+level = lambda s: np.interp(s, R.S, R.Z); DEEP = getattr(R, "DEEP", 0.0)                                           # metres of snow, 0 = none: what stands on the ground stands so deep in it
 
 
 def tunnel():
@@ -25,15 +25,26 @@ def guards(r):
     out, solid = [], []
     for a, b, side, _ in N.DROPS:
         for s in np.arange(a + 1, b, 2.7):
-            s = s + r.normal(0, .15); d = side * (5.05 + r.normal(0, .06)); p, right, ahead, h = axes(s, d); l, w, c = r.uniform(.50, .74), r.uniform(.32, .44), r.uniform(.62, .84); z = float(E.height(p[None])[0]) - .22; t = h + r.normal(0, .10); out.append(lay(block(l * .9, w, c + .2, int((0xAA9, 0x999, 0xBBA, 0xAA9)[int(r.integers(4))]) | CUT, r), p, z, t + np.pi / 2)); solid.append((*p, .34, z + c + .2, T["boulder"]))
+            s = s + r.normal(0, .15); d = side * (5.05 + r.normal(0, .06)); p, right, ahead, h = axes(s, d); l, w, c = r.uniform(.50, .74), r.uniform(.32, .44), r.uniform(.62, .84); z = float(E.height(p[None])[0]) - .22 - .6 * DEEP; t = h + r.normal(0, .10); out.append(lay(block(l * .9, w, c + .2, int((0xAA9, 0x999, 0xBBA, 0xAA9)[int(r.integers(4))]) | CUT, r), p, z, t + np.pi / 2)); solid.append((*p, .34, z + c + .2, T["boulder"]))
     return out, solid
+
+
+def poles(r):
+    """Tall orange sticks along the crest of both snowbanks: they tell the driver of the plough, and everybody else, where the road is."""
+    out = []; step = getattr(N, "POLES", 0)
+    if not step: return out
+    for side in (-1, 1):
+        for s in np.arange(9 if side > 0 else 9 + step / 2, R.L, step):
+            if N.TUNNEL[0] - 4 < s < N.TUNNEL[1] + 4: continue
+            s = s + r.normal(0, .5); d = side * (float(R.foot(s, side)) + .55 + .55 * float(R.bank_height(s, side)) + r.normal(0, .06)); p, right, ahead, h = axes(s, d); z = float(E.height(p[None])[0]); P, n, *q = block(.036, .036, 2.35, 0xD61, r); lean = r.normal(0, .035, 2); P = P.copy(); P[:, :2] *= .5; P[:, :2] += P[:, 2:] * lean; out.append(lay((P, n, *q), p, z - .55, h))
+    return out
 
 
 def holding():
     """Below the edge the road stands on a wall laid without mortar, as high as the ground falls away there."""
     out = []
     for a, b, side, deep in N.DROPS:
-        s = np.arange(a, b + .1, 2.5); d = np.arange(5.2, 10.5, .1); G = np.stack([E.height(R.xy(np.full(len(d), k), side * d)) for k in s]); top = G[:, :3].max(1); low = np.minimum(G.min(1) + .0, top - .3); t = Shape(); hit = (G < (top - .80 * (top - G[:, d < 8.5].min(1)))[:, None]).argmax(1); foot = np.clip(d[hit] + .30, 5.9, 8.6); head = 5.52; tall = np.array([top[i] - G[i, min(hit[i] + 4, len(d) - 1)] for i in range(len(s))]); H = R.heading(s)
+        s = np.arange(a, b + .1, 2.5); d = np.arange(5.2, 10.5, .1); G = np.stack([E.height(R.xy(np.full(len(d), k), side * d)) for k in s]); top = G[:, :3].max(1) - DEEP; low = np.minimum(G.min(1) + .0, top - .3); t = Shape(); hit = (G < (top - .80 * (top - G[:, d < 8.5].min(1)))[:, None]).argmax(1); foot = np.clip(d[hit] + .30, 5.9, 8.6); head = 5.52; tall = np.array([top[i] - G[i, min(hit[i] + 4, len(d) - 1)] for i in range(len(s))]); H = R.heading(s)
         P0, P1 = R.xy(s, np.full(len(s), side * head)), R.xy(s, side * foot)
         for i in range(len(s) - 1):
             if min(tall[i], tall[i + 1]) < .7: continue
@@ -53,7 +64,7 @@ def run(points, wide, lift, seed, step=1.6, steep=False):
 
 
 def places():
-    r = np.random.default_rng(61); g, solid = guards(r); q = [(tunnel(), None, (0, 0, 0), "tunnel")] + [(k, None, (0, 0, 0), "guard stones") for k in g] + [(k, None, (0, 0, 0), "holding wall") for k in holding()]
+    r = np.random.default_rng(61); g, solid = guards(r); q = [(tunnel(), None, (0, 0, 0), "tunnel")] + [(k, None, (0, 0, 0), "guard stones") for k in g] + [(k, None, (0, 0, 0), "holding wall") for k in holding()] + [(k, None, (0, 0, 0), "snow pole") for k in poles(r)]
     q += [(run(N.FALL, lambda t: 2.3 + 2.6 * t, 1.1, 71, steep=True), None, (0, 0, 0), "waterfall"), *((run(l, lambda t: 2.1 + 0 * t, .10, 72 + i), None, (0, 0, 0), "stream") for i, l in enumerate(N.STREAM))]; return q, solid
 
 

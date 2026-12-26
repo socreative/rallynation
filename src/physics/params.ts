@@ -161,6 +161,16 @@ export function dried(p: CarParams): CarParams {
   q = { ...p, dry: 1, tarmac: set(p.tarmac, DRY.tarmac), dirt: set(p.dirt, DRY.dirt), soft: set(p.soft, DRY.soft) }; other.set(p, q); return q;
 }
 
+/** Winter tyres with studs on snow, as factors of the numbers for loose stones (packed, loose) and for soft ground (deep): the two tracks that the studs have polished, what lies between them, the bank. Less grip than gravel, and it is found at a wide angle: long slides that can be held.
+ *  bare = how much more there is on the rock in a tunnel. */
+export const SNOW = { packed: { mu: .82, peakX: .85, peakY: .85, shape: 1.03, roll: .5 }, loose: { mu: .75, peakX: 1.25, peakY: 1.2, shape: .97, roll: 1.2 }, deep: { mu: .84, peakX: 1.05, peakY: 1.05, shape: 1, roll: 1.3 }, bare: .18 };
+const winter = new WeakMap<CarParams, CarParams>();
+/** The same car on its winter tyres; Car puts them on by itself where the road is snow. "tarmac" is then the packed snow. */
+export function snowed(p: CarParams): CarParams {
+  let q = winter.get(p); if (q) return q; const set = (g: GripSet, k: GripSet): GripSet => ({ mu: g.mu * k.mu, peakX: g.peakX * k.peakX, peakY: g.peakY * k.peakY, shape: g.shape * k.shape, roll: g.roll * k.roll });
+  q = { ...p, tarmac: set(p.dirt, SNOW.packed), dirt: set(p.dirt, SNOW.loose), soft: set(p.soft, SNOW.deep) }; winter.set(p, q); return q;
+}
+
 /** Hands and feet of the driver, see driver.ts. "help" below is the steering help of the settings, 0 … 1. */
 export const HANDS = {
   // ---- a key becomes a turn of the hands: seconds from nothing to full (slow and fast car), back to nothing, from one side to the other (per half)

@@ -39,6 +39,8 @@ const LOW_SUN: Readonly<FilmLook> = { ...FINAL, ev: OUTSIDE.ev, key: OUTSIDE.key
 const INSIDE = { ...HERO, exposureRange: RANGE };
 /** A summer day is exposed for the sun on road and grass, not for the shade of the wood. */
 const BRIGHT = { ...OUTSIDE, ev: OUTSIDE.ev - .55, exposureRange: RANGE }, BRIGHT_INSIDE = { ...INSIDE, ev: INSIDE.ev - .40 };
+/** Snow in the sun must keep its tracks and grains. */
+const WHITE = { ...BRIGHT, ev: BRIGHT.ev - .12 }, WHITE_INSIDE = { ...BRIGHT_INSIDE, ev: BRIGHT_INSIDE.ev - .32 };
 
 /** Smooth noise over the time, −1 … 1. */
 function drift(t: number, seed: number) { const i = Math.floor(t), f = t - i, u = f * f * f * (f * (f * 6 - 15) + 10), h = (k: number) => { let x = Math.imul(k ^ Math.imul(seed, 0x9E3779B1), 0x85EBCA6B); x = Math.imul(x ^ (x >>> 13), 0xC2B2AE35); return ((x ^ (x >>> 16)) >>> 0) / 2147483647.5 - 1; }; return h(i) * (1 - u) + h(i + 1) * u; }
@@ -72,8 +74,8 @@ export class FrameBuilder {
   readonly input: FrameInput = {
     time: 0, dt: 0, camera: mat4.create(), tanX: 1, tanY: 1, sun: 0, sunDir: [0, 1, 0], sunColor: [3.4, 2.4, 1.5], sky: 1, fog: 1, rain: 0, wet: 1, haze: .8, wind: [0, 0, 0], car: mat4.create(), speed: 0, sd: [0, 0], road: [0, 0, 1, 0], cockpit: true, shutter: SHUTTER.inside, lodScale: 1, state: null, events: [], cut: true, look: HERO, grain: 1, autoExposure: 1, lamps: { head: 1, aux: 1, tail: 1 },
   };
-  private length: number;
-  constructor(track: Track, private over: Overrides = {}) { this.plane = new RoadPlane(track); this.wet = new WetPlaces(track); this.length = track.length; }
+  private length: number; private snow: boolean;
+  constructor(track: Track, private over: Overrides = {}) { this.plane = new RoadPlane(track); this.wet = new WetPlaces(track); this.length = track.length; this.snow = track.meta.snow !== undefined; }
 
   /** time = seconds of the picture (wind, water, grain), dt = since the last one, aspect = width / height, lod = coarseness of the plants. */
   build(g: Moment, st: Settings, time: number, dt: number, aspect: number, lod: number, calm = false): FrameInput {
@@ -88,6 +90,6 @@ export class FrameBuilder {
     // the cameras on the bonnet and at the wheel are fixed to the body too, but they see the car from outside
     const inside = i.cockpit = v.mode === 'cockpit' || (v.mode === 'trackside' && v.shot === 'cabin'); i.shutter = (inside || v.mode === 'bonnet' ? SHUTTER.inside : SHUTTER.outside) * (o.mb ?? st.motionBlur) * this.flow; i.lodScale = o.lod ?? lod * Math.min(1, Math.tan(v.fov * Math.PI / 360) / .649);     // a long lens brings far plants near: finer levels for them
     i.near = v.mode === 'chase' ? .9 : undefined;     // twigs that brush the lens are cut away; car and ground are never that near
-    i.state = c; i.events = g.events; i.damage = g.damage ?? null; i.cut = v.cut || inside !== this.inside; this.inside = inside; i.grain = o.grain ?? st.grain; i.look = w.sunElevation > HIGH_SUN && i.sun > 0 ? mixLooks(inside ? INSIDE : OUTSIDE, inside ? BRIGHT_INSIDE : BRIGHT, i.sun, this.look) : inside ? INSIDE : late && i.sun > 0 ? mixLooks(OUTSIDE, LOW_SUN, i.sun, this.look) : OUTSIDE; return i;
+    i.state = c; i.events = g.events; i.damage = g.damage ?? null; i.cut = v.cut || inside !== this.inside; this.inside = inside; i.grain = o.grain ?? st.grain; i.look = w.sunElevation > HIGH_SUN && i.sun > 0 ? mixLooks(inside ? INSIDE : OUTSIDE, inside ? this.snow ? WHITE_INSIDE : BRIGHT_INSIDE : this.snow ? WHITE : BRIGHT, i.sun, this.look) : inside ? INSIDE : late && i.sun > 0 ? mixLooks(OUTSIDE, LOW_SUN, i.sun, this.look) : OUTSIDE; return i;
   }
 }

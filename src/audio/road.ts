@@ -63,7 +63,7 @@ export class Road {
     else if (type === EV.knock || type === EV.bang) { const e = Math.pow(type === EV.bang ? .3 + 2.7 * s : s, 1.15); this.play('knock', BUS.floor, e * G.knock, BUS.body, e * G.oKnock); }
     else if (type === EV.rattle) this.rattle(s);
     else if (type === EV.land) { const e = Math.min(.35 + .9 * s, 1.3); this.play('land', BUS.floor, e * G.land, BUS.body, e * G.oLand); this.rattle(.6 + s, .03); }
-    else if (type === EV.scrape) { this.rasp = Math.max(this.rasp, (.25 + s) * (wheel === MADE.stone || wheel === MADE.road || wheel === MADE.metal ? 1.2 : wheel === MADE.earth || wheel === MADE.soft ? .4 : .5)); this.raspSide = side; }
+    else if (type === EV.scrape) { this.rasp = Math.max(this.rasp, (.25 + s) * (wheel === MADE.stone || wheel === MADE.road || wheel === MADE.metal ? 1.2 : wheel === MADE.snow ? .04 : wheel === MADE.earth || wheel === MADE.soft ? .4 : .5)); this.raspSide = side; }
     else if (type === EV.shiftUp || type === EV.shiftDown) this.play('shift', BUS.box, OWN.shift * r.range(.85, 1.15), BUS.body, OWN.shift * .15, (type === EV.shiftUp ? .022 : .070) * SR);
     else if (type === EV.lever) this.play('lever', BUS.box, OWN.lever * s, BUS.body, 0);
     else if (type === EV.flip) this.play('flip', BUS.glass, s * r.range(.85, 1.1) * G.tick, BUS.body, 0);
@@ -71,31 +71,32 @@ export class Road {
 
   /** One block, `at` samples into the frame. x = the row of controls at the end of the block. */
   block(x: Float64Array, at: number) {
-    const G = this.G, r = this.r, n = this.n.v, v = Math.max(x[C.speed], 0), V = v / 28, V2 = V * V, V14 = Math.pow(V, 1.4), V15 = Math.pow(V, 1.5), V16 = Math.pow(v / 27, 1.6), stoneRate = Math.pow(v / 27, 1.3) * DT, stoneGain = Math.pow(v / 27, 1.2), inn = this.cabin, out = this.outside, U = this.U, road = x[C.road]; this.n.next(); let shake = 0, mudOut = 0;
+    const G = this.G, r = this.r, n = this.n.v, v = Math.max(x[C.speed], 0), V = v / 28, V2 = V * V, V14 = Math.pow(V, 1.4), V15 = Math.pow(V, 1.5), V16 = Math.pow(v / 27, 1.6), stoneRate = Math.pow(v / 27, 1.3) * DT, stoneGain = Math.pow(v / 27, 1.2), inn = this.cabin, out = this.outside, U = this.U, road = x[C.road], snow = x[C.snow], hush = 1 - .45 * snow; this.n.next(); let shake = 0, mudOut = 0;
     for (let a = 0; a < 2; a++) {
-      let hiss = 0, roar = 0, cave = 0, tone = 0, w0 = 0, w1 = 0, w2 = 0, soft2 = 0; const back = a ? .7 : 1, gHiss = (a ? G.hiss1 : G.hiss0) * G.tyres, gRoar = (a ? G.roar1 : G.roar0) * G.tyres;
+      let hiss = 0, roar = 0, cave = 0, tone = 0, w0 = 0, w1 = 0, w2 = 0, soft2 = 0, crisp = 0; const back = a ? .7 : 1, gHiss = (a ? G.hiss1 : G.hiss0) * G.tyres, gRoar = (a ? G.roar1 : G.roar0) * G.tyres;
       for (let i = 2 * a; i < 2 * a + 2; i++) {
         const c = x[C.touch + i], ld = Math.min(x[C.load + i], 2.2), dirt = x[C.dirt + i], soft = x[C.soft + i], hard = c * (1 - .85 * soft); this.wet[i] += (Math.sqrt(.0011 * road + x[C.wet + i]) / .06 - this.wet[i]) * .09;
         // ---- film of water, tread, air in the tyre
-        const h = V2 * (.45 * (.45 + .55 * road) + .55 * this.wet[i]) * hard * (1 + .12 * n[a]), o = V15 * (1.18 - .18 * road) * (.35 + .65 * Math.pow(ld, .7)) * c * (1 + .9 * dirt) * (1 - .3 * soft) * (1 + .16 * n[2 + a]), q = V * ld * hard; U[i] = V14 * Math.pow(ld, .6) * hard * Math.max(0, 1 + .3 * n[6 + a]); hiss += h; roar += o; cave += q; tone += U[i];
+        // snow swallows most of it: no film, hardly any hum, only a dull rolling
+        const h = V2 * (.45 * (.45 + .55 * road) + .55 * this.wet[i]) * hard * (1 + .12 * n[a]) * (1 - .75 * snow), o = V15 * (1.18 - .18 * road) * (.35 + .65 * Math.pow(ld, .7)) * c * (1 + .9 * dirt * (1 - .8 * snow)) * hush * (1 - .3 * soft) * (1 + .16 * n[2 + a]), q = V * ld * hard * hush; U[i] = V14 * Math.pow(ld, .6) * hard * (1 - .85 * snow) * Math.max(0, 1 + .3 * n[6 + a]); hiss += h; roar += o; cave += q; tone += U[i];
         if (inn) { this.hiss[i].to(at, h * gHiss); this.roar[i].to(at, o * gRoar); this.cave[i].to(at, q * gRoar); }
         // ---- standing water
         const S = this.splash[i]; S.next(x[C.pool + i] * V16); const lump = Math.exp(.14 * n[8 + i]), b = S.body * lump, t = S.top * lump, p0 = b, p1 = .8 * b + .3 * t, p2 = .4 * b + .9 * t; w0 += p0; w1 += p1; w2 += p2;
         if (inn) { this.wash[0][i].to(at, p0 * G.water); this.wash[1][i].to(at, p1 * G.water); this.wash[2][i].to(at, p2 * G.water); this.patter[i].to(at, .07 * .9 * Math.sqrt(Math.min(t, 1.3)) * G.water); }
         // ---- soft ground: a dull rumble and grass along the floor
-        const m = soft * c * Math.min(1.5, Math.pow(v / 20, 1.2)); soft2 += m; if (inn) { this.mud[i].to(at, zero(m * (.6 + .5 * ld) * Math.max(.2, 1 + .3 * n[24 + a]) * OWN.mud)); this.grass[i].to(at, zero(m * OWN.grass)); }
+        const m = soft * c * Math.min(1.5, Math.pow(v / 20, 1.2)); soft2 += m; /* grains that are pressed together and thrown against the arches */ const y = m + snow * c * (.16 + .34 * dirt) * Math.min(1.3, Math.pow(v / 22, 1.1)) * Math.max(.3, 1 + .22 * n[24 + a]); crisp += y; if (inn) { this.mud[i].to(at, zero(m * (.6 + .5 * ld) * Math.max(.2, 1 + .3 * n[24 + a]) * OWN.mud)); this.grass[i].to(at, zero(y * OWN.grass)); }
         // ---- grit against arch and floor: a few on clean tarmac, a hail on the washed-out bits; clods on soft ground
-        for (let k = r.poisson(stoneRate * c * (3.2 + 210 * Math.pow(dirt, 1.5) * (1 - .5 * soft)) * back); k > 0; k--) { const e = Math.min((Math.pow(1 - r.next(), -1 / 1.9) - 1) * .16 + .04, 1.5) * stoneGain; this.play('stone', BUS.fl + i, e * G.stones * (a ? 1 : 1.25), BUS.front + a, e * (a ? G.oStones1 : G.oStones0), r.next() * BLOCK + (a ? .009 : .012) * SR); }
-        if (soft > .05) for (let k = r.poisson(9 * stoneRate * c * soft); k > 0; k--) { const e = Math.min(r.lognormal(-.9, .6), 1.6) * stoneGain * OWN.clod; this.play('knock', BUS.fl + i, e * G.knock, BUS.body, e * G.oKnock, r.next() * BLOCK); }
+        for (let k = r.poisson(stoneRate * c * (3.2 + 210 * Math.pow(dirt, 1.5) * (1 - .5 * soft)) * (1 - .95 * snow) * back); k > 0; k--) { const e = Math.min((Math.pow(1 - r.next(), -1 / 1.9) - 1) * .16 + .04, 1.5) * stoneGain; this.play('stone', BUS.fl + i, e * G.stones * (a ? 1 : 1.25), BUS.front + a, e * (a ? G.oStones1 : G.oStones0), r.next() * BLOCK + (a ? .009 : .012) * SR); }
+        if (soft > .05) for (let k = r.poisson(9 * stoneRate * c * soft * (1 - .6 * snow)); k > 0; k--) { const e = Math.min(r.lognormal(-.9, .6), 1.6) * stoneGain * OWN.clod; this.play('knock', BUS.fl + i, e * G.knock, BUS.body, e * G.oKnock, r.next() * BLOCK); }
         const s = .44 * x[C.shake + i]; shake += s * s;
       }
-      if (out) { this.oHiss[a].to(at, .5 * hiss * (a ? G.oHiss1 : G.oHiss0)); const g = a ? G.oRoar1 : G.oRoar0; this.oRoar[a].to(at, .5 * roar * g); this.oCave[a].to(at, .5 * cave * g); const w = a ? G.oWater1 : G.oWater0; this.oWash[0][a].to(at, w0 * w); this.oWash[1][a].to(at, w1 * w); this.oWash[2][a].to(at, w2 * w); this.oMud[a].to(at, zero(soft2 * OWN.mud)); this.oGrass[a].to(at, zero(soft2 * OWN.grass)); mudOut += soft2; }
+      if (out) { this.oHiss[a].to(at, .5 * hiss * (a ? G.oHiss1 : G.oHiss0)); const g = a ? G.oRoar1 : G.oRoar0; this.oRoar[a].to(at, .5 * roar * g); this.oCave[a].to(at, .5 * cave * g); const w = a ? G.oWater1 : G.oWater0; this.oWash[0][a].to(at, w0 * w); this.oWash[1][a].to(at, w1 * w); this.oWash[2][a].to(at, w2 * w); this.oMud[a].to(at, zero(soft2 * OWN.mud)); this.oGrass[a].to(at, zero(crisp * OWN.grass)); mudOut += soft2; }
       this.hum(a, v * TREAD * (1 + .003 * n[4 + a]), at, .5 * tone, inn, out);
     }
     this.at = (this.at + BLOCK) & 1023; shake = Math.sqrt(shake); if (inn) { this.tremble.to(at, zero(shake) * G.drum); this.drum.to(at, 2.2 * .8 * zero(shake) * G.drum); }
     // ---- tyres that slide: no squeal on the wet road, a dull tearing. Wheels that spin tear as well. A dry road adds the squeal
-    const e = zero(this.tear.step(Math.min(1.5, x[C.scrub] + .8 * x[C.spin]))) * Math.exp(.14 * n[12]) * Math.pow(Math.max(v, 6 * x[C.spin]) / 22, .8); if (inn) this.scrub.to(at, e * G.scrub); if (out) { this.oScrub[0].to(at, e * G.oScrub0); this.oScrub[1].to(at, e * G.oScrub1); }
-    for (let a = 0; a < 2; a++) this.squeal(a, road < 1 ? (1 - road) * (1 - .5 * (x[C.soft + 2 * a] + x[C.soft + 2 * a + 1])) * Math.max(0, 1 - .55 * (x[C.dirt + 2 * a] + x[C.dirt + 2 * a + 1])) * Math.min(1, x[C.scrub] + (a ? .9 : .5) * x[C.spin]) * Math.min(1, Math.max(v, 8 * x[C.spin]) / 9) * Math.min(1, .5 * (x[C.load + 2 * a] + x[C.load + 2 * a + 1])) : 0, at, inn, out);
+    const e = zero(this.tear.step(Math.min(1.5, x[C.scrub] + .8 * x[C.spin]))) * Math.exp(.14 * n[12]) * Math.pow(Math.max(v, 6 * x[C.spin]) / 22, .8) * (1 - .55 * snow); if (inn) this.scrub.to(at, e * G.scrub); if (out) { this.oScrub[0].to(at, e * G.oScrub0); this.oScrub[1].to(at, e * G.oScrub1); }
+    for (let a = 0; a < 2; a++) this.squeal(a, road < 1 && !snow ? (1 - road) * (1 - .5 * (x[C.soft + 2 * a] + x[C.soft + 2 * a + 1])) * Math.max(0, 1 - .55 * (x[C.dirt + 2 * a] + x[C.dirt + 2 * a + 1])) * Math.min(1, x[C.scrub] + (a ? .9 : .5) * x[C.spin]) * Math.min(1, Math.max(v, 8 * x[C.spin]) / 9) * Math.min(1, .5 * (x[C.load + 2 * a] + x[C.load + 2 * a + 1])) : 0, at, inn, out);
     // ---- metal along wood or stone
     this.rasp *= Math.exp(-DT / .10); const z = zero(this.rasp * Math.max(.1, 1 + .55 * n[23]) * Math.min(1, .25 + v / 15)) * OWN.scrape; if (inn) for (let i = 0; i < 4; i++) this.scrape[i].to(at, z * (1 + (i & 1 ? 1 : -1) * .85 * this.raspSide) * (i < 2 ? .6 : .5)); if (out) this.oScrape.to(at, z * 2);
     // ---- wind: outside only for a microphone on the car

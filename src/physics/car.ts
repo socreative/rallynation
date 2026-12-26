@@ -3,7 +3,7 @@
  * World: X east, Y north, Z up. Car space: X right, Y forward, Z up, origin on the ground between the axles. Fixed step of 1/480 s, semi-implicit Euler, no memory is allocated while driving, the same input always gives the same drive. */
 import type { CarEvent, CarEventType, CarState } from '../types.ts';
 import { centrePoint, surfacePoint, type CentrePoint, type StagePoint, type Track } from '../world/track.ts';
-import { CAR, DRY, DT, G, type CarParams } from './params.ts';
+import { CAR, DRY, DT, G, SNOW, snowed, type CarParams } from './params.ts';
 import { Rim, rimAngle } from './hands.ts';
 import { Grip, mixGrip, tyreForce } from './tyre.ts';
 import { Powertrain } from './powertrain.ts';
@@ -45,6 +45,7 @@ export class Car {
   readonly bendX = F4(); readonly bendY = F4();
   /** how much of its grip a wheel uses (1 = at the peak, more = sliding): together, along (+ = driving) and across (+ = pushes to the right), for the driving help */
   readonly use = F4(); readonly useX = F4(); readonly useY = F4();
+  /** the road is snow: other tyres, banks that give way (collide.ts) */ readonly snow: boolean;
   /** place on the stage and the centre line there */
   s = 0; d = 0; readonly road: CentrePoint = centrePoint();
   t = 0; steerNow = 0; /** the steering wheel as one sees it */ readonly rim = new Rim(); private inp: Controls = newControls();
@@ -55,7 +56,7 @@ export class Car {
   private grip = new Grip(); private sd: StagePoint = { s: 0, d: 0 }; private f2 = new Float64Array(2); private sf = surfacePoint(); private rest = F4(); private free = F4(); private roadT = F4(); private brakeT = F4(); private wet = F4(); private bang = F4(); private scrapeT = 0; private lifted = false; private fz = F4(); private fs = F4(); private fall = 0;
 
   constructor(track: Track, p: CarParams = CAR) {
-    this.track = track; this.p = p; this.drive = new Powertrain(p); this.body = new Collider(this);
+    this.snow = track.meta.snow !== undefined; if (this.snow) p = snowed(p); this.track = track; this.p = p; this.drive = new Powertrain(p); this.body = new Collider(this);
     const a = p.yFront - p.cgY, b = p.cgY - p.yRear, W = p.bodyMass * G; for (let i = 0; i < 4; i++) { this.wx[i] = i & 1 ? p.trackHalf : -p.trackHalf; this.wy[i] = i < 2 ? p.yFront : p.yRear; this.rest[i] = W * (i < 2 ? b : a) / (a + b) / 2; this.free[i] = p.tyreR + (this.rest[i] + p.cornerMass * G) / p.tyreRate; }
   }
 
@@ -111,7 +112,7 @@ export class Car {
       let N = 0; if (press > 0) { N = p.tyreRate * press - p.tyreDamp * vn * Math.min(1, press * 100); if (press > p.rimGap) N += (press - p.rimGap) * p.rimRate * (vn < 0 ? 1 : .15); if (press > .025 && vn > 0) N *= 1 - (1 - p.tyreReturn) * Math.min(1, (press - .025) * 40) * Math.min(1, vn * 5); N = clamp(N, 0, p.loadMax); }
       this.cx[i] = wxp - nx * dist; this.cy[i] = wyp - ny * dist; this.cz[i] = wzp - nz * dist; let slipX = 0, slipY = 0; const U = this.spinV[i] * p.tyreR;
       if (N > 0) {
-        const G_ = g.surface(s, d, this.sf); if (p.dry && g.meta.sea === undefined) G_.water = Math.max(0, G_.water - DRY.drain * p.dry); this.water[i] = G_.water; this.dirt[i] = G_.dirt; this.soft[i] = G_.soft; mixGrip(p, G_.water, G_.dirt, G_.soft, G_.patch, speed, this.grip); if (i > 1) this.grip.mu *= rear; if (speed < 6 && G_.soft > 0) this.grip.mu *= 1 + DIG * G_.soft * (1 - speed / 6);
+        const G_ = g.surface(s, d, this.sf); if (p.dry && g.meta.sea === undefined) G_.water = Math.max(0, G_.water - DRY.drain * p.dry); this.water[i] = G_.water; this.dirt[i] = G_.dirt; this.soft[i] = G_.soft; mixGrip(p, G_.water, G_.dirt, G_.soft, G_.patch, speed, this.grip); if (this.snow) this.grip.mu *= 1 + SNOW.bare * (1 - G_.patch); if (i > 1) this.grip.mu *= rear; if (speed < 6 && G_.soft > 0) this.grip.mu *= 1 + DIG * G_.soft * (1 - speed / 6);
         // directions in the road plane: forward = normal × axle, side = forward × normal
         let tx = ny * az - nz * ay, ty = nz * ax - nx * az, tz = nx * ay - ny * ax; const tl = 1 / Math.sqrt(tx * tx + ty * ty + tz * tz); tx *= tl; ty *= tl; tz *= tl; const bx = ty * nz - tz * ny, by = tz * nx - tx * nz, bz = tx * ny - ty * nx;
         const qx = hx - nx * dist, qy = hy - ny * dist, qz = hz - nz * dist, cvx = vel[0] + oy * qz - oz * qy, cvy = vel[1] + oz * qx - ox * qz, cvz = vel[2] + ox * qy - oy * qx, Vx = cvx * tx + cvy * ty + cvz * tz, Vy = cvx * bx + cvy * by + cvz * bz;

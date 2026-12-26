@@ -18,12 +18,19 @@ fn sun_gain(low: f32) -> f32 { return mix(mix(SUN_HIGH, SUN_LOW, low), mix(1, 1.
 /** The leaves of the film are those of October. In the summer wood everything that is yellow, orange or red turns green, as light or dark as it was against its neighbours. k = 1 for leaves, 0 for wood */
 fn summer_leaf(c: vec3f, k: f32) -> vec3f { if (!summer() || fell()) { return c; } let l = lum(c); let g = mix(c, select(vec3f(.76, 1.07, .20), vec3f(.97, 1.0, .33), downs()) * (.088 * pow(l * 8, .55)), k * smoothstep(.70, 1.02, c.r / max(c.g, 1e-4))); return vec3f(max(g.r, .66 * g.g * k), g.g, g.b); }
 
+/** What comes through a leaf is yellow-green; through frosted twigs it is only the light behind them, and less of it. */
+fn leaf_tint() -> vec3f { return select(LEAF_TINT, vec3f(.42, .42, .43), frost()); }
+/** Winter. Spruces and pines carry snow on the upper side of their branches, less of it inside the crown; birches and shrubs have no leaves: what is left of the crown is frost on the twigs; dead grass has kept its straw. up = how far the place looks up, open = how much sky it sees, leaf = 1 for foliage, 0 for wood, r = a number between 0 and 1 for the place */
+fn winter_leaf(c: vec3f, up: f32, open: f32, leaf: f32, low: f32, r: f32) -> vec3f {
+  let gold = smoothstep(.72, .92, c.r / max(c.g, 1e-4)); let straw = mix(vec3f(.330, .262, .150), SNOW, .25 * r) * (.75 + .5 * r); let rime = mix(vec3f(.330, .325, .330), SNOW * .92, smoothstep(.15, .85, .55 * open + .45 * r)); let load = smoothstep(.05, .60, up + .55 * (r - .5)) * smoothstep(.18, .60, open + .25 * (r - .5));
+  let needle = mix(mix(vec3f(lum(c)), c, .42) * vec3f(.92, 1, .98), SNOW * .95, load * .92); return mix(mix(c, SNOW, .55 * smoothstep(.45, .8, up)), select(mix(needle, rime, gold), straw, low > .5), leaf);
+}
 /** A leaf has two sides: the viewer sees the light on the side that looks at him, and what comes through from the other one. The change from one side to the other is soft, because one vertex stands for several leaves.
     Colour, sky visibility and translucency of the plants are fitted to renders of the film with exactly these formulas (pipeline/veg/build.py, shader()): changes here must go there too. */
 fn leaf_light(albedo: vec3f, n: vec3f, rel: vec3f, sd: vec2f, height: f32, vis: f32, trans: f32, rough: f32, low: f32) -> vec3f {
   let v = normalize(-rel); let d = dot(n, v); let r = 2 * d * n - v; let s = soft_fetch(sd, height); let zz = vec2f(n.z * n.z, r.z * r.z) - .3333; let tint = vec3f(s.tint.x, 0, s.tint.y);
   let k = dot(s.g.xyz, n); let m = 1 + s.g.w * zz.x; let one = max(m + k, .15) * (1 + tint * n.z); let two = max(m - k, .15) * (1 - tint * n.z); let front = mix(two, one, sat(.5 + 2.5 * d)); let back = one + two - front;
-  let NoV = max(abs(d), .05); let eb = env_brdf(rough, NoV); let body = albedo * (1 - trans); let through = albedo * LEAF_TINT * trans;
+  let NoV = max(abs(d), .05); let eb = env_brdf(rough, NoV); let body = albedo * (1 - trans); let through = albedo * leaf_tint() * trans;
   let own = vis * beside_sky(rel); let e0 = s.e * own; let lamps = beside_lamps(rel, n, 1) * vis; var c = e0 * (body * front + through * back) + lamps * (body + through); var g = e0 * (1 + tint * r.z) * (max(1 + dot(s.g.xyz, r) + s.g.w * zz.y, .15) * (.034 * eb.x + eb.y) * .85);
   if (F.sun > 0) {
     let sun = sun_visible_vertex(rel) * F.sun * vis;
@@ -51,7 +58,7 @@ fn limestone(t: vec3f, id: f32) -> vec3f { let k = clamp(lum(t) / .096, .35, 1.9
 struct LeafOut { @builtin(position) pos: vec4f, @location(0) color: vec3f }
 @vertex fn leaf_vertex(v: VegIn) -> LeafOut {
   let p = place(v); var o: LeafOut; o.pos = V.viewProj * vec4f(p.rel, 1);
-  let T = variants[p.variant]; let low = select(0.0, 1.0, T.height < 1.3); let cell = vec3u(v.pos.xyz * vec3f(17, 17, 13)); var base = summer_leaf(srgb_to_linear(v.color.rgb) * vary(p.id, T), smoothstep(.02, .10, v.light.y)) * (shot_tone(mix(.5, 1, low)) * downs_lift()); if (is_gorse(T)) { base = gorse(base, p.id, cell.x + cell.y * 31u + cell.z * 977u + p.id * 131u, v.light.x * step(.02, v.light.y)); } if (strand() && low > 0) { base = marram(base, p.id, p.rel.z + V.cam.z + 6); } o.color = leaf_light(base, p.normal, p.rel, p.sd, p.height, v.light.x, v.light.y, v.color.a, low);
+  let T = variants[p.variant]; let low = select(0.0, 1.0, T.height < 1.3); let cell = vec3u(v.pos.xyz * vec3f(17, 17, 13)); var base = summer_leaf(srgb_to_linear(v.color.rgb) * vary(p.id, T), smoothstep(.02, .10, v.light.y)) * (shot_tone(mix(.5, 1, low)) * downs_lift()); if (is_gorse(T)) { base = gorse(base, p.id, cell.x + cell.y * 31u + cell.z * 977u + p.id * 131u, v.light.x * step(.02, v.light.y)); } if (strand() && low > 0) { base = marram(base, p.id, p.rel.z + V.cam.z + 6); } if (frost()) { base = winter_leaf(base, p.normal.z, v.light.x, smoothstep(.02, .10, v.light.y), low, hash1(cell.x + cell.y * 31u + cell.z * 977u + p.id * 131u)); } o.color = leaf_light(base, p.normal, p.rel, p.sd, p.height, v.light.x, v.light.y, v.color.a, low);
   return o;
 }
 @fragment fn leaf_fragment(i: LeafOut) -> @location(0) vec4f { return vec4f(i.color, 1); }
@@ -70,6 +77,7 @@ struct SolidOut { @builtin(position) pos: vec4f, @location(0) rel: vec3f, @locat
     c *= t * 2; ao = mix(.8, 1.12, m.a); if (strand() && i.layer == 5u) { c = sandstone(textureSampleGrad(barkBase, linearRepeat, i.uv, 5u, du, dv).rgb, i.rel.z + V.cam.z + 6); } if (quarry() && i.layer == 5u) { c = limestone(textureSampleGrad(barkBase, linearRepeat, i.uv, 5u, du, dv).rgb, sat(lum(i.color.rgb) * 1.6 - .3)); }
     let a = cross(dy, n); let b = cross(n, dx); let T = a * du.x + b * dv.x; let B = a * du.y + b * dv.y; let q = sign(dot(dx, a)) * inverseSqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); let k = m.rg * 2 - 1; n = normalize(n + (T * k.x + B * k.y) * q);   // the sign: y of the screen points down, and mirrored views turn it round again
   }
+  if (frost()) { c = mix(c, vec3f(lum(c)) * vec3f(1.04, 1, .95), .85 * smoothstep(.96, 1.12, c.g / max(c.r, 1e-4))); let on = smoothstep(.48, .72, n.z + .5 * (lum(c) * 2 - .3) * step(f32(i.layer), 200)); c = mix(c, SNOW, on); rough = mix(rough, .85, on); }
   let v = normalize(-i.rel); let NoV = max(dot(n, v), .05); let eb = env_brdf(rough, NoV);
   var o = c * soft_eval(i.e, i.g, n) * (i.vis.x * ao); var g = soft_eval(i.e, i.g, normalize(mix(reflect(-v, n), n, rough * rough))) * ((.028 * eb.x + eb.y) * .8 * i.vis.x * ao);
   if (F.sun > 0) { let l = F.sunDir; let NoL = dot(n, l); if (NoL > 0) { let h = normalize(l + v); let e = F.sunColor * (F.sun * sun_visible(i.rel, n, i.pos.xy) * NoL * ao); o += e * c / PI; g += e * (fresnel1(.03, sat(dot(v, h))) * ggx(sat(dot(n, h)), NoL, NoV, max(rough, .25))); } }
@@ -97,8 +105,9 @@ fn imp_pick(i: ImpOut) -> ImpHit {                                          // o
   let b = textureSampleGrad(impBase, linearClamp, uv, h.page, ddx, ddy); if (sat((b.a - 0.06) * 1.25) < select(.5, clamp(noise4(i.pos.xy, F.frame + 3).x, .04, .96), V.kind == 0)) { discard; }
   let m = textureSampleGrad(impNormal, linearClamp, uv, h.page, ddx, ddy); let q = textureSampleGrad(impLight, linearClamp, uv, h.page, ddx, ddy); let nv = normalize(m.rgb * 2 - 1); let right = vec3f(i.misc.yz, 0); let to = vec3f(right.y, -right.x, 0); let n = normalize(right * nv.x + vec3f(0, 0, 1) * nv.y + to * nv.z);
   var c = summer_leaf(b.rgb * i.tone, smoothstep(.02, .10, q.g)); if (i.gorse > 0) { let twig = vec2u(i.uv * vec2f(34, 30)); c = gorse(c, i.gorse - 1u, twig.x + twig.y * 61u + i.gorse * 131u, q.r); } if (strand() && q.g < .012) { c = sandstone(vec3f(lum(b.rgb) * 1.5), i.rel.z + V.cam.z + 6); } if (quarry() && q.g < .012) { c = limestone(vec3f(lum(b.rgb) * 1.5), .4); }
-  var o = (c * (1 - q.g) * soft_eval(i.e, i.g, n) + c * LEAF_TINT * q.g * soft_eval(i.e, i.g, -n)) * q.r; let v = normalize(-i.rel); let NoV = max(dot(n, v), .08); let eb = env_brdf(q.b, NoV); let g = soft_eval(i.e, i.g, reflect(-v, n)) * ((.034 * eb.x + eb.y) * .8 * q.r);
-  if (F.sun > 0) { let NoL = dot(n, F.sunDir); let e = F.sunColor * (F.sun * sun_visible(i.rel, n, i.pos.xy) * q.r * sun_gain(0) / PI); if (NoL > 0) { o += e * NoL * c * (1 - q.g); } else { o += e * -NoL * c * LEAF_TINT * q.g; } }
+  if (frost()) { let twig = vec2u(i.uv * vec2f(118, 186)); let fine = 1 - smoothstep(.5, 1.2, fwidth(i.uv.y) * 186); c = winter_leaf(c, n.z, q.r, smoothstep(.02, .10, q.g), 0, mix(.55, hash1(twig.x + twig.y * 211u + 7u), fine)); }
+  var o = (c * (1 - q.g) * soft_eval(i.e, i.g, n) + c * leaf_tint() * q.g * soft_eval(i.e, i.g, -n)) * q.r; let v = normalize(-i.rel); let NoV = max(dot(n, v), .08); let eb = env_brdf(q.b, NoV); let g = soft_eval(i.e, i.g, reflect(-v, n)) * ((.034 * eb.x + eb.y) * .8 * q.r);
+  if (F.sun > 0) { let NoL = dot(n, F.sunDir); let e = F.sunColor * (F.sun * sun_visible(i.rel, n, i.pos.xy) * q.r * sun_gain(0) / PI); if (NoL > 0) { o += e * NoL * c * (1 - q.g); } else { o += e * -NoL * c * leaf_tint() * q.g; } }
   return vec4f(o + g, 1);
 }
 @fragment fn imp_depth(i: ImpOut) { let h = imp_pick(i); let size = vec2f(textureDimensions(impBase)); if (textureSampleLevel(impBase, linearClamp, h.uv / size, h.page, 2).a < .5) { discard; } }

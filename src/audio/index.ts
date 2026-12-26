@@ -40,14 +40,14 @@ export class GameAudio {
   private data: SoundData | null = null; private clips: Promise<Clips | null> | null = null; private node: AudioWorkletNode | null = null; private making: Promise<void> | null = null; private controls = new Controls(); private time = 0; private paused = false; private sleep = 0; private wanted = false; private held = false;
 
   /** base = folder of the assets ("assets/"). `bytes`, `crash` = content of audio/audio.pack and audio/crash.pack when somebody else loads them; `beat` = the engine, missing = that of the first car. */
-  async load(base: string, onProgress?: (part: number) => void, bytes?: Uint8Array, crash?: Promise<Uint8Array>, beat?: EngineBeat, /** length of the stage when it is driven from its end */ back = 0, /** another road than that of the film, without its repair patches: how open the land beside it is, 1 = nothing answers from a wood */ open: Openness = null): Promise<void> {
+  async load(base: string, onProgress?: (part: number) => void, bytes?: Uint8Array, crash?: Promise<Uint8Array>, beat?: EngineBeat, /** length of the stage when it is driven from its end */ back = 0, /** another road than that of the film, without its repair patches: how open the land beside it is, 1 = nothing answers from a wood */ open: Openness = null, snow = false): Promise<void> {
     this.clips = (crash ?? fetch(base + 'audio/crash.pack').then(async r => new Uint8Array(await r.arrayBuffer()))).then(loadClips).catch(e => { console.warn('crashes stay silent:', String(e)); return null; });
-    const d = this.data = await loadSound(base + 'audio/audio.pack', onProgress, bytes); d.beat = beat; this.road(back, open);
+    const d = this.data = await loadSound(base + 'audio/audio.pack', onProgress, bytes); d.beat = beat; this.road(back, open, snow);
     // an audio context may exist before the first click, it only has to wait; the synthesiser is built meanwhile (half a second in the audio thread)
     try { await this.make(); } catch { this.context = null; this.making = null; /* start() tries again */ }
   }
-  /** Another road under the same car: back and open as in load(). */
-  road(back: number, open: Openness) { const d = this.data, C = this.controls; if (!d) return; C.back = back; C.open = open !== null ? typeof open === 'number' ? new Float32Array(2).fill(open) : Float32Array.from({ length: Math.ceil(open[open.length - 1][0] / d.meta.openStep) + 1 }, (_, i) => curve(open, i * d.meta.openStep)) : d.arrays.open.data as Float32Array; C.openStep = d.meta.openStep; C.patch = open !== null ? null : d.arrays.patch.data as Uint8Array; C.reset(); C.events.length = 0; }
+  /** Another road under the same car: back and open as in load(); snow = it is covered with it. */
+  road(back: number, open: Openness, snow = false) { const d = this.data, C = this.controls; if (!d) return; C.back = back; C.snow = snow; C.open = open !== null ? typeof open === 'number' ? new Float32Array(2).fill(open) : Float32Array.from({ length: Math.ceil(open[open.length - 1][0] / d.meta.openStep) + 1 }, (_, i) => curve(open, i * d.meta.openStep)) : d.arrays.open.data as Float32Array; C.openStep = d.meta.openStep; C.patch = open !== null ? null : d.arrays.patch.data as Uint8Array; C.reset(); C.events.length = 0; }
   /** Another engine. The audio thread builds it in half a second and is silent for that long. */
   engine(beat: EngineBeat) { if (!this.data) return; this.data.beat = beat; this.send({ beat }); }
   private make() {

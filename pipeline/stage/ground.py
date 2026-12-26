@@ -55,11 +55,13 @@ class Ground:
         s, d = np.broadcast_arrays(np.asarray(s, float), np.asarray(d, float)); shape = s.shape; s, d = s.ravel(), d.ravel(); a = np.abs(d); z = np.empty(len(s)); m = a < 4.2
         if m.any():
             sm, dm, am = s[m], d[m], a[m]; r = R.surface(sm, dm) if q is None else {k: v.ravel()[m] for k, v in q.items()}; x = r["z"] + R.verge(sm, dm) - t.low * sst(.05, .46, r["over"] + t.bites(sm, np.sign(dm))); o = am > 3.0
-            if o.any() and getattr(R, "SAND", False): w = sst(3.24, 3.44, am[o]); x[o] = x[o] * (1 - w) + t.strips.at([t.strips.z], sm[o], dm[o])[0] * w       # sand: both meshes have the same height there
+            if getattr(R, "SNOW", False): o = am > 2.58; w = sst(2.62, 2.84, am[o]); x[o] = x[o] * (1 - w) + t.strips.at([t.strips.z], sm[o], dm[o])[0] * w                                        # the same under snow, nearer to the middle
+            elif o.any() and getattr(R, "SAND", False): w = sst(3.24, 3.44, am[o]); x[o] = x[o] * (1 - w) + t.strips.at([t.strips.z], sm[o], dm[o])[0] * w       # sand: both meshes have the same height there
             elif o.any():
                 n = fbm(sm[o] / .8, dm[o] / .8, 83, 3); l = t.strips.at([t.strips.z], sm[o], dm[o])[0]; w = sst(3.05, 3.50, am[o] + .15 * n); x[o] = np.maximum(x[o] * (1 - w) + (l + .014 + .045 * n - .085 * sst(3.35, 4.0, am[o])) * w, np.where(am[o] > 3.05, l, -9))
             z[m] = x
         if (~m).any(): z[~m] = t.land(s[~m], d[~m])
+        if getattr(R, "SNOW", False): z -= R.sunk(s, d)                                         # what one sees gives way under a wheel
         return z.reshape(shape)
 
     def nature(t, s, d, q):

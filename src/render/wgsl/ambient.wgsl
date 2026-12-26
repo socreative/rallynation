@@ -39,6 +39,9 @@ fn gravel() -> bool { return A.d.z < 0.0 || quarry(); }
 fn downs() -> bool { return A.d.z > 1.5 && A.d.z < 4.5; }
 /** Fjord and mountain pass: the wood of the film below, bare fell above, on a clear autumn day. */
 fn fell() -> bool { return A.d.z > 4.5; }
+/** The same fjord and pass in March: snow on everything (snow.wgsl). */
+fn frost() -> bool { return A.d.z > 5.5; }
+const SNOW = vec3f(.772, .776, .790);
 /** Roads with a panorama of fair-weather clouds over open land. */
 fn wide_sky() -> bool { return A.d.z > 1.5; }
 /** A track over the beach below the cliffs: everything of the downs, but sand instead of tarmac and golden sandstone instead of chalk. */

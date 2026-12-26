@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "dorset")); F = load("finland_light"
 import numpy as np
 import skye_relief as RE
 SK, N, L, hdr = F.SK, F.N, F.L, F.hdr; sst = SK.sst; F.LEAF, F.FLOOR = np.array([.230, .150, .042]), np.array([.105, .078, .034])                                # what golden crowns and brown grass throw back
+if getattr(N, "WINTER", False): F.LEAF, F.ROAD, F.FLOOR = np.array([.215, .235, .245]), np.array([.560, .600, .640]), np.array([.700, .735, .780])                                          # spruces with snow on them, packed and lying snow
 COVER = SHADE = None
 
 
@@ -22,7 +23,7 @@ def dark(P, up):
 
 def put(name, meta, arrays):
     """The packs of Finland with what is different here: the number of the road for the shaders, the picture of the clouds."""
-    if name == "light.pack": meta["params"][6] = 5.0
+    if name == "light.pack": meta["params"][6] = 6.0 if getattr(N, "WINTER", False) else 5.0
     if name == "evening.pack": meta["shade"] = True; arrays = dict(arrays, clouds=COVER, shade=SHADE)
     SK.publish(name, meta, arrays)
 

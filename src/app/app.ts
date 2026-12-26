@@ -74,7 +74,7 @@ export class App {
   }
   private get loaded(): Choice { return { car: this.spec, stage: this.stage }; }
   private view(c: Choice) { return new View(this.files, ownFiles(c)); }
-  private hear() { this.sound.road(this.stage.back ? this.track.length : 0, ROADS[this.stage.road].open ?? null); }
+  private hear() { this.sound.road(this.stage.back ? this.track.length : 0, ROADS[this.stage.road].open ?? null, ROADS[this.stage.road].snow); }
   /** the weather of a single stage. When it is drawn at every start (changes.ts), that of the last draw */ day: Look = 'own';
   /** A new game with the car and the road that are loaded. */
   deal() {

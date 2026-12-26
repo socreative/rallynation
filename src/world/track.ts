@@ -65,7 +65,7 @@ export interface RunPoint {
 
 interface GridMeta { ds: number; d0: number; dd: number; unit: number; ns: number; nd: number }
 export interface TrackMeta {
-  /** the road is gravel from edge to edge */ gravel?: boolean; /** a track over the beach: height of the sea beside it, metres of the world */ sea?: number; /** still water beside the road, deep enough to drive into: height of its surface, and between which s and d it lies */ pool?: { level: number; s0: number; s1: number; d0: number; d1: number };
+  /** the road is gravel from edge to edge */ gravel?: boolean; /** snow on the road and beside it: how deep it lies there, m */ snow?: number; /** a track over the beach: height of the sea beside it, metres of the world */ sea?: number; /** still water beside the road, deep enough to drive into: height of its surface, and between which s and d it lies */ pool?: { level: number; s0: number; s1: number; d0: number; d1: number };
   length: number; ds: number; n: number; halfWidth: number; jump: number; /** all of them, when there is more than one */ jumps?: number[]; /** missing = Trollvei */ road_id?: RoadId; /** x, y and direction of the road where it ends; missing = Trollvei */ finish?: number[];
   road: GridMeta; land: GridMeta; surf: { ds: number; d0: number; dd: number; ns: number; nd: number; waterUnit: number };
   sdmap: { x0: number; y0: number; step: number; w: number; h: number; sUnit: number; dUnit: number };

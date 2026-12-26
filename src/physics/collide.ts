@@ -2,6 +2,7 @@
  *
  * A contact takes away the speed into the obstacle at once (impulse) and rubs along it; what is left of an overlap is pushed out bit by bit. So a car cannot get stuck in anything, and no contact can add energy. */
 import type { Solid, StagePoint } from '../world/track.ts';
+import { surfacePoint } from '../world/track.ts';
 import { newTouch, type Touch } from '../damage/types.ts';
 import type { Car } from './car.ts';
 import { DT } from './params.ts';
@@ -22,12 +23,19 @@ const clamp = (x: number, a: number, b: number) => x < a ? a : x > b ? b : x;
 /** Bushes and young trees: the car goes through. Bending the stems takes a constant push, throwing them aside grows with the square of the speed: m/s², times thin + thick · radius; and how much a bush at one side turns the car, rad per metre. */
 const BUSH = { thin: .3, thick: 1.6, bend: 1.5, sweep: .011, turn: .2 };
 
+/** A snowbank and the deep snow behind it. Snow gives way and does not spring back: every part of the body that moves into it is held with `front` or `side` newtons, times how deep it stands in it (surface().soft, 0 … 1), as soon as it moves clearly faster than `slow` m/s. The bank lies along the road, so it holds only as far as the metal looks into it, `least` of it always: a nose that grazes it slides on. A little of the bank does push back (`lean`, towards the road):
+ *  so a car can lean on it in a bend. Who comes fast goes through; behind the bank only `behind` of the force is left, between `from` and `to` metres from the middle of the road. A car that has got stuck digs itself out: below `dig` m/s the snow holds less. Whatever is thrown aside has to be paid for: `plough` newtons per m/s and place that is in it, against the way of the car, so that nobody gains by scraping along the bank. And it breaks: more than `all` newtons it cannot give across the road, who needs more than that in a bend goes through it. `arm` = as with push(). */
+const DRIFT = { front: 13e3, side: 11e3, least: .10, lean: 5.2e3, rub: .20, plough: 170, all: 9.5e3, slow: 1.1, behind: .34, from: 4.6, to: 5.8, dig: 5, arm: .62 };
+/** Places of the body that the snow holds, car space: x, y and the direction in which the metal looks there. */
+const SKIN = new Float64Array([-.55, 1.95, 0, 1, .55, 1.95, 0, 1, -.84, 1.25, -1, 0, .84, 1.25, 1, 0, -.84, 0, -1, 0, .84, 0, 1, 0, -.84, -1.25, -1, 0, .84, -1.25, 1, 0, -.55, -1.82, 0, -1, .55, -1.82, 0, -1]);
+
 export class Collider {
   private car: Car; private near: Solid[] = []; private nx = 1e9; private ny = 1e9; private sd: StagePoint = { s: 0, d: 0 };
   /** things that broke away: 1 per index of track.solids, and the list in the order in which it happened */
   readonly broken: Uint8Array; readonly brokenList: number[] = [];
   /** 0 … 1: branches against the body */
   brush = 0;
+  /** 0 … 1: how hard the body is in the snow beside the road */ drift = 0; private sf = surfacePoint();
   /** velocity of the car before the contacts of this step, world */
   readonly before = new Float64Array(3);
   /** what push() works against: index in track.solids, −1 = the ground, −2 = something that breaks away and tells it by itself */
@@ -40,7 +48,7 @@ export class Collider {
   /** Everything stands again. */
   mend() { this.broken.fill(0); this.brokenList.length = 0; }
   /** The car was put somewhere else. */
-  moved() { this.sideOf = -1; this.nx = this.ny = 1e9; this.wait.fill(0); this.brush = 0; }
+  moved() { this.sideOf = -1; this.nx = this.ny = 1e9; this.wait.fill(0); this.brush = this.drift = 0; }
 
   /** Stop the movement of the body point r (car space, from the centre of mass) against the direction n (car space, away from the obstacle). most = largest impulse, N s; arm < 1 = the crumpled metal passes the push on nearer to the centre of mass, so it turns the car less. Returns the speed that was in it. */
   private push(rx: number, ry: number, rz: number, nx: number, ny: number, nz: number, bounce: number, rub: number, most = 1e9, arm = 1): number {
@@ -58,7 +66,7 @@ export class Collider {
     const q = this.told, f = this.onTouch; if (!f || q.dv <= 0) return; const p = this.car.p, R = this.car.R; q.solid = solid; q.r = r; q.top = top; q.x = rx; q.y = ry + p.cgY; q.z = rz + p.cgZ; q.nx = nx; q.ny = ny; q.nz = nz; q.ux = R[2]; q.uy = R[5]; q.uz = R[8]; f(q);
   }
 
-  step() { this.before.set(this.car.vel); this.solids(); this.at = -1; this.ground(); }
+  step() { this.before.set(this.car.vel); this.solids(); this.at = -1; this.ground(); if (this.car.snow) this.bank(); }
 
   private solids() {
     const c = this.car, R = c.R, pos = c.pos, p = c.p; this.brush *= exp(-DT * 9);
@@ -85,6 +93,23 @@ export class Collider {
         const v = c.vel, sp = hypot(v[0], v[1]), a = Math.min(1, deep / .4) * (BUSH.thin + BUSH.thick * o.r) * (BUSH.bend + BUSH.sweep * sp * sp) * DT, k2 = Math.min(a, .2 * sp) / Math.max(sp, 1); v[0] -= v[0] * k2; v[1] -= v[1] * k2; c.rot[2] += (rx > 0 ? -1 : 1) * k2 * sp * BUSH.turn; this.brush = Math.max(this.brush, Math.min(1, deep / .4) * Math.min(1, sp / 14)); if (this.brush * 2 > c.scrape) { c.scrape = this.brush * 2; c.scrapeSolid = o.index; } c.hitSide = clamp(rx / .8, -1, 1);
       }
     }
+  }
+
+  /** The snow beside the road against the body, see DRIFT. */
+  private bank() {
+    const c = this.car, p = c.p, R = c.R, v = c.vel, w = c.rot, g = c.track; this.drift *= exp(-DT * 9); if (Math.abs(c.d) < .75 || R[8] < .3) return;
+    const iM = 1 / (p.bodyMass + 4 * p.cornerMass), vx = v[0] * R[0] + v[1] * R[1] + v[2] * R[2], vy = v[0] * R[3] + v[1] * R[4] + v[2] * R[5], rz = .38 - p.cgZ, sp = Math.sqrt(vx * vx + vy * vy), dig = clamp(sp / DRIFT.dig, .3, 1); let X = 0, Y = 0, turn = 0, tilt = 0, most = 0, all = 0;
+    for (let k = 0; k < SKIN.length; k += 4) {
+      const rx = SKIN[k], ry = SKIN[k + 1] - p.cgY, nx = SKIN[k + 2], ny = SKIN[k + 3]; g.project(c.pos[0] + R[0] * rx + R[3] * ry, c.pos[1] + R[1] * rx + R[4] * ry, c.s + ry, this.sd); const s = this.sd.s, d = this.sd.d, a = Math.abs(d); if (a < 2.7) continue;
+      let deep = g.surface(s, d, this.sf).soft; if (deep < .02) continue; deep *= clamp((.95 - (c.pos[2] + R[2] * rx + R[5] * ry + R[8] * rz - g.height(s, d))) / .5, 0, 1); if (deep <= 0) continue;
+      const hd = c.road.heading + c.road.curvature * (s - c.s), o = Math.sign(d), ox = cos(hd) * o, oy = -sin(hd) * o, ex = R[0] * ox + R[1] * oy, ey = R[3] * ox + R[4] * oy /* out of the road, car space */, far = clamp((a - DRIFT.from) / (DRIFT.to - DRIFT.from), 0, 1), px = vx - w[2] * ry, py = vy + w[2] * rx, vn = px * nx + py * ny, hold = (ny ? DRIFT.front : DRIFT.side) * deep * (Math.max(DRIFT.least, nx * ex + ny * ey) * (1 - far) + DRIFT.behind * far) * dig; let fx = 0, fy = 0;
+      if (vn > 0) { const N = hold * vn / (vn + DRIFT.slow), tx = px - vn * nx, ty = py - vn * ny, vt = Math.sqrt(tx * tx + ty * ty), q = DRIFT.rub * N / (vt + .5); fx = -N * nx - q * tx; fy = -N * ny - q * ty; most = Math.max(most, N / DRIFT.side); }
+      const e = DRIFT.lean * deep * (1 - far); fx -= e * ex; fy -= e * ey;
+      all += deep; X += fx; Y += fy; turn += (rx * fy - ry * fx) * DRIFT.arm; tilt -= rz * fx * .5;
+    }
+    if (!X && !Y) return; { const h = c.road.heading, o = Math.sign(c.d), ox = cos(h) * o, oy = -sin(h) * o, ex = R[0] * ox + R[1] * oy, ey = R[3] * ox + R[4] * oy, F = -(X * ex + Y * ey); if (F > DRIFT.all) { const q = F - DRIFT.all; X += q * ex; Y += q * ey; turn *= DRIFT.all / F; } }
+    X -= DRIFT.plough * all * vx; Y -= DRIFT.plough * all * vy; const mx = X * DT * iM, my = Y * DT * iM; v[0] += R[0] * mx + R[3] * my; v[1] += R[1] * mx + R[4] * my; v[2] += R[2] * mx + R[5] * my; w[2] += turn * DT / p.Iyaw; w[1] -= tilt * DT / p.Iroll; c.jolt[0] += mx; c.jolt[1] += my;
+    const now = Math.min(1, most) * Math.min(1, sp / 12); this.drift = Math.max(this.drift, now); if (this.drift * 3 > c.scrape) { c.scrape = this.drift * 3; c.scrapeSolid = -1; c.hitSide = Math.sign(c.d) * (cos(c.yaw - c.road.heading) < 0 ? -1 : 1); }
   }
 
   /** Which way is free: −1 = to the left of the obstacle, +1 = to the right. The side on which most of the car already is; straight in front of the middle the side of the road, and it stays until the car is away. */
